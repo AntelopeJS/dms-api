@@ -16,8 +16,8 @@ import {
 describe("the packed tarball", () => {
   let files: string[] = [];
 
-  beforeAll(() => {
-    files = packedFiles();
+  beforeAll(async () => {
+    files = await packedFiles();
   }, 120_000);
 
   it("holds the built entry, the frontend module, the Vue layer and the skill the manifest names", () => {
