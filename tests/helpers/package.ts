@@ -1,11 +1,14 @@
-import { execFileSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { promisify } from "node:util";
 import { z } from "zod";
 
 const ROOT = join(__dirname, "..", "..");
+
+const execFileAsync = promisify(execFile);
 
 const dependencies = z.record(z.string(), z.string()).default({});
 
@@ -62,14 +65,22 @@ export function exists(path: string): boolean {
   return existsSync(join(ROOT, path));
 }
 
-/** Runs a command at the checkout's root and returns what it printed; throws on a non-zero exit. */
-export function run(command: string, args: string[]): string {
-  return execFileSync(command, args, {
+/**
+ * Runs a command at the checkout's root and resolves to what it printed; rejects on a non-zero exit.
+ *
+ * Asynchronous on purpose: the build it runs takes the better part of a minute on a starved CPU,
+ * and a synchronous child blocks the vitest worker's event loop for all of it. The worker's calls
+ * to the main process time out after 60 s of their own timers, so a reply that arrived while the
+ * loop was blocked is read only after that timer has fired, and the run fails with
+ * `Timeout calling "onTaskUpdate"` although no test did.
+ */
+export async function run(command: string, args: string[]): Promise<string> {
+  const { stdout } = await execFileAsync(command, args, {
     cwd: ROOT,
     encoding: "utf8",
     shell: process.platform === "win32",
-    stdio: "pipe",
   });
+  return stdout;
 }
 
 /** The root `package.json`. */
@@ -78,10 +89,12 @@ export function manifest() {
 }
 
 /** Builds the package, then lists the paths `npm pack` would put in the tarball. */
-export function packedFiles(): string[] {
-  run("pnpm", ["run", "build"]);
+export async function packedFiles(): Promise<string[]> {
+  await run("pnpm", ["run", "build"]);
   const packed = packSchema.parse(
-    JSON.parse(run("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"])),
+    JSON.parse(
+      await run("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"]),
+    ),
   );
   return packed[0].files.map((file) => file.path);
 }
