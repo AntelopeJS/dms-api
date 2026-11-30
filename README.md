@@ -55,14 +55,14 @@ pnpm --dir playground traffic     # a few hundred demo requests
 | `@antelopejs/interface-api`                 | `>=0.3.5 <0.4.0`   | `0.3.5`     |
 | `@antelopejs/interface-api-util`            | `>=0.3.3 <0.4.0`   | `0.3.3`     |
 | `@antelopejs/interface-core`                | `>=0.5.2 <0.6.0`   | `0.5.2`     |
-| `@antelopejs/interface-database`            | `>=0.4.4 <0.5.0`   | `0.4.4`     |
+| `@antelopejs/interface-database`            | `>=0.4.5 <0.5.0`   | `0.4.5`     |
 | `@antelopejs/interface-database-decorators` | `>=0.5.4 <0.6.0`   | `0.5.4`     |
-| `@antelopejs/interface-dms`                 | `>=0.17.3 <0.18.0` | `0.17.3`    |
+| `@antelopejs/interface-dms`                 | `>=0.17.4 <0.18.0` | `0.17.4`    |
 | `@antelopejs/interface-dms-automation`      | `>=0.7.0 <0.8.0`   | `0.7.0`     |
 
 <!-- antelopejs-docs-compat:end -->
 
-The module also needs a DMS backend in a release that implements the `@antelopejs/interface-dms` range above, `@antelopejs/dms` 0.25.0 or later, and the `@antelopejs/dms-frontend` renderer in the range its frontend module declares in `engines["@antelopejs/dms-frontend"]` of `frontend-vue/package.json`, 0.11.11 or later; the `ajs dms` CLI refuses to build it with a renderer outside that range. It runs on these providers:
+The module also needs a DMS backend in a release that implements the `@antelopejs/interface-dms` range above, `@antelopejs/dms` 0.25.7 or later, and the `@antelopejs/dms-frontend` renderer in the range its frontend module declares in `engines["@antelopejs/dms-frontend"]` of `frontend-vue/package.json`, 0.11.16 or later; the `ajs dms` CLI refuses to build it with a renderer outside that range. It runs on these providers:
 
 - API provider: `@antelopejs/api`.
 - Database: an `@antelopejs/interface-database` implementation, such as `@antelopejs/mongodb`.
