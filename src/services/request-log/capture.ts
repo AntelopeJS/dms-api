@@ -105,7 +105,7 @@ function headerValue(
   headers: IncomingHttpHeaders,
   name: string,
 ): string | undefined {
-  const value = headers[name];
+  const value = Object.hasOwn(headers, name) ? headers[name] : undefined;
   return (Array.isArray(value) ? value[0] : value)?.trim() || undefined;
 }
 
