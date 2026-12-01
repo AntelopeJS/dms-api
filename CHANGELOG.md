@@ -1,5 +1,33 @@
 # Changelog
 
+## v0.9.0
+
+[compare changes](https://github.com/AntelopeJS/dms-api/compare/v0.8.0...v0.9.0)
+
+### 🩹 Fixes
+
+- **deps:** Move to tooling-configs 0.10.18, core 1.25 and dms 0.25.7 ([#198](https://github.com/AntelopeJS/dms-api/pull/198))
+
+### 📦 Build
+
+- **deps:** Move to @antelopejs/dms 0.25.2 ([#191](https://github.com/AntelopeJS/dms-api/pull/191))
+- **deps:** Move to @antelopejs/tooling-configs 0.10.15 ([#192](https://github.com/AntelopeJS/dms-api/pull/192))
+
+### 🏡 Chore
+
+- **deps:** Update non-major dependencies ([#185](https://github.com/AntelopeJS/dms-api/pull/185))
+- **deps:** Update antelopejs packages ([#193](https://github.com/AntelopeJS/dms-api/pull/193))
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.10.16 ([#194](https://github.com/AntelopeJS/dms-api/pull/194))
+
+### ✅ Tests
+
+- **package:** Build the tarball without blocking the vitest worker ([#195](https://github.com/AntelopeJS/dms-api/pull/195))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+- dada-sudo
+
 ## v0.8.0
 
 [compare changes](https://github.com/AntelopeJS/dms-api/compare/v0.7.6...v0.8.0)
