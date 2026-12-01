@@ -8,9 +8,9 @@ const TESTER_HEADER = "x-antelopejs-api-source";
 
 export const journeys = guarded([
   {
-    id: "a-member-without-the-modules-permissions-is-sent-to-their-settings",
+    id: "a-member-without-the-modules-permissions-never-sees-the-console",
     tag: "@smoke",
-    title: "every page of the console sends a member whose role holds none of its permissions to their own Settings page, where none of the console's headings show, while the owner stays on the page",
+    title: "a member whose role holds none of the console's permissions is sent from the dashboard's homepage, the Overview, to their own Settings page, sees Forbidden on every other page and Page not found on the module's own path, and none of the console's headings show, while the owner stays on each page",
     entryPoint: "/modules/api, /modules/api/overview, /modules/api/logs, /modules/api/routes and /modules/api/settings",
     async run(/** @type {Ctx} */ ctx) {
       await member(ctx, "plain", []);
@@ -18,19 +18,24 @@ export const journeys = guarded([
       await owner.signIn("admin");
       const tab = await ctx.tab("plain");
       await tab.signIn("plain");
-      const pages = [["overview", "Overview"], ["logs", "Request logs"], ["routes", "Routes"], ["settings", "API settings"]];
-      for (const [page, heading] of pages) {
+      const pages = [
+        ["overview", "Overview", /^\/settings$/, "Settings"],
+        ["logs", "Request logs", /^\/modules\/api\/logs$/, "Forbidden"],
+        ["routes", "Routes", /^\/modules\/api\/routes$/, "Forbidden"],
+        ["settings", "API settings", /^\/modules\/api\/settings$/, "Forbidden"],
+      ];
+      for (const [page, heading, memberPath, memberHeading] of pages) {
         await openPage(owner, `/modules/api/${page}`);
         await ctx.verify(`the owner on ${page}`, [owner.at(new RegExp(`^/modules/api/${page}$`)), owner.visible({ role: "heading", name: heading, level: 1, exact: true })]);
         await openPage(tab, `/modules/api/${page}`);
         await ctx.verify(`the member on ${page}`, [
-          tab.at(/^\/settings$/),
-          tab.visible({ role: "heading", name: "Settings", level: 1, exact: true }),
+          tab.at(memberPath),
+          tab.visible({ role: "heading", name: memberHeading, level: 1, exact: true }),
           tab.visible({ role: "heading", name: heading, level: 1, exact: true }, { hidden: true, timeoutMs: 2000 }),
         ]);
       }
       await openPage(tab, "/modules/api");
-      await ctx.verify("the member on the module's own path", [tab.at(/^\/settings$/), tab.visible({ role: "heading", name: "Settings", level: 1, exact: true })]);
+      await ctx.verify("the member on the module's own path", [tab.at(/^\/modules\/api$/), tab.visible({ role: "heading", name: "Page not found", level: 1, exact: true })]);
     },
   },
   {
