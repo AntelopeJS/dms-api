@@ -40,7 +40,7 @@ const PIPELINE_TONE = {
         </span>
         <span class="min-w-0 grow">
           <span
-            class="text-highlighted block truncate font-mono text-[12.5px]"
+            class="text-highlighted block truncate font-mono text-xs"
             :class="step.kind === 'handler' && 'text-primary font-semibold'"
           >
             {{ step.name }}
@@ -99,7 +99,7 @@ const PIPELINE_TONE = {
       </span>
     </summary>
     <div class="border-default overflow-x-auto border-t">
-      <table class="w-full text-[12px]">
+      <table class="w-full text-xs">
         <thead class="text-dimmed font-mono text-[10.5px] uppercase">
           <tr>
             <th class="px-4 py-2 text-left font-medium">#</th>

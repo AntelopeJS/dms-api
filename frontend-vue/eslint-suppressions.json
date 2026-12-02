@@ -1,52 +1,33 @@
 {
   "app/components/blocks/HealthHero.vue": {
-    "dms/no-off-scale-text": {
-      "count": 2
-    },
     "dms/no-off-scale-typography": {
-      "count": 2
+      "count": 1
     },
     "dms/no-raw-shadow": {
       "count": 2
     }
   },
   "app/components/blocks/LiveTraffic.vue": {
-    "dms/no-off-scale-radius": {
-      "count": 4
-    },
     "dms/no-off-scale-text": {
       "count": 9
     }
   },
   "app/components/blocks/LogsFilters.vue": {
-    "dms/no-off-scale-text": {
-      "count": 1
-    },
     "dms/no-raw-control": {
       "count": 1
     }
   },
-  "app/components/blocks/RequestDetail.vue": {
-    "dms/no-off-scale-text": {
-      "count": 3
-    }
-  },
   "app/components/blocks/RouteDocumentation.vue": {
     "dms/no-off-scale-text": {
-      "count": 13
+      "count": 6
     },
     "dms/no-off-scale-typography": {
       "count": 1
     }
   },
-  "app/components/blocks/RouteHeader.vue": {
-    "dms/no-off-scale-text": {
-      "count": 4
-    }
-  },
   "app/components/blocks/RouteTester.vue": {
     "dms/no-off-scale-text": {
-      "count": 6
+      "count": 4
     },
     "dms/no-raw-control": {
       "count": 3
@@ -54,7 +35,7 @@
   },
   "app/components/blocks/RouteTree.vue": {
     "dms/no-off-scale-text": {
-      "count": 9
+      "count": 7
     },
     "dms/no-raw-control": {
       "count": 4
@@ -62,62 +43,41 @@
   },
   "app/components/internal/ApiBody.vue": {
     "dms/no-off-scale-text": {
-      "count": 2
+      "count": 1
     },
     "dms/no-off-scale-typography": {
       "count": 1
     }
   },
   "app/components/internal/ApiJsonTree.vue": {
-    "dms/no-off-scale-text": {
-      "count": 1
-    },
     "dms/no-raw-control": {
       "count": 1
     }
   },
   "app/components/internal/ApiKeyValues.vue": {
-    "dms/no-off-scale-text": {
-      "count": 1
-    },
     "dms/no-raw-control": {
       "count": 1
     }
   },
   "app/components/internal/HealthHeroMetrics.vue": {
     "dms/no-off-scale-text": {
-      "count": 2
+      "count": 1
     },
     "dms/no-off-scale-typography": {
-      "count": 3
-    }
-  },
-  "app/components/internal/RequestGeneral.vue": {
-    "dms/no-off-scale-text": {
       "count": 2
     }
   },
   "app/components/internal/RouteInternals.vue": {
     "dms/no-off-scale-text": {
-      "count": 5
+      "count": 3
     },
     "dms/no-raw-control": {
       "count": 2
     }
   },
-  "app/components/internal/RouteTesterResponse.vue": {
-    "dms/no-off-scale-text": {
-      "count": 3
-    }
-  },
   "app/components/internal/RouteTreeFooter.vue": {
     "dms/no-off-scale-text": {
       "count": 1
-    }
-  },
-  "app/plugins/displays.ts": {
-    "dms/no-off-scale-text": {
-      "count": 2
     }
   }
 }

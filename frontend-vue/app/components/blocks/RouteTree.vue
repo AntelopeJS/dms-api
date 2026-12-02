@@ -494,7 +494,7 @@ const count = (value: number) =>
           >
             <div
               v-if="section.path"
-              class="text-muted hover:text-default flex w-full cursor-pointer items-center gap-1.5 px-3 py-1.5 font-mono text-[12px] select-none"
+              class="text-muted hover:text-default flex w-full cursor-pointer items-center gap-1.5 px-3 py-1.5 font-mono text-xs select-none"
               @click="toggleFolder(section.path)"
             >
               <UIcon
@@ -536,7 +536,7 @@ const count = (value: number) =>
                 :aria-level="section.path ? 2 : 1"
                 :aria-selected="route.ref === active"
                 :data-route="route.ref"
-                class="group mx-1.5 flex cursor-pointer items-center gap-2 rounded-md border px-2 py-1.5 text-[12.5px] transition-colors"
+                class="group mx-1.5 flex cursor-pointer items-center gap-2 rounded-md border px-2 py-1.5 text-xs transition-colors"
                 :class="
                   route.ref === active
                     ? 'border-primary/60 bg-primary/10 text-highlighted'

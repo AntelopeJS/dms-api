@@ -267,7 +267,7 @@ function exampleOf(value: string | number | boolean | null | undefined) {
               <span class="grow" />
               <span
                 v-if="field.example !== undefined"
-                class="text-dimmed max-w-[14rem] truncate font-mono text-[12px]"
+                class="text-dimmed max-w-[14rem] truncate font-mono text-xs"
                 :title="exampleOf(field.example)"
               >
                 {{
@@ -276,7 +276,7 @@ function exampleOf(value: string | number | boolean | null | undefined) {
                   })
                 }}
               </span>
-              <span class="text-muted font-mono text-[12px]">
+              <span class="text-muted font-mono text-xs">
                 {{ field.types.join(' | ') }}
               </span>
             </li>
@@ -301,7 +301,7 @@ function exampleOf(value: string | number | boolean | null | undefined) {
                   class="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5"
                 >
                   <code
-                    class="bg-elevated rounded px-1.5 py-0.5 font-mono text-[12px]"
+                    class="bg-elevated rounded px-1.5 py-0.5 font-mono text-xs"
                     :class="group.where === 'path' && 'text-primary'"
                   >
                     {{
@@ -310,7 +310,7 @@ function exampleOf(value: string | number | boolean | null | undefined) {
                         : parameter.name
                     }}
                   </code>
-                  <span class="text-muted font-mono text-[12px]">
+                  <span class="text-muted font-mono text-xs">
                     {{ parameter.type }}
                   </span>
                   <DmsStatusPill
@@ -328,7 +328,7 @@ function exampleOf(value: string | number | boolean | null | undefined) {
                   </span>
                   <span class="grow" />
                   <span
-                    class="text-dimmed max-w-[16rem] truncate font-mono text-[12px]"
+                    class="text-dimmed max-w-[16rem] truncate font-mono text-xs"
                     :title="parameter.example ?? undefined"
                   >
                     {{
@@ -421,7 +421,7 @@ function exampleOf(value: string | number | boolean | null | undefined) {
               :key="field.name"
               class="flex items-center gap-3 py-1.5"
             >
-              <span class="text-highlighted font-mono text-[12.5px]">
+              <span class="text-highlighted font-mono text-xs">
                 {{
                   route.contract.responseKind === 'array'
                     ? `[].${field.name}`
@@ -429,7 +429,7 @@ function exampleOf(value: string | number | boolean | null | undefined) {
                 }}
               </span>
               <span class="grow" />
-              <span class="text-muted font-mono text-[12px]">
+              <span class="text-muted font-mono text-xs">
                 {{ field.types.join(' | ') }}
               </span>
             </li>

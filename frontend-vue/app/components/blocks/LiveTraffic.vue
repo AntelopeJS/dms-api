@@ -271,15 +271,15 @@ const share = (part: number, bar: { heights: Record<string, number> }) => {
             {{ t('api.live.total', { count: count(data.total) }, data.total) }}
           </span>
           <span class="inline-flex items-center gap-1">
-            <span class="size-2 rounded-[2px] bg-(--dms-chart-1)" />
+            <span class="size-2 rounded-xs bg-(--dms-chart-1)" />
             {{ t('api.live.legend_success') }}
           </span>
           <span class="inline-flex items-center gap-1">
-            <span class="bg-warning size-2 rounded-[2px]" />
+            <span class="bg-warning size-2 rounded-xs" />
             4xx {{ count(data.clientErrors) }}
           </span>
           <span class="inline-flex items-center gap-1">
-            <span class="bg-error size-2 rounded-[2px]" />
+            <span class="bg-error size-2 rounded-xs" />
             5xx {{ count(data.serverErrors) }}
           </span>
         </span>
@@ -358,7 +358,7 @@ const share = (part: number, bar: { heights: Record<string, number> }) => {
             >
               <div
                 v-if="bar.total"
-                class="relative flex flex-col-reverse gap-px overflow-hidden rounded-t-[2px]"
+                class="relative flex flex-col-reverse gap-px overflow-hidden rounded-t-xs"
                 :style="{
                   height: `${
                     bar.heights.success +

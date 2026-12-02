@@ -110,7 +110,7 @@ const toSettings = computed(
     </div>
     <pre
       v-else
-      class="text-default max-h-[60vh] overflow-auto px-3 py-2.5 font-mono text-[12px] leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap"
+      class="text-default max-h-[60vh] overflow-auto px-3 py-2.5 font-mono text-xs leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap"
     ><code>{{ text }}</code></pre>
   </div>
   <p v-else class="text-dimmed text-sm">

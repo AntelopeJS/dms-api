@@ -461,13 +461,13 @@ const metrics = computed<HeroMetric[]>(() => {
               <DmsEyebrowLabel as="h2" :label="heading" />
               <p
                 :class="LOOKS[data.verdict].text"
-                class="mt-1.5 text-[28px] leading-none font-[650] tracking-[-0.035em]"
+                class="mt-1.5 text-3xl leading-none font-semibold tracking-[-0.035em]"
               >
                 {{ t(`api.health.verdict.${data.verdict}`) }}
               </p>
               <p
                 v-if="incident || checked"
-                class="text-dimmed mt-1.5 font-mono text-[11.5px]"
+                class="text-dimmed mt-1.5 font-mono text-xs"
               >
                 <time
                   v-if="incident"

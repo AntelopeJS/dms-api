@@ -155,7 +155,7 @@ const {
         </div>
       </div>
       <div
-        class="border-default flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t px-4 py-2.5 text-[12.5px]"
+        class="border-default flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t px-4 py-2.5 text-xs"
       >
         <label class="flex cursor-pointer items-center gap-2">
           <USwitch v-model="useSession" size="sm" :disabled="!loggedIn" />
@@ -238,7 +238,7 @@ const {
         <li v-for="entry in history" :key="entry.at">
           <button
             type="button"
-            class="hover:bg-elevated flex w-full items-center gap-3 px-4 py-2 text-left text-[12.5px]"
+            class="hover:bg-elevated flex w-full items-center gap-3 px-4 py-2 text-left text-xs"
             @click="restore(entry)"
           >
             <ApiMethodBadge :method="entry.method" size="sm" />
