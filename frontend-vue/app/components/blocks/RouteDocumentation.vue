@@ -251,7 +251,7 @@ function exampleOf(value: string | number | boolean | null | undefined) {
               :key="field.name"
               class="flex items-center gap-3 py-2"
             >
-              <span class="text-highlighted font-mono text-[13px]">
+              <span class="text-highlighted text-md font-mono">
                 {{ field.name }}
               </span>
               <DmsStatusPill
@@ -290,7 +290,7 @@ function exampleOf(value: string | number | boolean | null | undefined) {
           <dl v-else class="grid gap-3 text-sm">
             <div v-for="group in parameterGroups" :key="group.where">
               <dt
-                class="text-dimmed font-mono text-[10.5px] tracking-[0.08em] uppercase"
+                class="text-dimmed text-2xs font-mono tracking-[0.08em] uppercase"
               >
                 {{ t(`api.routes.docs.in_${group.where}`) }}
               </dt>
@@ -320,10 +320,7 @@ function exampleOf(value: string | number | boolean | null | undefined) {
                     size="sm"
                     :label="t('api.routes.docs.required')"
                   />
-                  <span
-                    v-if="!parameter.declared"
-                    class="text-dimmed text-[11px]"
-                  >
+                  <span v-if="!parameter.declared" class="text-dimmed text-2xs">
                     {{ t('api.routes.docs.seen_only') }}
                   </span>
                   <span class="grow" />
@@ -377,7 +374,7 @@ function exampleOf(value: string | number | boolean | null | undefined) {
                 <span class="text-highlighted text-sm">
                   {{ response.label }}
                 </span>
-                <span class="text-dimmed font-mono text-[11px]">
+                <span class="text-dimmed text-2xs font-mono">
                   {{ response.detail }}
                 </span>
                 <span
@@ -387,13 +384,13 @@ function exampleOf(value: string | number | boolean | null | undefined) {
                   :title="other.message"
                 >
                   {{ other.message }}
-                  <span class="text-dimmed font-mono text-[11px]">
+                  <span class="text-dimmed text-2xs font-mono">
                     × {{ formatCount(other.count, locale) }}
                   </span>
                 </span>
                 <span
                   v-if="response.moreMessages > 0"
-                  class="text-dimmed font-mono text-[11px]"
+                  class="text-dimmed text-2xs font-mono"
                 >
                   {{
                     t(

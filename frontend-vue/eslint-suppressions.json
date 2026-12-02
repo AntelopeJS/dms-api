@@ -7,44 +7,27 @@
       "count": 2
     }
   },
-  "app/components/blocks/LiveTraffic.vue": {
-    "dms/no-off-scale-text": {
-      "count": 9
-    }
-  },
   "app/components/blocks/LogsFilters.vue": {
     "dms/no-raw-control": {
       "count": 1
     }
   },
   "app/components/blocks/RouteDocumentation.vue": {
-    "dms/no-off-scale-text": {
-      "count": 6
-    },
     "dms/no-off-scale-typography": {
       "count": 1
     }
   },
   "app/components/blocks/RouteTester.vue": {
-    "dms/no-off-scale-text": {
-      "count": 4
-    },
     "dms/no-raw-control": {
       "count": 3
     }
   },
   "app/components/blocks/RouteTree.vue": {
-    "dms/no-off-scale-text": {
-      "count": 7
-    },
     "dms/no-raw-control": {
       "count": 4
     }
   },
   "app/components/internal/ApiBody.vue": {
-    "dms/no-off-scale-text": {
-      "count": 1
-    },
     "dms/no-off-scale-typography": {
       "count": 1
     }
@@ -60,24 +43,13 @@
     }
   },
   "app/components/internal/HealthHeroMetrics.vue": {
-    "dms/no-off-scale-text": {
-      "count": 1
-    },
     "dms/no-off-scale-typography": {
       "count": 2
     }
   },
   "app/components/internal/RouteInternals.vue": {
-    "dms/no-off-scale-text": {
-      "count": 3
-    },
     "dms/no-raw-control": {
       "count": 2
-    }
-  },
-  "app/components/internal/RouteTreeFooter.vue": {
-    "dms/no-off-scale-text": {
-      "count": 1
     }
   }
 }

@@ -17,7 +17,7 @@ const { t } = useI18n()
 
 <template>
   <div
-    class="border-default text-dimmed flex items-center gap-2 border-t px-3 py-2 font-mono text-[11px]"
+    class="border-default text-dimmed text-2xs flex items-center gap-2 border-t px-3 py-2 font-mono"
   >
     <span class="min-w-0">
       {{

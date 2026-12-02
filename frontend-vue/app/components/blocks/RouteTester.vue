@@ -81,7 +81,7 @@ const {
         <div class="flex min-w-0 grow basis-80 items-center gap-3">
           <ApiMethodBadge :method="route.method" solid class="shrink-0" />
           <div
-            class="text-highlighted flex min-w-0 grow flex-wrap items-center gap-y-1 font-mono text-[13px]"
+            class="text-highlighted text-md flex min-w-0 grow flex-wrap items-center gap-y-1 font-mono"
             :title="readable(path)"
           >
             <template v-for="(segment, index) in segments" :key="index">
@@ -275,14 +275,14 @@ const {
             </span>
             <span
               v-if="entry.result.bodySize"
-              class="text-dimmed font-mono text-[11px]"
+              class="text-dimmed text-2xs font-mono"
             >
               {{ formatBytes(entry.result.bodySize, locale) }}
             </span>
-            <span class="text-muted font-mono text-[11px]">
+            <span class="text-muted text-2xs font-mono">
               {{ formatMs(entry.result.durationMs, locale) }}
             </span>
-            <span class="text-dimmed font-mono text-[11px]">
+            <span class="text-dimmed text-2xs font-mono">
               {{ formatClock(entry.at, dateFormat) }}
             </span>
           </button>

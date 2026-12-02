@@ -22,7 +22,7 @@ const METRIC_TONE: Record<MetricTone, string> = {
       :class="index > 0 && 'sm:border-muted sm:-ml-6 sm:border-l sm:pl-6'"
     >
       <dt
-        class="text-dimmed font-mono text-[10px] font-semibold tracking-[0.12em] uppercase"
+        class="text-dimmed text-3xs font-mono font-semibold tracking-[0.12em] uppercase"
       >
         {{ metric.label }}
       </dt>
