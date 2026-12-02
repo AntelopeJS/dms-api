@@ -136,11 +136,18 @@ const firstSeen = computed(() => {
   })
 })
 
-const onTester = computed(() => page.query[props.tabKey] === props.testerTab)
+/** The active tab in the page query, or `undefined` when the key is not an own query entry. */
+function activeTab() {
+  return Object.hasOwn(page.query, props.tabKey)
+    ? page.query[props.tabKey]
+    : undefined
+}
+
+const onTester = computed(() => activeTab() === props.testerTab)
 
 usePageLiveRefresh(
   () => {
-    const tab = page.query[props.tabKey]
+    const tab = activeTab()
     if (!tab || tab === props.statisticsTab) void refresh()
   },
   { realtimeTopic: props.realtimeTopic },
