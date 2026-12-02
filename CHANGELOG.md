@@ -1,5 +1,23 @@
 # Changelog
 
+## v0.9.1
+
+[compare changes](https://github.com/AntelopeJS/dms-api/compare/v0.9.0...v0.9.1)
+
+### 🩹 Fixes
+
+- **deps:** Land eslint 10 and the antelopejs package updates ([#201](https://github.com/AntelopeJS/dms-api/pull/201))
+- **lint:** Satisfy antelopejs(no-inherited-key-lookup) ([#204](https://github.com/AntelopeJS/dms-api/pull/204))
+
+### 🏡 Chore
+
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.10.19 ([#196](https://github.com/AntelopeJS/dms-api/pull/196))
+- **deps:** Update antelopejs packages ([#202](https://github.com/AntelopeJS/dms-api/pull/202))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.9.0
 
 [compare changes](https://github.com/AntelopeJS/dms-api/compare/v0.8.0...v0.9.0)
