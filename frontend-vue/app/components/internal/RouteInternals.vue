@@ -35,17 +35,17 @@ const PIPELINE_TONE = {
         :key="`${step.kind}-${step.name}-${index}`"
         class="flex items-center gap-3 py-1.5"
       >
-        <span class="text-dimmed w-5 text-right font-mono text-[11px]">
+        <span class="text-dimmed text-2xs w-5 text-right font-mono">
           {{ index + 1 }}
         </span>
         <span class="min-w-0 grow">
           <span
-            class="text-highlighted block truncate font-mono text-[12.5px]"
+            class="text-highlighted block truncate font-mono text-xs"
             :class="step.kind === 'handler' && 'text-primary font-semibold'"
           >
             {{ step.name }}
           </span>
-          <span class="text-dimmed font-mono text-[11px]">
+          <span class="text-dimmed text-2xs font-mono">
             {{ t(`api.routes.docs.kind_${step.kind}`) }} ·
             {{ step.location }}
           </span>
@@ -99,8 +99,8 @@ const PIPELINE_TONE = {
       </span>
     </summary>
     <div class="border-default overflow-x-auto border-t">
-      <table class="w-full text-[12px]">
-        <thead class="text-dimmed font-mono text-[10.5px] uppercase">
+      <table class="w-full text-xs">
+        <thead class="text-dimmed text-2xs font-mono uppercase">
           <tr>
             <th class="px-4 py-2 text-left font-medium">#</th>
             <th class="px-2 py-2 text-left font-medium">

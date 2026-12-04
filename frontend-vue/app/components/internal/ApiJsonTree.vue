@@ -41,7 +41,7 @@ const leafTone = computed(() => {
 </script>
 
 <template>
-  <div class="font-mono text-[12px] leading-relaxed">
+  <div class="font-mono text-xs leading-relaxed">
     <template v-if="isBranch">
       <button
         type="button"

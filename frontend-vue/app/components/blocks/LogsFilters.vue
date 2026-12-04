@@ -142,7 +142,7 @@ defineShortcuts({
 </script>
 
 <template>
-  <div class="flex flex-wrap items-center gap-2 text-[12.5px]">
+  <div class="flex flex-wrap items-center gap-2 text-xs">
     <UTooltip
       :text="
         methodLocked

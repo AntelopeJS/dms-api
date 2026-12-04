@@ -73,7 +73,7 @@ const {
           "
         />
         <UTooltip :text="t('api.tester.duration_tooltip')">
-          <span class="text-muted font-mono text-[12px]" tabindex="0">
+          <span class="text-muted font-mono text-xs" tabindex="0">
             {{
               t('api.tester.duration_browser', {
                 duration: formatMs(result.durationMs, locale),
@@ -95,7 +95,7 @@ const {
         </UTooltip>
         <span
           v-if="result.body || result.bodySize"
-          class="text-muted font-mono text-[12px]"
+          class="text-muted font-mono text-xs"
         >
           {{ formatBytes(responseSize, locale) }}
         </span>
@@ -178,7 +178,7 @@ const {
           </p>
           <div v-else-if="capturedLog" class="flex flex-col gap-3">
             <div
-              class="text-muted flex flex-wrap items-center gap-3 font-mono text-[12px]"
+              class="text-muted flex flex-wrap items-center gap-3 font-mono text-xs"
             >
               <ApiStatusBadge :status="capturedLog.statusCode" text size="sm" />
               <span

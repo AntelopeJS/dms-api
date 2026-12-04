@@ -20,7 +20,7 @@ const entries = computed(() =>
   <p v-if="entries.length === 0" class="text-dimmed text-sm">{{ empty }}</p>
   <table
     v-else
-    class="border-default w-full border-separate border-spacing-0 overflow-hidden rounded-md border font-mono text-[12px]"
+    class="border-default w-full border-separate border-spacing-0 overflow-hidden rounded-md border font-mono text-xs"
   >
     <tbody>
       <tr v-for="[name, value] in entries" :key="name">

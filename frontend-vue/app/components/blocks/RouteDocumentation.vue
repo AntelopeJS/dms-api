@@ -251,7 +251,7 @@ function exampleOf(value: string | number | boolean | null | undefined) {
               :key="field.name"
               class="flex items-center gap-3 py-2"
             >
-              <span class="text-highlighted font-mono text-[13px]">
+              <span class="text-highlighted text-md font-mono">
                 {{ field.name }}
               </span>
               <DmsStatusPill
@@ -267,7 +267,7 @@ function exampleOf(value: string | number | boolean | null | undefined) {
               <span class="grow" />
               <span
                 v-if="field.example !== undefined"
-                class="text-dimmed max-w-[14rem] truncate font-mono text-[12px]"
+                class="text-dimmed max-w-[14rem] truncate font-mono text-xs"
                 :title="exampleOf(field.example)"
               >
                 {{
@@ -276,7 +276,7 @@ function exampleOf(value: string | number | boolean | null | undefined) {
                   })
                 }}
               </span>
-              <span class="text-muted font-mono text-[12px]">
+              <span class="text-muted font-mono text-xs">
                 {{ field.types.join(' | ') }}
               </span>
             </li>
@@ -290,7 +290,7 @@ function exampleOf(value: string | number | boolean | null | undefined) {
           <dl v-else class="grid gap-3 text-sm">
             <div v-for="group in parameterGroups" :key="group.where">
               <dt
-                class="text-dimmed font-mono text-[10.5px] tracking-[0.08em] uppercase"
+                class="text-dimmed text-2xs font-mono tracking-[0.08em] uppercase"
               >
                 {{ t(`api.routes.docs.in_${group.where}`) }}
               </dt>
@@ -301,7 +301,7 @@ function exampleOf(value: string | number | boolean | null | undefined) {
                   class="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5"
                 >
                   <code
-                    class="bg-elevated rounded px-1.5 py-0.5 font-mono text-[12px]"
+                    class="bg-elevated rounded px-1.5 py-0.5 font-mono text-xs"
                     :class="group.where === 'path' && 'text-primary'"
                   >
                     {{
@@ -310,7 +310,7 @@ function exampleOf(value: string | number | boolean | null | undefined) {
                         : parameter.name
                     }}
                   </code>
-                  <span class="text-muted font-mono text-[12px]">
+                  <span class="text-muted font-mono text-xs">
                     {{ parameter.type }}
                   </span>
                   <DmsStatusPill
@@ -320,15 +320,12 @@ function exampleOf(value: string | number | boolean | null | undefined) {
                     size="sm"
                     :label="t('api.routes.docs.required')"
                   />
-                  <span
-                    v-if="!parameter.declared"
-                    class="text-dimmed text-[11px]"
-                  >
+                  <span v-if="!parameter.declared" class="text-dimmed text-2xs">
                     {{ t('api.routes.docs.seen_only') }}
                   </span>
                   <span class="grow" />
                   <span
-                    class="text-dimmed max-w-[16rem] truncate font-mono text-[12px]"
+                    class="text-dimmed max-w-[16rem] truncate font-mono text-xs"
                     :title="parameter.example ?? undefined"
                   >
                     {{
@@ -377,7 +374,7 @@ function exampleOf(value: string | number | boolean | null | undefined) {
                 <span class="text-highlighted text-sm">
                   {{ response.label }}
                 </span>
-                <span class="text-dimmed font-mono text-[11px]">
+                <span class="text-dimmed text-2xs font-mono">
                   {{ response.detail }}
                 </span>
                 <span
@@ -387,13 +384,13 @@ function exampleOf(value: string | number | boolean | null | undefined) {
                   :title="other.message"
                 >
                   {{ other.message }}
-                  <span class="text-dimmed font-mono text-[11px]">
+                  <span class="text-dimmed text-2xs font-mono">
                     × {{ formatCount(other.count, locale) }}
                   </span>
                 </span>
                 <span
                   v-if="response.moreMessages > 0"
-                  class="text-dimmed font-mono text-[11px]"
+                  class="text-dimmed text-2xs font-mono"
                 >
                   {{
                     t(
@@ -421,7 +418,7 @@ function exampleOf(value: string | number | boolean | null | undefined) {
               :key="field.name"
               class="flex items-center gap-3 py-1.5"
             >
-              <span class="text-highlighted font-mono text-[12.5px]">
+              <span class="text-highlighted font-mono text-xs">
                 {{
                   route.contract.responseKind === 'array'
                     ? `[].${field.name}`
@@ -429,7 +426,7 @@ function exampleOf(value: string | number | boolean | null | undefined) {
                 }}
               </span>
               <span class="grow" />
-              <span class="text-muted font-mono text-[12px]">
+              <span class="text-muted font-mono text-xs">
                 {{ field.types.join(' | ') }}
               </span>
             </li>

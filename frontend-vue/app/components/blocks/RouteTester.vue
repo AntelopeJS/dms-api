@@ -81,7 +81,7 @@ const {
         <div class="flex min-w-0 grow basis-80 items-center gap-3">
           <ApiMethodBadge :method="route.method" solid class="shrink-0" />
           <div
-            class="text-highlighted flex min-w-0 grow flex-wrap items-center gap-y-1 font-mono text-[13px]"
+            class="text-highlighted text-md flex min-w-0 grow flex-wrap items-center gap-y-1 font-mono"
             :title="readable(path)"
           >
             <template v-for="(segment, index) in segments" :key="index">
@@ -155,7 +155,7 @@ const {
         </div>
       </div>
       <div
-        class="border-default flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t px-4 py-2.5 text-[12.5px]"
+        class="border-default flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t px-4 py-2.5 text-xs"
       >
         <label class="flex cursor-pointer items-center gap-2">
           <USwitch v-model="useSession" size="sm" :disabled="!loggedIn" />
@@ -238,7 +238,7 @@ const {
         <li v-for="entry in history" :key="entry.at">
           <button
             type="button"
-            class="hover:bg-elevated flex w-full items-center gap-3 px-4 py-2 text-left text-[12.5px]"
+            class="hover:bg-elevated flex w-full items-center gap-3 px-4 py-2 text-left text-xs"
             @click="restore(entry)"
           >
             <ApiMethodBadge :method="entry.method" size="sm" />
@@ -275,14 +275,14 @@ const {
             </span>
             <span
               v-if="entry.result.bodySize"
-              class="text-dimmed font-mono text-[11px]"
+              class="text-dimmed text-2xs font-mono"
             >
               {{ formatBytes(entry.result.bodySize, locale) }}
             </span>
-            <span class="text-muted font-mono text-[11px]">
+            <span class="text-muted text-2xs font-mono">
               {{ formatMs(entry.result.durationMs, locale) }}
             </span>
-            <span class="text-dimmed font-mono text-[11px]">
+            <span class="text-dimmed text-2xs font-mono">
               {{ formatClock(entry.at, dateFormat) }}
             </span>
           </button>

@@ -337,7 +337,7 @@ const count = (value: number) =>
     <button
       ref="foldToggle"
       type="button"
-      class="hover:bg-elevated flex items-center gap-2 px-3 py-2.5 text-left text-[13px] @5xl:hidden"
+      class="hover:bg-elevated text-md flex items-center gap-2 px-3 py-2.5 text-left @5xl:hidden"
       :aria-expanded="listOpen"
       aria-controls="api-route-list"
       @click="listOpen = !listOpen"
@@ -350,7 +350,7 @@ const count = (value: number) =>
       <span v-else class="text-default grow">
         {{ t('api.routes.tree.label') }}
       </span>
-      <span class="text-dimmed font-mono text-[11px] tabular-nums">
+      <span class="text-dimmed text-2xs font-mono tabular-nums">
         {{ formatCount(routes.length, locale) }}
       </span>
       <UIcon
@@ -387,7 +387,7 @@ const count = (value: number) =>
           :aria-label="t('api.routes.tree.method')"
         />
         <label
-          class="text-muted flex cursor-pointer items-center gap-2 text-[13px]"
+          class="text-muted text-md flex cursor-pointer items-center gap-2"
         >
           <USwitch v-model="onlyAttention" size="sm" />
           <span class="grow">{{ t('api.routes.tree.only_attention') }}</span>
@@ -400,13 +400,13 @@ const count = (value: number) =>
           />
         </label>
         <label
-          class="text-muted flex cursor-pointer items-center gap-2 text-[13px]"
+          class="text-muted text-md flex cursor-pointer items-center gap-2"
         >
           <USwitch v-model="hideIdle" size="sm" />
           <span class="grow">{{ t('api.routes.tree.hide_idle') }}</span>
           <span
             v-if="idleCount"
-            class="text-dimmed font-mono text-[11px] tabular-nums"
+            class="text-dimmed text-2xs font-mono tabular-nums"
           >
             {{ formatCount(idleCount, locale) }}
           </span>
@@ -419,7 +419,7 @@ const count = (value: number) =>
       >
         <p
           v-if="healthWindow && routes.length"
-          class="text-dimmed px-3 pt-0.5 pb-1.5 font-mono text-[11px]"
+          class="text-dimmed text-2xs px-3 pt-0.5 pb-1.5 font-mono"
         >
           {{ t('api.routes.tree.window', { window: healthWindow }) }}
         </p>
@@ -494,7 +494,7 @@ const count = (value: number) =>
           >
             <div
               v-if="section.path"
-              class="text-muted hover:text-default flex w-full cursor-pointer items-center gap-1.5 px-3 py-1.5 font-mono text-[12px] select-none"
+              class="text-muted hover:text-default flex w-full cursor-pointer items-center gap-1.5 px-3 py-1.5 font-mono text-xs select-none"
               @click="toggleFolder(section.path)"
             >
               <UIcon
@@ -536,7 +536,7 @@ const count = (value: number) =>
                 :aria-level="section.path ? 2 : 1"
                 :aria-selected="route.ref === active"
                 :data-route="route.ref"
-                class="group mx-1.5 flex cursor-pointer items-center gap-2 rounded-md border px-2 py-1.5 text-[12.5px] transition-colors"
+                class="group mx-1.5 flex cursor-pointer items-center gap-2 rounded-md border px-2 py-1.5 text-xs transition-colors"
                 :class="
                   route.ref === active
                     ? 'border-primary/60 bg-primary/10 text-highlighted'
@@ -551,7 +551,7 @@ const count = (value: number) =>
                   class="grow"
                 />
                 <span
-                  class="text-dimmed font-mono text-[11px] tabular-nums"
+                  class="text-dimmed text-2xs font-mono tabular-nums"
                   :title="requestsLabel(route)"
                 >
                   {{ count(route.requests) }}
