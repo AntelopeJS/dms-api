@@ -33,7 +33,7 @@ importers:
         specifier: ~0.5.4
         version: 0.5.4(@antelopejs/interface-api@0.3.5(@antelopejs/interface-core@0.5.4))(@antelopejs/interface-core@0.5.4)(@antelopejs/interface-database@0.4.5(@antelopejs/interface-core@0.5.4))
       '@antelopejs/interface-dms':
-        specifier: ~0.17.7
+        specifier: ~0.17.4
         version: 0.17.7(0677a9a47f92af3fb35a88b56ea9ec23)
     devDependencies:
       '@antelopejs/core':
