@@ -102,7 +102,7 @@ importers:
     optionalDependencies:
       '@antelopejs/interface-dms-automation':
         specifier: ~0.7.0
-        version: 0.7.3(@antelopejs/interface-core@0.5.4)
+        version: 0.7.4(@antelopejs/interface-core@0.5.4)
 
 packages:
 
@@ -181,10 +181,10 @@ packages:
     peerDependencies:
       '@antelopejs/interface-core': '>=0.5.1 <0.6.0'
 
-  '@antelopejs/interface-dms-automation@0.7.3':
-    resolution: {integrity: sha512-alQ6gykmTBH7O2bY0j26emHkcAAJXSX+lqRldPkKQZZM4pnEm2VHALt4qPnHteDhRDIBY9nmo/Z+8eHJSBlUyg==}
+  '@antelopejs/interface-dms-automation@0.7.4':
+    resolution: {integrity: sha512-+23h+Eu8IJ+WVFmRu/hTwy6YnTKkVEeO22xbXENY03g4gDwJLOkZ2fpuYPUJPxTniwHXT2vSpItV+ktl7wEcJg==}
     peerDependencies:
-      '@antelopejs/interface-core': '>=0.5.1 <0.6.0'
+      '@antelopejs/interface-core': ~0.5.1
 
   '@antelopejs/interface-dms-builder@0.6.6':
     resolution: {integrity: sha512-V1DAwF8noi4hTkFKRosotQmmZFZYUuZON8/WuVIasQmjISJIoG6iCc7n8ovSw9XODAbhDx6WeWT9FeDrlznK2g==}
@@ -3612,7 +3612,7 @@ snapshots:
     optionalDependencies:
       '@antelopejs/core': 1.25.3(mocha@12.0.3)
       '@antelopejs/interface-database-catalog': 0.1.1(@antelopejs/interface-core@0.5.4)
-      '@antelopejs/interface-dms-automation': 0.7.3(@antelopejs/interface-core@0.5.4)
+      '@antelopejs/interface-dms-automation': 0.7.4(@antelopejs/interface-core@0.5.4)
       '@antelopejs/interface-redis': 0.0.11(@antelopejs/interface-core@0.5.4)
       '@playwright/test': 1.65.1
       playwright-core: 1.65.2
@@ -3663,7 +3663,7 @@ snapshots:
     dependencies:
       '@antelopejs/interface-core': 0.5.4
 
-  '@antelopejs/interface-dms-automation@0.7.3(@antelopejs/interface-core@0.5.4)':
+  '@antelopejs/interface-dms-automation@0.7.4(@antelopejs/interface-core@0.5.4)':
     dependencies:
       '@antelopejs/interface-core': 0.5.4
     optional: true
