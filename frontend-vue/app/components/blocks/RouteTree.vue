@@ -346,7 +346,7 @@ const count = (value: number) =>
       ref="foldToggle"
       color="neutral"
       variant="ghost"
-      class="text-md w-full justify-start gap-2 rounded-none px-3 py-2.5 text-left font-normal @5xl:hidden"
+      class="text-md h-auto w-full justify-start gap-2 rounded-none px-3 py-2.5 text-left font-normal @5xl:hidden"
       :aria-expanded="listOpen"
       aria-controls="api-route-list"
       @click="listOpen = !listOpen"
@@ -471,7 +471,7 @@ const count = (value: number) =>
             <UButton
               color="primary"
               variant="link"
-              class="hover:text-primary p-0 align-baseline font-mono text-sm font-normal hover:underline"
+              class="hover:text-primary h-auto p-0 align-baseline font-mono text-sm font-normal hover:underline"
               :label="suggestion"
               @click="search = suggestion"
             />

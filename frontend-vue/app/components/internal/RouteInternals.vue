@@ -126,7 +126,7 @@ const PIPELINE_TONE = {
       <UButton
         color="neutral"
         variant="link"
-        class="w-full justify-start gap-2 rounded-none px-4 py-3 text-sm font-normal"
+        class="h-auto w-full justify-start gap-2 rounded-none px-4 py-3 text-sm font-normal"
       >
         <UIcon
           name="i-ph-caret-right"
