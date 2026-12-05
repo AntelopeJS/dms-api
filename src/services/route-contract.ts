@@ -350,6 +350,13 @@ export function valueType(value: string): string {
   return "string";
 }
 
+function ownValue<T>(
+  table: Record<string, T> | undefined,
+  name: string,
+): T | undefined {
+  return table && Object.hasOwn(table, name) ? table[name] : undefined;
+}
+
 function firstValue(value: string | string[] | undefined): string | null {
   if (value === undefined) return null;
   return (Array.isArray(value) ? value[0] : value) ?? null;
@@ -371,10 +378,10 @@ export function documentParameters(
     for (const log of successful) {
       const value =
         where === "path"
-          ? log.pathParams?.[name]
+          ? ownValue(log.pathParams, name)
           : where === "query"
-            ? firstValue(log.query?.[name])
-            : log.requestHeaders?.[name.toLowerCase()];
+            ? firstValue(ownValue(log.query, name))
+            : ownValue(log.requestHeaders, name.toLowerCase());
       if (value) return value;
     }
     return null;

@@ -224,7 +224,9 @@ function patchFields(
   patches: SettingsFormContext["patches"],
 ): FormFieldOrGroupSerialized[] {
   return fields.map((field) => {
-    const patch = patches[field.id];
+    const patch = Object.hasOwn(patches, field.id)
+      ? patches[field.id]
+      : undefined;
     return patch ? { ...field, ...patch } : field;
   });
 }

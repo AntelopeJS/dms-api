@@ -7,7 +7,6 @@
     "moduleResolution": "bundler",
     "target": "esnext",
     "strict": true,
-    "skipLibCheck": true,
     "types": ["node"]
   },
   "include": ["vitest.config.ts", "vitest.journeys.config.ts"]
