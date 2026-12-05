@@ -47,7 +47,7 @@ const leafTone = computed(() => {
         color="neutral"
         variant="ghost"
         :icon="open ? 'i-ph-caret-down' : 'i-ph-caret-right'"
-        class="h-auto max-w-full gap-1 rounded px-0.5 py-0 text-left text-xs leading-relaxed font-normal"
+        class="max-w-full gap-1 rounded px-0.5 py-0 text-left text-xs leading-relaxed font-normal"
         :ui="{ leadingIcon: 'text-dimmed size-3' }"
         :aria-expanded="open"
         @click="open = !open"
