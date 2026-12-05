@@ -437,17 +437,17 @@ const metrics = computed<HeroMetric[]>(() => {
         >
           <div class="flex shrink-0 items-center gap-4">
             <div
-              :class="RING_TEXT[data.verdict]"
-              class="relative grid size-16 shrink-0 place-items-center rounded-full border-[1.5px] border-(--dms-status-line) bg-(--dms-status-tint) ring-6 ring-(--dms-status-tint)/50"
+              class="shadow-halo relative grid size-16 shrink-0 place-items-center rounded-full border-[1.5px] border-(--dms-status-line) bg-(--dms-status-tint) text-(--dms-status-tint)"
             >
               <UIcon
                 :name="LOOKS[data.verdict].icon"
+                :class="RING_TEXT[data.verdict]"
                 class="size-[30px]"
                 aria-hidden="true"
               />
               <span
                 class="shadow-glow absolute top-[3px] right-[3px] size-[11px] rounded-full ring-[2.5px] ring-(--ui-bg)"
-                :class="LOOKS[data.verdict].dot"
+                :class="[LOOKS[data.verdict].dot, RING_TEXT[data.verdict]]"
                 aria-hidden="true"
               >
                 <span
