@@ -438,7 +438,7 @@ const metrics = computed<HeroMetric[]>(() => {
           <div class="flex shrink-0 items-center gap-4">
             <div
               :class="RING_TEXT[data.verdict]"
-              class="relative grid size-16 shrink-0 place-items-center rounded-full border-[1.5px] border-(--dms-status-line) bg-(--dms-status-tint) ring-6 ring-(--dms-status-tint)/50"
+              class="shadow-halo-lg relative grid size-16 shrink-0 place-items-center rounded-full border-[1.5px] border-(--dms-status-line) bg-(--dms-status-tint)"
             >
               <UIcon
                 :name="LOOKS[data.verdict].icon"

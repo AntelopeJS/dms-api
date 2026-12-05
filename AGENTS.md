@@ -5,11 +5,15 @@
 | Path            | What it is                                                                                              |
 | --------------- | ------------------------------------------------------------------------------------------------------- |
 | `src`, `tests`  | `@antelopejs/dms-api`, the back-end DMS module, and its Vitest suite                                    |
-| `frontend-vue`  | The Vue layer, shipped as source and built by the DMS loader. oxlint lints its `.ts` files, ESLint (`antelopeNuxtConfig`) its `.vue` files, and Prettier formats it. Its type-aware lint reads the types `ajs dms prepare-types` writes to `.dms-types` on install |
+| `frontend-vue`  | The Vue layer, shipped as source and built by the DMS loader. oxlint lints its `.ts` files, ESLint (`antelopeNuxtConfig` and the `dms/*` design rules of `@antelopejs/dms-eslint-plugin`) its `.vue` files, and Prettier formats it. Its type-aware lint reads the types `ajs dms prepare-types` writes to `.dms-types` on install |
 | `playground`    | An AntelopeJS project that runs the module against MongoDB. It is not a workspace package: install it with `--ignore-workspace` |
 | `skills`        | Agent skills published with the package                                                                 |
 
 `frontend-vue` keeps its own lockfile (`shared-workspace-lockfile=false` in `.npmrc`). The root `pnpm install` installs it.
+
+## Design lint
+
+The `lint` step of `pnpm run checks` runs `frontend-vue`'s `lint`, which starts with `dms-no-suppressions` and then runs ESLint with the `dms/*` rules. `pnpm run lint:design` runs that ESLint pass alone. A design-lint finding is fixed, never recorded: no `eslint-suppressions.json` exists in this repository, and `dms-no-suppressions` fails when one does anywhere in it. Never run `eslint --suppress-all` or `--prune-suppressions`, and never add an `eslint-disable` for a `dms/*` rule.
 
 ## Versioning
 
