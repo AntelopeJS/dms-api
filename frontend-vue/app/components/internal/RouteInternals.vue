@@ -123,8 +123,10 @@ const PIPELINE_TONE = {
     class="dms-card overflow-hidden rounded-lg"
   >
     <template #default="{ open }">
-      <DmsRowButton
-        class="text-muted hover:text-default gap-2 px-4 py-3 text-sm"
+      <UButton
+        color="neutral"
+        variant="link"
+        class="w-full justify-start gap-2 rounded-none px-4 py-3 text-sm font-normal"
       >
         <UIcon
           name="i-ph-caret-right"
@@ -149,7 +151,7 @@ const PIPELINE_TONE = {
             )
           }}
         </span>
-      </DmsRowButton>
+      </UButton>
     </template>
     <template #content>
       <UTable

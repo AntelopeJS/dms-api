@@ -342,9 +342,11 @@ const count = (value: number) =>
     :padded="false"
     class="flex flex-col overflow-hidden @5xl:max-h-[calc(100dvh-2rem)] @5xl:min-h-[24rem]"
   >
-    <DmsRowButton
+    <UButton
       ref="foldToggle"
-      class="text-md gap-2 px-3 py-2.5 @5xl:hidden"
+      color="neutral"
+      variant="ghost"
+      class="text-md w-full justify-start gap-2 rounded-none px-3 py-2.5 text-left font-normal @5xl:hidden"
       :aria-expanded="listOpen"
       aria-controls="api-route-list"
       @click="listOpen = !listOpen"
@@ -364,7 +366,7 @@ const count = (value: number) =>
         :name="listOpen ? 'i-ph-caret-up' : 'i-ph-caret-down'"
         class="text-muted size-3.5 shrink-0"
       />
-    </DmsRowButton>
+    </UButton>
 
     <div
       id="api-route-list"
