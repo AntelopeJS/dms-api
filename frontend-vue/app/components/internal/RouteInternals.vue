@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { TableColumn } from '@nuxt/ui'
 import { computed } from 'vue'
 import type { RouteDetail } from '../../composables/useRouteDetail'
 
@@ -15,6 +16,55 @@ const internalParameters = computed(() =>
 const internalProperties = computed(
   () => props.route.inspection.properties ?? [],
 )
+
+interface InternalRow {
+  index: string
+  name: string
+  source: string
+  type: string
+  modifiers: number
+}
+
+const internalRows = computed<InternalRow[]>(() => [
+  ...internalParameters.value.map((parameter) => ({
+    index: String(parameter.index),
+    name: parameter.name ?? parameter.decorator ?? '—',
+    source: parameter.hint ?? parameter.source,
+    type: parameter.inferredType,
+    modifiers: parameter.modifierCount,
+  })),
+  ...internalProperties.value.map((property) => ({
+    index: '—',
+    name: property.key,
+    source: property.decorator,
+    type: t('api.routes.docs.class_member'),
+    modifiers: property.modifierCount,
+  })),
+])
+
+const internalColumns = computed<TableColumn<InternalRow>[]>(() => [
+  { accessorKey: 'index', header: '#', meta: { class: { td: 'text-dimmed' } } },
+  {
+    accessorKey: 'name',
+    header: t('api.routes.docs.internal_name'),
+    meta: { class: { td: 'text-default' } },
+  },
+  { accessorKey: 'source', header: t('api.routes.docs.internal_source') },
+  { accessorKey: 'type', header: t('api.routes.docs.internal_type') },
+  {
+    accessorKey: 'modifiers',
+    header: t('api.routes.docs.internal_modifiers'),
+    meta: { class: { th: 'text-right', td: 'text-right' } },
+  },
+])
+
+const INTERNALS_TABLE_UI = {
+  root: 'border-default border-t',
+  base: 'w-full text-xs',
+  th: 'text-dimmed text-2xs h-auto border-b-0 bg-transparent px-2 py-2 font-mono font-medium tracking-normal first:ps-4 last:pe-4',
+  tbody: 'divide-default font-mono',
+  td: 'text-muted h-auto px-2 py-1.5 text-xs whitespace-normal first:ps-4 last:pe-4',
+}
 
 const PIPELINE_TONE = {
   prefix: 'info',
@@ -68,89 +118,47 @@ const PIPELINE_TONE = {
     </ol>
   </DmsCardPanel>
 
-  <details
-    v-if="internalParameters.length || internalProperties.length"
-    class="dms-card group overflow-hidden rounded-lg"
+  <UCollapsible
+    v-if="internalRows.length"
+    class="dms-card overflow-hidden rounded-lg"
   >
-    <summary
-      class="text-muted hover:text-default flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm"
-    >
-      <UIcon
-        name="i-ph-caret-right"
-        class="size-3.5 transition-transform group-open:rotate-90"
+    <template #default="{ open }">
+      <UButton
+        color="neutral"
+        variant="link"
+        class="h-auto w-full justify-start gap-2 rounded-none px-4 py-3 text-sm font-normal"
+      >
+        <UIcon
+          name="i-ph-caret-right"
+          class="size-3.5 transition-transform"
+          :class="open && 'rotate-90'"
+        />
+        {{ t('api.routes.docs.internals') }}
+        <span class="text-dimmed text-xs">
+          ·
+          {{
+            t(
+              'api.routes.docs.internals_parameters',
+              { count: internalParameters.length },
+              internalParameters.length,
+            )
+          }},
+          {{
+            t(
+              'api.routes.docs.internals_members',
+              { count: internalProperties.length },
+              internalProperties.length,
+            )
+          }}
+        </span>
+      </UButton>
+    </template>
+    <template #content>
+      <UTable
+        :data="internalRows"
+        :columns="internalColumns"
+        :ui="INTERNALS_TABLE_UI"
       />
-      {{ t('api.routes.docs.internals') }}
-      <span class="text-dimmed text-xs">
-        ·
-        {{
-          t(
-            'api.routes.docs.internals_parameters',
-            { count: internalParameters.length },
-            internalParameters.length,
-          )
-        }},
-        {{
-          t(
-            'api.routes.docs.internals_members',
-            { count: internalProperties.length },
-            internalProperties.length,
-          )
-        }}
-      </span>
-    </summary>
-    <div class="border-default overflow-x-auto border-t">
-      <table class="w-full text-xs">
-        <thead class="text-dimmed text-2xs font-mono uppercase">
-          <tr>
-            <th class="px-4 py-2 text-left font-medium">#</th>
-            <th class="px-2 py-2 text-left font-medium">
-              {{ t('api.routes.docs.internal_name') }}
-            </th>
-            <th class="px-2 py-2 text-left font-medium">
-              {{ t('api.routes.docs.internal_source') }}
-            </th>
-            <th class="px-2 py-2 text-left font-medium">
-              {{ t('api.routes.docs.internal_type') }}
-            </th>
-            <th class="px-4 py-2 text-right font-medium">
-              {{ t('api.routes.docs.internal_modifiers') }}
-            </th>
-          </tr>
-        </thead>
-        <tbody class="divide-default divide-y font-mono">
-          <tr
-            v-for="parameter in internalParameters"
-            :key="`p-${parameter.index}`"
-          >
-            <td class="text-dimmed px-4 py-1.5">{{ parameter.index }}</td>
-            <td class="px-2 py-1.5">
-              {{ parameter.name ?? parameter.decorator ?? '—' }}
-            </td>
-            <td class="text-muted px-2 py-1.5">
-              {{ parameter.hint ?? parameter.source }}
-            </td>
-            <td class="text-muted px-2 py-1.5">
-              {{ parameter.inferredType }}
-            </td>
-            <td class="text-muted px-4 py-1.5 text-right">
-              {{ parameter.modifierCount }}
-            </td>
-          </tr>
-          <tr v-for="property in internalProperties" :key="`m-${property.key}`">
-            <td class="text-dimmed px-4 py-1.5">—</td>
-            <td class="px-2 py-1.5">{{ property.key }}</td>
-            <td class="text-muted px-2 py-1.5">
-              {{ property.decorator }}
-            </td>
-            <td class="text-muted px-2 py-1.5">
-              {{ t('api.routes.docs.class_member') }}
-            </td>
-            <td class="text-muted px-4 py-1.5 text-right">
-              {{ property.modifierCount }}
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  </details>
+    </template>
+  </UCollapsible>
 </template>

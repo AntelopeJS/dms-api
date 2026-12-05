@@ -290,7 +290,7 @@ function exampleOf(value: string | number | boolean | null | undefined) {
           <dl v-else class="grid gap-3 text-sm">
             <div v-for="group in parameterGroups" :key="group.where">
               <dt
-                class="text-dimmed text-2xs font-mono tracking-[0.08em] uppercase"
+                class="text-dimmed text-2xs font-mono tracking-widest uppercase"
               >
                 {{ t(`api.routes.docs.in_${group.where}`) }}
               </dt>
