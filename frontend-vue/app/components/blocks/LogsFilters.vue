@@ -226,7 +226,7 @@ defineShortcuts({
           variant="link"
           size="xs"
           icon="i-ph-x"
-          class="hover:text-highlighted h-auto p-0 text-current"
+          class="hover:text-highlighted p-0 text-current"
           :ui="{ leadingIcon: 'size-3' }"
           :aria-label="t('api.logs.linked.remove', { label: chip.label })"
           @click="apply(chip.remove)"
