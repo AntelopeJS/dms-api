@@ -13,6 +13,7 @@ import {
 import { routeStates } from "@/services/route-state";
 import { type RouteScope, scopeRouteKey } from "@/services/scope";
 import { MS_PER_DAY } from "@/types";
+import { fieldHint, nodeText, titledProperties } from "./i18n";
 import {
   HTTP_METHODS,
   nullable,
@@ -104,6 +105,8 @@ const SOURCES: ListRoutesSources = {
   inspect: findRoute,
 };
 
+const NODE = "listRoutes";
+
 const OUTPUT_SCHEMA = objectSchema({
   routes: {
     type: "array",
@@ -136,7 +139,7 @@ const OUTPUT_SCHEMA = objectSchema({
       routePath: { type: "string" },
     }),
   },
-  total: { type: "integer", description: "After the filters" },
+  total: { type: "integer", description: fieldHint(NODE, "total") },
   nextOffset: nullable("integer"),
 });
 
@@ -146,19 +149,18 @@ export function listRoutesActionOf(
 ): ActionType<ListRoutesInput, ListRoutesOutput> {
   return {
     id: "api.list-routes",
-    name: "List routes",
-    description:
-      "Registered API routes with their owner module and 24-hour state, for audits",
+    name: nodeText(NODE, "name"),
+    description: nodeText(NODE, "description"),
     icon: "i-ph-tree-structure",
     sideEffects: false,
     inputSchema: {
       type: "object",
-      properties: {
+      properties: titledProperties({
         scope: {
           type: "string",
           enum: ["active", "own", "modules", "all"],
           default: "active",
-          description: "active: the console's scope setting",
+          description: fieldHint(NODE, "scope"),
         },
         pathPrefix: PATH_PREFIX_INPUT,
         methods: {
@@ -169,8 +171,7 @@ export function listRoutesActionOf(
         includeAuth: {
           type: "boolean",
           default: false,
-          description:
-            "Adds authStatus and authGuards; inspects each handler's source, slower",
+          description: fieldHint(NODE, "includeAuth"),
         },
         limit: {
           type: "integer",
@@ -179,7 +180,7 @@ export function listRoutesActionOf(
           maximum: 500,
         },
         offset: { type: "integer", default: 0, minimum: 0 },
-      },
+      }),
       additionalProperties: false,
     },
     outputSchema: OUTPUT_SCHEMA,

@@ -21,6 +21,7 @@ import {
   type TimeWindow,
   type WindowPreset,
 } from "@/services/window";
+import { fieldHint, nodeText, titledProperties } from "./i18n";
 import {
   DATE_TIME,
   nullable,
@@ -126,47 +127,51 @@ const SOURCES: RouteStatisticsSources = {
     ),
 };
 
+const NODE = "getRouteStatistics";
+
 /** The action, reading through `sources`. */
 export function getRouteStatisticsActionOf(
   sources: RouteStatisticsSources = SOURCES,
 ): ActionType<GetRouteStatisticsInput, GetRouteStatisticsOutput> {
   return {
     id: "api.get-route-statistics",
-    name: "Get route statistics",
-    description:
-      "A route's calls, error share, average, p95 and max latency over a period, with the previous period",
+    name: nodeText(NODE, "name"),
+    description: nodeText(NODE, "description"),
     icon: "i-ph-chart-line",
     sideEffects: false,
     inputSchema: {
       type: "object",
-      properties: {
-        route: routeRefInput("METHOD /path of a registered route"),
+      properties: titledProperties({
+        route: routeRefInput(fieldHint(NODE, "route")),
         period: {
           ...PERIOD_INPUT,
           default: DEFAULT_PERIOD,
-          description: "Ignored when since is set",
+          description: fieldHint(NODE, "period"),
         },
         since: DATE_TIME,
-        until: { ...DATE_TIME, description: "Now by default" },
+        until: { ...DATE_TIME, description: fieldHint(NODE, "until") },
         compare: {
           type: "boolean",
           default: true,
-          description: "Also the period before",
+          description: fieldHint(NODE, "compare"),
         },
-      },
+      }),
       required: ["route"],
       additionalProperties: false,
     },
     outputSchema: objectSchema({
       found: {
         type: "boolean",
-        description: "False when no registered route answers the ref",
+        description: fieldHint(NODE, "found"),
       },
       route: { type: "string" },
       requests: { type: "integer" },
       clientErrors: { type: "integer" },
       serverErrors: { type: "integer" },
-      errorRate: { type: "number", description: "4xx and 5xx, in percent" },
+      errorRate: {
+        type: "number",
+        description: fieldHint(NODE, "errorRate"),
+      },
       averageLatencyMs: nullable("number"),
       p95Ms: nullable("number"),
       maxLatencyMs: nullable("number"),
@@ -176,14 +181,14 @@ export function getRouteStatisticsActionOf(
       from: DATE_TIME,
       to: DATE_TIME,
       previous: nullable("object", {
-        properties: {
+        properties: titledProperties({
           requests: { type: "integer" },
           errorRate: { type: "number" },
           averageLatencyMs: nullable("number"),
           p95Ms: nullable("number"),
           from: DATE_TIME,
           to: DATE_TIME,
-        },
+        }),
       }),
       routePath: { type: "string" },
     }),

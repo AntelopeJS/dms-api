@@ -9,6 +9,7 @@ import {
 } from "@/services/route-catalog";
 import { routeStates } from "@/services/route-state";
 import { scopeRouteKey } from "@/services/scope";
+import { fieldHint, nodeText, titledProperties } from "./i18n";
 import { nullable, objectSchema, routeRefInput, VERDICTS } from "./outputs";
 import { activeScopeKeys } from "./scope";
 
@@ -85,29 +86,30 @@ const SOURCES: RouteDetailSources = {
   states: routeStates,
 };
 
+const NODE = "getRouteDetail";
+
 /** The action, reading through `sources`. */
 export function getRouteDetailActionOf(
   sources: RouteDetailSources = SOURCES,
 ): ActionType<GetRouteDetailInput, GetRouteDetailOutput> {
   return {
     id: "api.get-route-detail",
-    name: "Get route detail",
-    description:
-      "A route's method, path, owner module, authentication status, declared parameters and 24-hour state",
+    name: nodeText(NODE, "name"),
+    description: nodeText(NODE, "description"),
     icon: "i-ph-signpost",
     sideEffects: false,
     inputSchema: {
       type: "object",
-      properties: {
-        route: routeRefInput("METHOD /path of the route"),
-      },
+      properties: titledProperties({
+        route: routeRefInput(fieldHint(NODE, "route")),
+      }),
       required: ["route"],
       additionalProperties: false,
     },
     outputSchema: objectSchema({
       found: {
         type: "boolean",
-        description: "False when no registered route answers the ref",
+        description: fieldHint(NODE, "found"),
       },
       route: nullable("string"),
       method: nullable("string"),
@@ -116,7 +118,7 @@ export function getRouteDetailActionOf(
       module: nullable("string"),
       own: nullable("boolean"),
       inScope: nullable("boolean", {
-        description: "Under the active scope",
+        description: fieldHint(NODE, "inScope"),
       }),
       controller: nullable("string"),
       handler: nullable("string"),
@@ -126,7 +128,7 @@ export function getRouteDetailActionOf(
       authGuards: { type: "array", items: { type: "string" } },
       unauthorized7d: {
         type: "integer",
-        description: "401 answers over the last 7 days",
+        description: fieldHint(NODE, "unauthorized7d"),
       },
       parameters: {
         type: "array",

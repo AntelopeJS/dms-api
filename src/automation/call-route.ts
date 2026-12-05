@@ -12,8 +12,11 @@ import {
   type RouteCallInput,
   sendRouteCall,
 } from "@/services/route-call";
+import { fieldHint, fieldTitle, nodeText, titledProperties } from "./i18n";
 import { nullable, objectSchema, routeRefInput } from "./outputs";
 import { refreshSettings } from "./scope";
+
+const NODE = "callRoute";
 
 type CallRouteInput = RouteCallInput & { body?: JsonValue };
 
@@ -65,25 +68,22 @@ export function callRouteActionOf(
   };
   return {
     id: "api.call-route",
-    name: "Call API route",
-    description:
-      "Calls a registered route of this API over HTTP, for synthetic checks. The call is logged as an automation call and kept out of the statistics and the health",
+    name: nodeText(NODE, "name"),
+    description: nodeText(NODE, "description"),
     icon: "i-ph-paper-plane-tilt",
     inputSchema: {
       type: "object",
-      properties: {
-        route: routeRefInput("METHOD /path of a registered route"),
+      properties: titledProperties({
+        route: routeRefInput(fieldHint(NODE, "route")),
         pathParams: {
           type: "object",
-          title: "Path parameters",
-          description: "Values of the :name segments",
+          description: fieldHint(NODE, "pathParams"),
           additionalProperties: { type: "string", maxLength: 512 },
           maxProperties: 20,
           default: {},
         },
         query: {
           type: "object",
-          title: "Query",
           additionalProperties: {
             anyOf: [
               { type: "string", maxLength: 2048 },
@@ -94,14 +94,12 @@ export function callRouteActionOf(
           default: {},
         },
         body: {
-          title: "JSON body",
-          description: `At most ${ROUTE_CALL_LIMITS.bodyBytes} bytes; refused on GET and HEAD`,
+          title: fieldTitle(NODE, "body"),
+          description: fieldHint(NODE, "body"),
         },
         credential: {
           type: ["string", "null"],
-          title: "Credential profile",
-          description:
-            "A profile of the dms-api automationCredentials configuration; anonymous when empty",
+          description: fieldHint(NODE, "credential"),
           maxLength: 100,
         },
         timeoutMs: {
@@ -113,28 +111,28 @@ export function callRouteActionOf(
         includeBody: {
           type: "boolean",
           default: false,
-          description: `Return the response body, cut at ${ROUTE_CALL_LIMITS.responseChars} characters`,
+          description: fieldHint(NODE, "includeBody"),
         },
-      },
+      }),
       required: ["route"],
       additionalProperties: false,
     },
     outputSchema: objectSchema({
-      ok: { type: "boolean", description: "Status 200-399" },
+      ok: { type: "boolean", description: fieldHint(NODE, "ok") },
       statusCode: nullable("integer", {
-        description: "Null on a timeout or a network error",
+        description: fieldHint(NODE, "statusCode"),
       }),
       durationMs: { type: "number" },
       error: nullable("string", {
-        description: "The timeout or network error",
+        description: fieldHint(NODE, "error"),
       }),
       contentType: nullable("string"),
       body: {
-        description: "With includeBody only; parsed when the type is JSON",
+        description: fieldHint(NODE, "responseBody"),
       },
       bodyTruncated: { type: "boolean" },
-      requestId: { type: "string", description: "The x-request-id sent" },
-      logsPath: { type: "string", description: "The call in the logs" },
+      requestId: { type: "string", description: fieldHint(NODE, "requestId") },
+      logsPath: { type: "string", description: fieldHint(NODE, "logsPath") },
       dryRun: { type: "boolean" },
     }),
     async dryRun(input, ctx) {

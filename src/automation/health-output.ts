@@ -2,6 +2,7 @@ import type { JsonSchema } from "@antelopejs/interface-dms-automation";
 import { logsLink, serverErrorsLink } from "@/services/links";
 import type { HealthPayload, HealthVerdict } from "@/services/overview";
 import type { RouteScope } from "@/services/scope";
+import { fieldHint } from "./i18n";
 import { DATE_TIME, nullable, VERDICTS } from "./outputs";
 
 /** The API verdict as the health nodes hand it on. */
@@ -69,38 +70,49 @@ export function healthOutput(
   };
 }
 
+const HEALTH_HINTS = "shared.health";
+
 export const HEALTH_OUTPUT_PROPERTIES = {
   verdict: { type: "string", enum: [...VERDICTS] },
   verdictSince: nullable("string", {
     format: "date-time",
-    description: "Since when the verdict holds; null when longer than 24 h",
+    description: fieldHint(HEALTH_HINTS, "verdictSince"),
   }),
   incidentStart: nullable("string", { format: "date-time" }),
   incidentEnd: nullable("string", {
     format: "date-time",
-    description: "Null while the incident lasts",
+    description: fieldHint(HEALTH_HINTS, "incidentEnd"),
   }),
   durationMs: nullable("number", {
-    description: "How long the verdict has held",
+    description: fieldHint(HEALTH_HINTS, "durationMs"),
   }),
   serverErrorRate: {
     type: "number",
-    description: "5xx share in percent, last 15 minutes",
+    description: fieldHint(HEALTH_HINTS, "serverErrorRate"),
   },
   clientErrorRate: {
     type: "number",
-    description: "4xx share in percent, last 15 minutes",
+    description: fieldHint(HEALTH_HINTS, "clientErrorRate"),
   },
-  p95Ms: nullable("number", { description: "Last 15 minutes" }),
-  requestsPerMinute: { type: "number", description: "Last 15 minutes" },
-  calls24h: { type: "number", description: "Rolling 24 h, from the logs" },
+  p95Ms: nullable("number", { description: fieldHint(HEALTH_HINTS, "p95Ms") }),
+  requestsPerMinute: {
+    type: "number",
+    description: fieldHint(HEALTH_HINTS, "requestsPerMinute"),
+  },
+  calls24h: {
+    type: "number",
+    description: fieldHint(HEALTH_HINTS, "calls24h"),
+  },
   serverErrors24h: {
     type: "number",
-    description: "Rolling 24 h, from the logs",
+    description: fieldHint(HEALTH_HINTS, "serverErrors24h"),
   },
   recoveredRoutes: { type: "number" },
   routesNeedingAttention: { type: "number" },
   scope: { type: "string", enum: ["own", "modules", "all"] },
-  logsPath: { type: "string", description: "The incident's 5xx in the logs" },
+  logsPath: {
+    type: "string",
+    description: fieldHint(HEALTH_HINTS, "logsPath"),
+  },
   checkedAt: DATE_TIME,
 } satisfies Record<string, JsonSchema>;

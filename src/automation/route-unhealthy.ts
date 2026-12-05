@@ -6,6 +6,7 @@ import {
   getWatchList,
   type WatchListItem,
 } from "@/services/statistics-aggregate";
+import { fieldHint, fieldTitle, nodeText, titledProperties } from "./i18n";
 import { pollMinute } from "./outputs";
 import { activeScopeKeys } from "./scope";
 
@@ -27,6 +28,7 @@ interface RouteUnhealthyHandle {
   stopped: boolean;
 }
 
+const NODE = "routeUnhealthy";
 const DEFAULT_INTERVAL_SECONDS = 60;
 const MIN_INTERVAL_SECONDS = 10;
 const DEFAULT_FLAGS: Flag[] = ["broken", "slow"];
@@ -37,36 +39,33 @@ export const routeUnhealthyTrigger: TriggerType<
   RouteUnhealthyHandle
 > = {
   id: "api.route-unhealthy",
-  name: "Route unhealthy",
-  description:
-    "Fires when a route enters a monitored bad state by the API health rules: broken (failing on its 5xx rate), slow (p95 at or above the slow threshold) or warn (many 4xx)",
+  name: nodeText(NODE, "name"),
+  description: nodeText(NODE, "description"),
   icon: "i-ph-warning",
   cluster: "singleton",
   configSchema: {
     type: "object",
-    properties: {
+    properties: titledProperties({
       intervalSeconds: {
         type: "number",
-        title: "Poll interval (seconds)",
         default: DEFAULT_INTERVAL_SECONDS,
         minimum: MIN_INTERVAL_SECONDS,
       },
       flags: {
         type: "array",
-        title: "Flags to watch",
+        title: fieldTitle(NODE, "flags"),
         items: { type: "string", enum: ["broken", "slow", "warn"] },
         default: DEFAULT_FLAGS,
       },
-    },
+    }),
     additionalProperties: false,
   },
   outputSchema: {
     type: "object",
-    properties: {
+    properties: titledProperties({
       deliveryId: {
         type: "string",
-        description:
-          "Same for one transition seen by two instances in the same minute",
+        description: fieldHint(NODE, "deliveryId"),
       },
       routeKey: { type: "string" },
       method: { type: "string" },
@@ -75,7 +74,7 @@ export const routeUnhealthyTrigger: TriggerType<
       errorRate: { type: "number" },
       averageLatencyMs: { type: "number" },
       requestsLast24h: { type: "number" },
-    },
+    }),
   },
   /**
    * Polls the watch list every interval and emits a route whose flag changed

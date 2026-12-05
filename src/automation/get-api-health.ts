@@ -15,6 +15,7 @@ import {
   type HealthOutput,
   healthOutput,
 } from "./health-output";
+import { fieldHint, fieldTitle, nodeText, titledProperties } from "./i18n";
 import { objectSchema } from "./outputs";
 import { activeScopeKeys } from "./scope";
 
@@ -27,43 +28,48 @@ type GetApiHealthOutput = SummaryKpis & {
 } & HealthOutput;
 
 const MAX_BREAKDOWN_DAYS = 90;
+const NODE = "getApiHealth";
 
 export const getApiHealthAction: ActionType<
   GetApiHealthInput,
   GetApiHealthOutput
 > = {
   id: "api.get-api-health",
-  name: "Get API health",
-  description:
-    "The API's health verdict, its current or last incident, the 15-minute rates and the day KPIs of the routes in the active scope",
+  name: nodeText(NODE, "name"),
+  description: nodeText(NODE, "description"),
   icon: "i-ph-heartbeat",
   sideEffects: false,
   inputSchema: {
     type: "object",
-    properties: {
+    properties: titledProperties({
       days: {
         type: "integer",
-        title: "Breakdown window (days)",
-        description:
-          "Restrict the status breakdown to the last N calendar days; omit for all retained data. The other figures keep their own windows.",
+        title: fieldTitle(NODE, "days"),
+        description: fieldHint(NODE, "days"),
         minimum: 1,
         maximum: MAX_BREAKDOWN_DAYS,
       },
-    },
+    }),
     additionalProperties: false,
   },
   outputSchema: objectSchema({
-    totalRoutes: { type: "number", description: "Registered routes in scope" },
+    totalRoutes: {
+      type: "number",
+      description: fieldHint(NODE, "totalRoutes"),
+    },
     failingRoutes: { type: "number" },
     slowRoutesCount: { type: "number" },
     averageLatencyMs: {
       type: "number",
-      description: "Mean over every retained day, not the last 24 h",
+      description: fieldHint(NODE, "averageLatencyMs"),
     },
-    callsToday: { type: "number", description: "Current calendar day" },
+    callsToday: {
+      type: "number",
+      description: fieldHint(NODE, "callsToday"),
+    },
     errors24h: {
       type: "number",
-      description: "4xx and 5xx of yesterday and today, by calendar day",
+      description: fieldHint(NODE, "errors24h"),
     },
     statusBreakdown: objectSchema({
       success: { type: "number" },

@@ -12,6 +12,7 @@ import { normalizeRoutePath } from "@/db/tables/routes_statistics.table";
 import { onRequestCaptured } from "@/services/request-log/captured";
 import { scopeRouteKey } from "@/services/scope";
 import { MS_PER_MINUTE } from "@/types";
+import { fieldHint, nodeText, titledProperties } from "./i18n";
 import {
   HTTP_METHODS,
   objectSchema,
@@ -165,12 +166,13 @@ export function minuteCap(max: number, now: () => number = Date.now) {
   };
 }
 
+const NODE = "requestCaptured";
+
 const CONFIG_SCHEMA: JsonSchema = {
   type: "object",
-  properties: {
+  properties: titledProperties({
     statusClasses: {
       type: "array",
-      title: "Status classes",
       items: {
         type: "string",
         enum: ["success", "client-error", "server-error"],
@@ -188,8 +190,7 @@ const CONFIG_SCHEMA: JsonSchema = {
     },
     routes: {
       type: "array",
-      title: "Routes",
-      description: "METHOD /path of the routes that fire; all when empty",
+      description: fieldHint(NODE, "routes"),
       maxItems: 50,
       items: {
         type: "string",
@@ -199,11 +200,10 @@ const CONFIG_SCHEMA: JsonSchema = {
     },
     pathPrefix: {
       ...PATH_PREFIX_INPUT,
-      description: "Only routes under this path (/api/orders)",
+      description: fieldHint(NODE, "pathPrefix"),
     },
     minResponseTimeMs: {
       type: "integer",
-      title: "At least this slow (ms)",
       minimum: 1,
       maximum: 600_000,
     },
@@ -211,27 +211,26 @@ const CONFIG_SCHEMA: JsonSchema = {
       type: "string",
       enum: ["active", "all"],
       default: "active",
-      description: "active: the routes of the console's scope setting",
+      description: fieldHint(NODE, "scope"),
     },
     includeUnmatched: {
       type: "boolean",
       default: false,
-      description: "Also paths no route answers",
+      description: fieldHint(NODE, "includeUnmatched"),
     },
     includeTester: {
       type: "boolean",
       default: false,
-      description: "Also the console Tester's calls",
+      description: fieldHint(NODE, "includeTester"),
     },
     maxPerMinute: {
       type: "integer",
       default: DEFAULT_MAX_PER_MINUTE,
       minimum: 1,
       maximum: 600,
-      description:
-        "Emissions per minute on each instance; the excess is dropped and counted",
+      description: fieldHint(NODE, "maxPerMinute"),
     },
-  },
+  }),
   additionalProperties: false,
 };
 
@@ -245,20 +244,21 @@ export function requestCapturedTriggerOf(
 > {
   return {
     id: "api.request-captured",
-    name: "Request captured",
-    description:
-      "Fires for each captured API request that matches the filters (status, route, method, duration). Capped per minute",
+    name: nodeText(NODE, "name"),
+    description: nodeText(NODE, "description"),
     icon: "i-ph-arrow-square-in",
     cluster: "replicated",
     configSchema: CONFIG_SCHEMA,
     outputSchema: objectSchema({
-      deliveryId: { type: "string", description: "The log id" },
+      deliveryId: {
+        type: "string",
+        description: fieldHint(NODE, "deliveryId"),
+      },
       ...REQUEST_SUMMARY_PROPERTIES,
       droppedBefore: {
         type: "integer",
         minimum: 0,
-        description:
-          "Matching requests dropped by maxPerMinute on this instance since the previous emission",
+        description: fieldHint(NODE, "droppedBefore"),
       },
     }),
     /**

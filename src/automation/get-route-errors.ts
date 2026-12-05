@@ -5,6 +5,7 @@ import { logsLink } from "@/services/links";
 import type { ErrorGroup } from "@/services/route-health";
 import { type RouteKey, routeErrorGroups } from "@/services/route-statistics";
 import type { TimeWindow, WindowPreset } from "@/services/window";
+import { fieldHint, nodeText, titledProperties } from "./i18n";
 import { inputWindow } from "./get-route-statistics";
 import {
   DATE_TIME,
@@ -88,28 +89,29 @@ const SOURCES: RouteErrorsSources = {
     routeErrorGroups({ logs: GetModel(RequestLogModel) }, route, window),
 };
 
+const NODE = "getRouteErrors";
+
 /** The action, reading through `sources`. */
 export function getRouteErrorsActionOf(
   sources: RouteErrorsSources = SOURCES,
 ): ActionType<GetRouteErrorsInput, GetRouteErrorsOutput> {
   return {
     id: "api.get-route-errors",
-    name: "Get route errors",
-    description:
-      "A route's errors over a period, grouped by status and message, most frequent first",
+    name: nodeText(NODE, "name"),
+    description: nodeText(NODE, "description"),
     icon: "i-ph-warning-diamond",
     sideEffects: false,
     inputSchema: {
       type: "object",
-      properties: {
-        route: routeRefInput("METHOD /path of the route"),
+      properties: titledProperties({
+        route: routeRefInput(fieldHint(NODE, "route")),
         period: {
           ...PERIOD_INPUT,
           default: DEFAULT_PERIOD,
-          description: "Ignored when since is set",
+          description: fieldHint(NODE, "period"),
         },
         since: DATE_TIME,
-        until: { ...DATE_TIME, description: "Now by default" },
+        until: { ...DATE_TIME, description: fieldHint(NODE, "until") },
         statusClass: {
           type: "string",
           enum: ["client-error", "server-error", "any"],
@@ -121,7 +123,7 @@ export function getRouteErrorsActionOf(
           minimum: 1,
           maximum: 50,
         },
-      },
+      }),
       required: ["route"],
       additionalProperties: false,
     },
@@ -137,7 +139,10 @@ export function getRouteErrorsActionOf(
           logsPath: { type: "string" },
         }),
       },
-      totalGroups: { type: "integer", description: "Before the limit" },
+      totalGroups: {
+        type: "integer",
+        description: fieldHint(NODE, "totalGroups"),
+      },
       from: DATE_TIME,
       to: DATE_TIME,
     }),

@@ -4,6 +4,7 @@ import { RequestLogModel } from "@/db";
 import type { RequestLogSummaryRow } from "@/db/models/request_log.model";
 import { isRegisteredRoute } from "@/services/route-catalog";
 import { REQUEST_ID_MAX_LENGTH } from "@/types";
+import { fieldHint, nodeText, titledProperties } from "./i18n";
 import {
   nullable,
   objectSchema,
@@ -29,7 +30,9 @@ type GetRequestLogOutput = {
 };
 
 /** Most rows sharing one `x-request-id` read, and counted. */
-const MAX_MATCHES = 50;
+export const MAX_MATCHES = 50;
+
+const NODE = "getRequestLog";
 
 function logOutput(row: RequestLogSummaryRow): RequestLogOutput {
   const summary = requestSummary(row);
@@ -66,21 +69,24 @@ export function getRequestLogActionOf(
 ): ActionType<GetRequestLogInput, GetRequestLogOutput> {
   return {
     id: "api.get-request-log",
-    name: "Get request log",
-    description:
-      "One captured request by its log id or its x-request-id, as a summary (support flow)",
+    name: nodeText(NODE, "name"),
+    description: nodeText(NODE, "description"),
     icon: "i-ph-receipt",
     sideEffects: false,
     inputSchema: {
       type: "object",
-      properties: {
-        id: { type: "string", maxLength: 200, description: "Log id" },
+      properties: titledProperties({
+        id: {
+          type: "string",
+          maxLength: 200,
+          description: fieldHint(NODE, "id"),
+        },
         requestId: {
           type: "string",
           maxLength: REQUEST_ID_MAX_LENGTH,
-          description: "x-request-id; the newest request when several share it",
+          description: fieldHint(NODE, "requestId"),
         },
-      },
+      }),
       additionalProperties: false,
     },
     outputSchema: objectSchema({
@@ -91,14 +97,14 @@ export function getRequestLogActionOf(
           ...REQUEST_SUMMARY_PROPERTIES,
           routeRegistered: {
             type: "boolean",
-            description: "A route still answers it",
+            description: fieldHint(NODE, "routeRegistered"),
           },
           responseBodySize: nullable("integer"),
         }),
       ),
       matches: {
         type: "integer",
-        description: `Requests found, at most ${MAX_MATCHES}`,
+        description: fieldHint(NODE, "matches"),
       },
     }),
     async execute(input) {

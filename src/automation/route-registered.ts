@@ -6,6 +6,7 @@ import {
   type RouteWatchDiff,
   routeWatch,
 } from "@/services/route-watch";
+import { fieldHint, fieldTitle, nodeText, titledProperties } from "./i18n";
 import {
   DATE_TIME,
   INTERVAL_CONFIG,
@@ -88,16 +89,19 @@ export function routeChangesFor(
   };
 }
 
+const NODE = "routeRegistered";
+
 const ROUTE_CHANGE_SCHEMA = objectSchema({
-  route: { type: "string", description: "METHOD /path" },
+  route: { type: "string", description: fieldHint(NODE, "route") },
   method: { type: "string" },
   path: { type: "string" },
   module: nullable("string"),
   own: nullable("boolean", {
-    description:
-      "From the project's own code; as last seen for a removed route",
+    description: fieldHint(NODE, "own"),
   }),
-  controller: nullable("string", { description: "Null for a removed route" }),
+  controller: nullable("string", {
+    description: fieldHint(NODE, "controller"),
+  }),
   routePath: { type: "string" },
 });
 
@@ -111,22 +115,20 @@ export function routeRegisteredTriggerOf(
 > {
   return {
     id: "api.route-registered",
-    name: "Routes changed",
-    description:
-      "Fires when API routes are registered or removed: a deploy, a module loaded or unloaded, a webhook armed. One run per change, listing the routes",
+    name: nodeText(NODE, "name"),
+    description: nodeText(NODE, "description"),
     icon: "i-ph-plugs-connected",
     cluster: "singleton",
     configSchema: {
       type: "object",
-      properties: {
+      properties: titledProperties({
         intervalSeconds: {
           ...INTERVAL_CONFIG,
-          description:
-            "The routes are polled once for every activation, at the shortest interval armed",
+          description: fieldHint(NODE, "intervalSeconds"),
         },
         changes: {
           type: "array",
-          title: "Changes that fire",
+          title: fieldTitle(NODE, "changes"),
           items: { type: "string", enum: ["registered", "removed"] },
           default: DEFAULT_CHANGES,
           minItems: 1,
@@ -136,13 +138,13 @@ export function routeRegisteredTriggerOf(
           type: "string",
           enum: ["all", "own", "modules"],
           default: "all",
-          description: "own: the project's routes; modules: installed modules'",
+          description: fieldHint(NODE, "scope"),
         },
         pathPrefix: {
           ...PATH_PREFIX_INPUT,
-          description: "Only routes under this path",
+          description: fieldHint(NODE, "pathPrefix"),
         },
-      },
+      }),
       additionalProperties: false,
     },
     outputSchema: objectSchema({
@@ -157,8 +159,14 @@ export function routeRegisteredTriggerOf(
         items: ROUTE_CHANGE_SCHEMA,
         maxItems: MAX_LISTED,
       },
-      registeredCount: { type: "integer", description: "Before the cut" },
-      removedCount: { type: "integer", description: "Before the cut" },
+      registeredCount: {
+        type: "integer",
+        description: fieldHint(NODE, "registeredCount"),
+      },
+      removedCount: {
+        type: "integer",
+        description: fieldHint(NODE, "removedCount"),
+      },
       truncated: { type: "boolean" },
       checkedAt: DATE_TIME,
     }),

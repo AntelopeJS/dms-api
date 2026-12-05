@@ -13,6 +13,7 @@ import {
   type TimeRange,
   type WindowPreset,
 } from "@/services/window";
+import { fieldHint, nodeText, titledProperties } from "./i18n";
 import {
   DATE_TIME,
   dateInput,
@@ -123,31 +124,32 @@ const SOURCES: IncidentsSources = {
   now: () => pinnedNow(),
 };
 
+const NODE = "listIncidents";
+
 /** The action, reading through `sources`. */
 export function listIncidentsActionOf(
   sources: IncidentsSources = SOURCES,
 ): ActionType<ListIncidentsInput, ListIncidentsOutput> {
   return {
     id: "api.list-incidents",
-    name: "List incidents",
-    description:
-      "Per-route incidents (runs of 5xx) over a period, newest first, each with its top error",
+    name: nodeText(NODE, "name"),
+    description: nodeText(NODE, "description"),
     icon: "i-ph-siren",
     sideEffects: false,
     inputSchema: {
       type: "object",
-      properties: {
+      properties: titledProperties({
         period: {
           ...PERIOD_INPUT,
           default: DEFAULT_PERIOD,
-          description: "Ignored when since is set",
+          description: fieldHint(NODE, "period"),
         },
-        since: { ...DATE_TIME, description: "Custom start" },
+        since: { ...DATE_TIME, description: fieldHint(NODE, "since") },
         until: {
           ...DATE_TIME,
-          description: "Custom end, exclusive; now by default",
+          description: fieldHint(NODE, "until"),
         },
-        route: routeRefInput("One route only"),
+        route: routeRefInput(fieldHint(NODE, "route")),
         ongoingOnly: { type: "boolean", default: false },
         limit: {
           type: "integer",
@@ -155,7 +157,7 @@ export function listIncidentsActionOf(
           minimum: 1,
           maximum: 100,
         },
-      },
+      }),
       additionalProperties: false,
     },
     outputSchema: objectSchema({
@@ -164,11 +166,11 @@ export function listIncidentsActionOf(
         items: objectSchema({
           routeKey: { type: "string" },
           route: { type: "string" },
-          start: { ...DATE_TIME, description: "First 5xx" },
-          end: { ...DATE_TIME, description: "Last 5xx" },
+          start: { ...DATE_TIME, description: fieldHint(NODE, "start") },
+          end: { ...DATE_TIME, description: fieldHint(NODE, "end") },
           ongoing: {
             type: "boolean",
-            description: "Last 5xx less than 15 minutes ago",
+            description: fieldHint(NODE, "ongoing"),
           },
           serverErrors: { type: "integer" },
           peakPerMinute: { type: "integer" },
@@ -178,7 +180,7 @@ export function listIncidentsActionOf(
           logsPath: { type: "string" },
         }),
       },
-      total: { type: "integer", description: "Before the limit" },
+      total: { type: "integer", description: fieldHint(NODE, "total") },
       from: DATE_TIME,
       to: DATE_TIME,
     }),

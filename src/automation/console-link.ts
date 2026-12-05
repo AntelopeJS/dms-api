@@ -12,6 +12,7 @@ import {
 } from "@/services/links";
 import { parseRouteRef } from "@/services/route-catalog";
 import { isWindowPreset, type WindowPreset } from "@/services/window";
+import { fieldHint, nodeText, titledProperties } from "./i18n";
 import {
   DATE_TIME,
   MESSAGE_MAX_LENGTH,
@@ -126,19 +127,20 @@ export function consoleLink(input: ConsoleLinkInput): ConsoleLinkOutput {
   };
 }
 
+const NODE = "consoleLink";
+
 export const consoleLinkData: DataNodeType<
   ConsoleLinkInput,
   ConsoleLinkOutput
 > = {
   id: "api.console-link",
   category: "api",
-  name: "API console link",
-  description:
-    "Path and URL of an API console page: a route, a request, the logs of a route or a time range, the Overview",
+  name: nodeText(NODE, "name"),
+  description: nodeText(NODE, "description"),
   icon: "i-ph-link",
   inputSchema: {
     type: "object",
-    properties: {
+    properties: titledProperties({
       target: {
         type: "string",
         enum: [
@@ -151,47 +153,50 @@ export const consoleLinkData: DataNodeType<
           "settings",
         ],
       },
-      route: routeRefInput("For route, tester and logs"),
+      route: routeRefInput(fieldHint(NODE, "route")),
       tab: {
         type: "string",
         enum: Object.keys(ROUTE_TABS),
-        description: "For route",
+        description: fieldHint(NODE, "tab"),
       },
       requestLogId: {
         type: "string",
         maxLength: 200,
-        description: "For request",
+        description: fieldHint(NODE, "requestLogId"),
       },
       statusTab: {
         type: "string",
         enum: ["2xx", "4xx", "5xx"],
-        description: "For logs",
+        description: fieldHint(NODE, "statusTab"),
       },
       error: {
         type: "string",
         maxLength: MESSAGE_MAX_LENGTH,
-        description: "For logs",
+        description: fieldHint(NODE, "error"),
       },
-      requestId: { type: "string", maxLength: 128, description: "For logs" },
-      since: { ...DATE_TIME, description: "For logs" },
-      until: { ...DATE_TIME, description: "For logs" },
+      requestId: {
+        type: "string",
+        maxLength: 128,
+        description: fieldHint(NODE, "requestId"),
+      },
+      since: { ...DATE_TIME, description: fieldHint(NODE, "since") },
+      until: { ...DATE_TIME, description: fieldHint(NODE, "until") },
       period: {
         ...PERIOD_INPUT,
-        description: "For logs, route and overview",
+        description: fieldHint(NODE, "period"),
       },
-    },
+    }),
     required: ["target"],
     additionalProperties: false,
   },
   outputSchema: objectSchema({
-    path: { type: "string", description: "Relative console path" },
+    path: { type: "string", description: fieldHint(NODE, "path") },
     url: nullable("string", {
-      description: "Absolute when the dashboard origin is known",
+      description: fieldHint(NODE, "url"),
     }),
     valid: {
       type: "boolean",
-      description:
-        "False when the target's required input is missing: path is then the page root",
+      description: fieldHint(NODE, "valid"),
     },
   }),
   evaluate: consoleLink,

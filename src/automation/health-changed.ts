@@ -2,6 +2,7 @@ import { Logging } from "@antelopejs/interface-core/logging";
 import type { TriggerType } from "@antelopejs/interface-dms-automation";
 import { currentHealth, type HealthVerdict } from "@/services/overview";
 import { getActiveScope } from "@/services/settings";
+import { fieldTitle, nodeText, titledProperties } from "./i18n";
 import {
   HEALTH_OUTPUT_PROPERTIES,
   type HealthOutput,
@@ -16,6 +17,8 @@ import {
   VERDICTS,
 } from "./outputs";
 import { refreshSettings } from "./scope";
+
+const NODE = "healthChanged";
 
 interface HealthChangedConfig {
   intervalSeconds?: number;
@@ -58,24 +61,23 @@ export function healthChangedTriggerOf(
 ): TriggerType<HealthChangedConfig, HealthChangedOutput, HealthChangedHandle> {
   return {
     id: "api.health-changed",
-    name: "API health changed",
-    description:
-      "Fires when the API's health verdict changes, by the rules the Overview shows: degraded, down, recovered, operational or idle",
+    name: nodeText(NODE, "name"),
+    description: nodeText(NODE, "description"),
     icon: "i-ph-pulse",
     cluster: "singleton",
     configSchema: {
       type: "object",
-      properties: {
+      properties: titledProperties({
         intervalSeconds: INTERVAL_CONFIG,
         verdicts: {
           type: "array",
-          title: "Verdicts that fire",
+          title: fieldTitle(NODE, "verdicts"),
           items: { type: "string", enum: [...VERDICTS] },
           default: DEFAULT_VERDICTS,
           minItems: 1,
           uniqueItems: true,
         },
-      },
+      }),
       additionalProperties: false,
     },
     outputSchema: objectSchema({

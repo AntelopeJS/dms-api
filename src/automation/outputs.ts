@@ -3,6 +3,7 @@ import type { RequestLogSummaryRow } from "@/db/models/request_log.model";
 import { requestLink, routeRef } from "@/services/links";
 import { parseRouteRef } from "@/services/route-catalog";
 import { WINDOW_PRESETS } from "@/services/window";
+import { fieldHint, titledProperties } from "./i18n";
 
 /** Longest error message a node hands on. */
 export const MESSAGE_MAX_LENGTH = 300;
@@ -43,25 +44,24 @@ export function nullable(type: string, extra: JsonSchema = {}): JsonSchema {
   return { ...extra, type: [type, "null"] };
 }
 
-/** An object schema whose every property is required. */
+/** An object schema whose every property is required, each titled by its name. */
 export function objectSchema(
   properties: Record<string, JsonSchema>,
   extra: JsonSchema = {},
 ): JsonSchema {
   return {
     type: "object",
-    properties,
+    properties: titledProperties(properties),
     required: Object.keys(properties),
     ...extra,
   };
 }
 
-/** A `METHOD /path` input. */
-export function routeRefInput(description: string): JsonSchema {
+/** A `METHOD /path` input, `hint` being the key of its description. */
+export function routeRefInput(hint: string): JsonSchema {
   return {
     type: "string",
-    title: "Route",
-    description,
+    description: hint,
     maxLength: ROUTE_REF_MAX_LENGTH,
     pattern: "^[A-Za-z]+ /\\S*$",
   };
@@ -69,7 +69,6 @@ export function routeRefInput(description: string): JsonSchema {
 
 export const PERIOD_INPUT: JsonSchema = {
   type: "string",
-  title: "Period",
   enum: [...WINDOW_PRESETS],
 };
 
@@ -78,7 +77,6 @@ export const DATE_TIME: JsonSchema = { type: "string", format: "date-time" };
 /** A path prefix input, as the route filters take it. */
 export const PATH_PREFIX_INPUT: JsonSchema = {
   type: "string",
-  title: "Path prefix",
   maxLength: 512,
   pattern: "^/",
 };
@@ -140,29 +138,33 @@ export function requestSummary(row: RequestLogSummaryRow): RequestSummary {
   };
 }
 
+const REQUEST_HINTS = "shared.request";
+
 export const REQUEST_SUMMARY_PROPERTIES = {
-  id: { type: "string", description: "Log id" },
+  id: { type: "string", description: fieldHint(REQUEST_HINTS, "id") },
   timestamp: DATE_TIME,
-  method: { type: "string", description: "Request method" },
+  method: { type: "string", description: fieldHint(REQUEST_HINTS, "method") },
   routeMethod: nullable("string", {
-    description: "Method of the route that served it, when different",
+    description: fieldHint(REQUEST_HINTS, "routeMethod"),
   }),
-  uri: { type: "string", description: "Route pattern, not the raw path" },
+  uri: { type: "string", description: fieldHint(REQUEST_HINTS, "uri") },
   route: nullable("string", {
-    description: "METHOD /path of the route; null for a path no route answers",
+    description: fieldHint(REQUEST_HINTS, "route"),
   }),
   statusCode: { type: "integer" },
   responseTimeMs: nullable("number", {
-    description: "Null when not timed",
+    description: fieldHint(REQUEST_HINTS, "responseTimeMs"),
   }),
   errorMessage: nullable("string", {
-    description: `Error message, cut at ${MESSAGE_MAX_LENGTH} characters`,
+    description: fieldHint(REQUEST_HINTS, "errorMessage"),
   }),
-  requestId: nullable("string", { description: "x-request-id" }),
+  requestId: nullable("string", {
+    description: fieldHint(REQUEST_HINTS, "requestId"),
+  }),
   source: nullable("string", { enum: ["tester", "automation", null] }),
   consolePath: {
     type: "string",
-    description: "The request in the console's logs",
+    description: fieldHint(REQUEST_HINTS, "consolePath"),
   },
 } satisfies Record<string, JsonSchema>;
 
@@ -190,7 +192,6 @@ export const POLL_BOUNDS = { default: 60, min: 10, max: 3600 } as const;
 /** The poll interval config of the polling triggers. */
 export const INTERVAL_CONFIG: JsonSchema = {
   type: "integer",
-  title: "Poll interval (seconds)",
   default: POLL_BOUNDS.default,
   minimum: POLL_BOUNDS.min,
   maximum: POLL_BOUNDS.max,

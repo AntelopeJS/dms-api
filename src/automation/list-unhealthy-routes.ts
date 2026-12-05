@@ -13,6 +13,7 @@ import {
   routeFlag,
 } from "@/services/statistics-aggregate";
 import { averageLatency, errorShare } from "@/services/traffic";
+import { fieldHint, nodeText, titledProperties } from "./i18n";
 import {
   DATE_TIME,
   nullable,
@@ -98,19 +99,20 @@ export function unhealthyRoutes(
     .map(unhealthyRoute);
 }
 
+const NODE = "listUnhealthyRoutes";
+
 export const listUnhealthyRoutesAction: ActionType<
   ListUnhealthyRoutesInput,
   ListUnhealthyRoutesOutput
 > = {
   id: "api.list-unhealthy-routes",
-  name: "List unhealthy routes",
-  description:
-    "Routes in a bad state by the API health rules, worst first, for digests",
+  name: nodeText(NODE, "name"),
+  description: nodeText(NODE, "description"),
   icon: "i-ph-list-checks",
   sideEffects: false,
   inputSchema: {
     type: "object",
-    properties: {
+    properties: titledProperties({
       flags: {
         type: "array",
         items: { type: "string", enum: [...ROUTE_FLAGS] },
@@ -120,7 +122,7 @@ export const listUnhealthyRoutesAction: ActionType<
       includeRecovered: {
         type: "boolean",
         default: false,
-        description: "Also routes whose 5xx run ended less than 15 min ago",
+        description: fieldHint(NODE, "includeRecovered"),
       },
       limit: {
         type: "integer",
@@ -128,7 +130,7 @@ export const listUnhealthyRoutesAction: ActionType<
         minimum: 1,
         maximum: 200,
       },
-    },
+    }),
     additionalProperties: false,
   },
   outputSchema: objectSchema({
@@ -159,7 +161,7 @@ export const listUnhealthyRoutesAction: ActionType<
         routePath: { type: "string" },
       }),
     },
-    total: { type: "integer", description: "Before the limit" },
+    total: { type: "integer", description: fieldHint(NODE, "total") },
     checkedAt: DATE_TIME,
   }),
   async execute(input) {

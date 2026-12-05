@@ -11,6 +11,7 @@ import {
   routeFlag,
 } from "@/services/statistics-aggregate";
 import { errorShare } from "@/services/traffic";
+import { fieldHint, fieldTitle, nodeText, titledProperties } from "./i18n";
 import {
   DATE_TIME,
   INTERVAL_CONFIG,
@@ -21,6 +22,8 @@ import {
   pollMinute,
 } from "./outputs";
 import { activeScopeKeys } from "./scope";
+
+const NODE = "routeRecovered";
 
 interface RouteRecoveredConfig {
   intervalSeconds?: number;
@@ -122,30 +125,29 @@ export function routeRecoveredTriggerOf(
 > {
   return {
     id: "api.route-recovered",
-    name: "Route recovered",
-    description:
-      "Fires when a route that was broken, slow or answering many 4xx is healthy again, by the API health rules",
+    name: nodeText(NODE, "name"),
+    description: nodeText(NODE, "description"),
     icon: "i-ph-check-circle",
     cluster: "singleton",
     configSchema: {
       type: "object",
-      properties: {
+      properties: titledProperties({
         intervalSeconds: INTERVAL_CONFIG,
         flags: {
           type: "array",
-          title: "Flags whose end fires",
+          title: fieldTitle(NODE, "flags"),
           items: { type: "string", enum: [...ROUTE_FLAGS] },
           default: DEFAULT_FLAGS,
           minItems: 1,
           uniqueItems: true,
         },
-      },
+      }),
       additionalProperties: false,
     },
     outputSchema: objectSchema({
       deliveryId: { type: "string" },
-      routeKey: { type: "string", description: "METHOD:uri" },
-      route: { type: "string", description: "METHOD /path" },
+      routeKey: { type: "string", description: fieldHint(NODE, "routeKey") },
+      route: { type: "string", description: fieldHint(NODE, "route") },
       method: { type: "string" },
       uri: { type: "string" },
       previousFlag: { type: "string", enum: [...ROUTE_FLAGS] },

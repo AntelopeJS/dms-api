@@ -55,6 +55,24 @@ const localeKeysSchema: z.ZodType<string[], unknown> = z.lazy(() =>
   ]),
 );
 
+/** A locale tree read as its leaves, each under its dotted key. */
+const localeMessagesSchema: z.ZodType<[string, string][], unknown> = z.lazy(
+  () =>
+    z.union([
+      z.string().transform((text): [string, string][] => [["", text]]),
+      z
+        .record(z.string(), localeMessagesSchema)
+        .transform((entries) =>
+          Object.entries(entries).flatMap(([key, inner]) =>
+            inner.map(([rest, text]): [string, string] => [
+              rest ? `${key}.${rest}` : key,
+              text,
+            ]),
+          ),
+        ),
+    ]),
+);
+
 /** A file of the checkout as text, line endings normalised. */
 export function readText(path: string): string {
   return readFileSync(join(ROOT, path), "utf8").replaceAll("\r\n", "\n");
@@ -120,6 +138,15 @@ export function skillCases() {
 export function localeKeys(file: string): string[] {
   return localeKeysSchema.parse(
     JSON.parse(readText(`frontend-vue/i18n/locales/${file}`)),
+  );
+}
+
+/** Every message of a locale file of the Vue layer, by its dotted key. */
+export function localeMessages(file: string): Map<string, string> {
+  return new Map(
+    localeMessagesSchema.parse(
+      JSON.parse(readText(`frontend-vue/i18n/locales/${file}`)),
+    ),
   );
 }
 

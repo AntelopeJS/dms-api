@@ -8,6 +8,7 @@ import {
 } from "@/db/models/request_log.model";
 import { queryRequestSummariesScoped } from "@/services/request-log/read";
 import { REQUEST_ID_MAX_LENGTH } from "@/types";
+import { fieldHint, nodeText, titledProperties } from "./i18n";
 import {
   DATE_TIME,
   dateInput,
@@ -70,26 +71,31 @@ export function requestLogFilters(
   );
 }
 
+const NODE = "queryRequestLogs";
+
 export const queryRequestLogsAction: ActionType<
   QueryRequestLogsInput,
   QueryRequestLogsOutput
 > = {
   id: "api.query-request-logs",
-  name: "Query request logs",
-  description:
-    "Search captured API requests under the active route scope; returns summary rows, never headers or bodies",
+  name: nodeText(NODE, "name"),
+  description: nodeText(NODE, "description"),
   icon: "i-ph-list-magnifying-glass",
   sideEffects: false,
   inputSchema: {
     type: "object",
-    properties: {
+    properties: titledProperties({
       routeId: {
         type: "string",
         maxLength: 200,
-        description: "Runtime route id (changes on every start; prefer route)",
+        description: fieldHint(NODE, "routeId"),
       },
-      route: routeRefInput("METHOD /path of the route the requests reached"),
-      uri: { type: "string", maxLength: 2048, description: "Route pattern" },
+      route: routeRefInput(fieldHint(NODE, "route")),
+      uri: {
+        type: "string",
+        maxLength: 2048,
+        description: fieldHint(NODE, "uri"),
+      },
       method: { type: "string", enum: [...HTTP_METHODS] },
       statusClass: {
         type: "string",
@@ -99,23 +105,23 @@ export const queryRequestLogsAction: ActionType<
       statusMax: { type: "integer", minimum: 100, maximum: 599 },
       since: {
         ...DATE_TIME,
-        description: "Inclusive; 30 days back by default under a scope",
+        description: fieldHint(NODE, "since"),
       },
-      until: { ...DATE_TIME, description: "Exclusive; now by default" },
+      until: { ...DATE_TIME, description: fieldHint(NODE, "until") },
       requestId: {
         type: "string",
         maxLength: REQUEST_ID_MAX_LENGTH,
-        description: "x-request-id",
+        description: fieldHint(NODE, "requestId"),
       },
       errorMessage: {
         type: "string",
         maxLength: 200,
-        description: "Part of the error message, any case",
+        description: fieldHint(NODE, "errorMessage"),
       },
       cursor: {
         type: "string",
         maxLength: 200,
-        description: "nextCursor of the previous page",
+        description: fieldHint(NODE, "cursor"),
       },
       limit: {
         type: "integer",
@@ -123,7 +129,7 @@ export const queryRequestLogsAction: ActionType<
         minimum: 1,
         maximum: REQUEST_LOG_MAX_LIMIT,
       },
-    },
+    }),
     additionalProperties: false,
   },
   outputSchema: objectSchema({
