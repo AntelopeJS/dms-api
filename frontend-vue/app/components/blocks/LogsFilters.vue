@@ -221,14 +221,16 @@ defineShortcuts({
         >
           {{ chip.label }}
         </span>
-        <button
-          type="button"
-          class="hover:text-highlighted"
+        <UButton
+          color="neutral"
+          variant="link"
+          size="xs"
+          icon="i-ph-x"
+          class="hover:text-highlighted p-0 text-current"
+          :ui="{ leadingIcon: 'size-3' }"
           :aria-label="t('api.logs.linked.remove', { label: chip.label })"
           @click="apply(chip.remove)"
-        >
-          <UIcon name="i-ph-x" class="size-3" />
-        </button>
+        />
       </UBadge>
       <UButton
         v-if="chips.length"

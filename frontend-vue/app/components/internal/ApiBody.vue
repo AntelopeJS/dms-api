@@ -91,7 +91,7 @@ const toSettings = computed(
     class="border-default bg-elevated/40 overflow-hidden rounded-md border"
   >
     <div
-      class="border-default text-dimmed text-2xs flex items-center gap-2 border-b px-3 py-1 font-mono tracking-[0.08em] uppercase"
+      class="border-default text-dimmed text-2xs flex items-center gap-2 border-b px-3 py-1 font-mono tracking-widest uppercase"
     >
       <span class="min-w-0 grow truncate">{{ label }}</span>
       <UButton

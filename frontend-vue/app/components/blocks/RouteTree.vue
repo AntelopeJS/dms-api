@@ -74,7 +74,15 @@ const searchInput = ref<{ inputRef?: HTMLInputElement } | null>(null)
 const scroller = ref<HTMLElement | null>(null)
 const tree = ref<HTMLElement | null>(null)
 /** The fold toggle, shown only while the list sits above the detail. */
-const foldToggle = ref<HTMLButtonElement | null>(null)
+const foldToggle = ref<{ $el?: HTMLElement } | null>(null)
+
+/** A filter switch as a full-width row: its label holds the text and a count. */
+const SWITCH_ROW_UI = {
+  root: 'items-center',
+  wrapper: 'ms-2 grow',
+  label:
+    'text-muted text-md flex cursor-pointer items-center gap-2 font-normal',
+}
 
 const routes = computed(() => data.value?.routes ?? [])
 const attentionCount = computed(
@@ -227,7 +235,7 @@ async function choose(route: RouteRow) {
   stopSettling()
   cursor.value = null
   await selection.select(route.ref)
-  if (!foldToggle.value?.checkVisibility()) return
+  if (!foldToggle.value?.$el?.checkVisibility()) return
   listOpen.value = false
   if (!props.detailBlock) return
   await nextTick()
@@ -334,10 +342,9 @@ const count = (value: number) =>
     :padded="false"
     class="flex flex-col overflow-hidden @5xl:max-h-[calc(100dvh-2rem)] @5xl:min-h-[24rem]"
   >
-    <button
+    <DmsRowButton
       ref="foldToggle"
-      type="button"
-      class="hover:bg-elevated text-md flex items-center gap-2 px-3 py-2.5 text-left @5xl:hidden"
+      class="text-md gap-2 px-3 py-2.5 @5xl:hidden"
       :aria-expanded="listOpen"
       aria-controls="api-route-list"
       @click="listOpen = !listOpen"
@@ -357,7 +364,7 @@ const count = (value: number) =>
         :name="listOpen ? 'i-ph-caret-up' : 'i-ph-caret-down'"
         class="text-muted size-3.5 shrink-0"
       />
-    </button>
+    </DmsRowButton>
 
     <div
       id="api-route-list"
@@ -386,31 +393,29 @@ const count = (value: number) =>
           block
           :aria-label="t('api.routes.tree.method')"
         />
-        <label
-          class="text-muted text-md flex cursor-pointer items-center gap-2"
-        >
-          <USwitch v-model="onlyAttention" size="sm" />
-          <span class="grow">{{ t('api.routes.tree.only_attention') }}</span>
-          <DmsStatusPill
-            v-if="attentionCount"
-            tone="warning"
-            :label="String(attentionCount)"
-            dot="none"
-            size="sm"
-          />
-        </label>
-        <label
-          class="text-muted text-md flex cursor-pointer items-center gap-2"
-        >
-          <USwitch v-model="hideIdle" size="sm" />
-          <span class="grow">{{ t('api.routes.tree.hide_idle') }}</span>
-          <span
-            v-if="idleCount"
-            class="text-dimmed text-2xs font-mono tabular-nums"
-          >
-            {{ formatCount(idleCount, locale) }}
-          </span>
-        </label>
+        <USwitch v-model="onlyAttention" size="sm" :ui="SWITCH_ROW_UI">
+          <template #label>
+            <span class="grow">{{ t('api.routes.tree.only_attention') }}</span>
+            <DmsStatusPill
+              v-if="attentionCount"
+              tone="warning"
+              :label="String(attentionCount)"
+              dot="none"
+              size="sm"
+            />
+          </template>
+        </USwitch>
+        <USwitch v-model="hideIdle" size="sm" :ui="SWITCH_ROW_UI">
+          <template #label>
+            <span class="grow">{{ t('api.routes.tree.hide_idle') }}</span>
+            <span
+              v-if="idleCount"
+              class="text-dimmed text-2xs font-mono tabular-nums"
+            >
+              {{ formatCount(idleCount, locale) }}
+            </span>
+          </template>
+        </USwitch>
       </div>
 
       <div
@@ -461,13 +466,13 @@ const count = (value: number) =>
         >
           <p v-if="suggestion" class="text-muted text-sm">
             {{ t('api.routes.tree.did_you_mean') }}
-            <button
-              type="button"
-              class="text-primary font-mono hover:underline"
+            <UButton
+              color="primary"
+              variant="link"
+              class="hover:text-primary p-0 align-baseline font-mono text-sm font-normal hover:underline"
+              :label="suggestion"
               @click="search = suggestion"
-            >
-              {{ suggestion }}
-            </button>
+            />
           </p>
         </DmsEmptyState>
 

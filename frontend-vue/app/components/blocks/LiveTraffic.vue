@@ -346,7 +346,7 @@ const share = (part: number, bar: { heights: Record<string, number> }) => {
           <div
             role="img"
             :aria-label="summary"
-            class="flex h-[112px] items-stretch gap-[2px] transition-opacity"
+            class="flex h-[112px] items-stretch gap-0.5 transition-opacity"
             :class="{ 'opacity-50 grayscale': status === 'reconnecting' }"
           >
             <div
@@ -424,7 +424,7 @@ const share = (part: number, bar: { heights: Record<string, number> }) => {
       />
       <div v-else aria-hidden="true">
         <div class="mb-1 h-3.5" />
-        <div class="flex h-[112px] items-end gap-[2px] px-2">
+        <div class="flex h-[112px] items-end gap-0.5 px-2">
           <USkeleton
             v-for="index in 60"
             :key="index"
