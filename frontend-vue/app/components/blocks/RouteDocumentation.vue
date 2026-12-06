@@ -267,7 +267,7 @@ function exampleOf(value: string | number | boolean | null | undefined) {
               <span class="grow" />
               <span
                 v-if="field.example !== undefined"
-                class="text-dimmed max-w-[14rem] truncate font-mono text-xs"
+                class="text-dimmed max-w-56 truncate font-mono text-xs"
                 :title="exampleOf(field.example)"
               >
                 {{
@@ -325,7 +325,7 @@ function exampleOf(value: string | number | boolean | null | undefined) {
                   </span>
                   <span class="grow" />
                   <span
-                    class="text-dimmed max-w-[16rem] truncate font-mono text-xs"
+                    class="text-dimmed max-w-64 truncate font-mono text-xs"
                     :title="parameter.example ?? undefined"
                   >
                     {{
