@@ -72,6 +72,11 @@ const TEXTS = NODES.flatMap((node) => [
   ),
 ]);
 
+const CATEGORY_TEXTS = API_DATA_NODES.map((node) => ({
+  where: `${node.id}.category`,
+  text: `${NAMESPACE}dataCategories.${node.category}`,
+}));
+
 describe("the automation node texts", () => {
   it("are translation keys, never literal text", () => {
     const literal = TEXTS.filter(({ text }) => !isKey(text)).map(
@@ -82,15 +87,17 @@ describe("the automation node texts", () => {
 
   it.each(LOCALES)("are all translated in %s", (locale) => {
     const messages = readLocale(locale);
-    const missing = TEXTS.filter(
-      ({ text }) => isKey(text) && lookup(messages, text) === undefined,
-    ).map(({ text }) => text);
+    const missing = [...TEXTS, ...CATEGORY_TEXTS]
+      .filter(({ text }) => isKey(text) && lookup(messages, text) === undefined)
+      .map(({ text }) => text);
     expect(missing).toEqual([]);
   });
 
   it.each(LOCALES)("leave no $dms_api text of %s unused", (locale) => {
     const used = new Set(
-      TEXTS.flatMap(({ text }) => (isKey(text) ? [text.slice(1)] : [])),
+      [...TEXTS, ...CATEGORY_TEXTS].flatMap(({ text }) =>
+        isKey(text) ? [text.slice(1)] : [],
+      ),
     );
     const unused = [...readLocale(locale).keys()].filter(
       (key) => key.startsWith("dms_api.") && !used.has(key),

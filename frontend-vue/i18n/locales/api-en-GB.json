@@ -903,6 +903,9 @@
   },
   "dms_api": {
     "automation": {
+      "dataCategories": {
+        "api": "API"
+      },
       "fields": {
         "authGuards": "Auth guards",
         "authStatus": "Authentication",
