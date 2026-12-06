@@ -346,7 +346,7 @@ const metrics = computed<HeroMetric[]>(() => {
   >
     <template v-if="pending && !data">
       <DmsCardPanel :padded="false" class="px-4 py-5.5 sm:px-6.5">
-        <div class="flex min-h-[82.5px] items-center gap-6">
+        <div class="flex min-h-20.75 items-center gap-6">
           <USkeleton class="size-16 rounded-full" />
           <div class="flex flex-col gap-2">
             <USkeleton class="h-3 w-28" />
@@ -442,11 +442,11 @@ const metrics = computed<HeroMetric[]>(() => {
             >
               <UIcon
                 :name="LOOKS[data.verdict].icon"
-                class="size-[30px]"
+                class="size-7.5"
                 aria-hidden="true"
               />
               <span
-                class="shadow-glow absolute top-[3px] right-[3px] size-[11px] rounded-full ring-[2.5px] ring-(--ui-bg)"
+                class="shadow-glow absolute top-[3px] right-[3px] size-2.75 rounded-full ring-[2.5px] ring-(--ui-bg)"
                 :class="LOOKS[data.verdict].dot"
                 aria-hidden="true"
               >

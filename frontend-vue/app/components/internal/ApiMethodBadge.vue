@@ -26,7 +26,7 @@ const label = computed(() =>
     dot="none"
     mono
     uppercase
-    class="min-w-[3.25rem] justify-center"
+    class="min-w-13 justify-center"
     :title="method.toUpperCase()"
   />
 </template>

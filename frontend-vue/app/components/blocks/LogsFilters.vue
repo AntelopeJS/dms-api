@@ -206,7 +206,7 @@ defineShortcuts({
         :key="chip.key"
         :color="chip.invalid ? 'warning' : 'primary'"
         variant="soft"
-        class="max-w-[28rem] gap-1.5 font-mono"
+        class="max-w-112 gap-1.5 font-mono"
       >
         <UIcon
           v-if="chip.invalid"

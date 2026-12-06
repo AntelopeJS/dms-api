@@ -340,7 +340,7 @@ const count = (value: number) =>
 <template>
   <DmsCardPanel
     :padded="false"
-    class="flex flex-col overflow-hidden @5xl:max-h-[calc(100dvh-2rem)] @5xl:min-h-[24rem]"
+    class="flex flex-col overflow-hidden @5xl:max-h-[calc(100dvh-2rem)] @5xl:min-h-96"
   >
     <UButton
       ref="foldToggle"

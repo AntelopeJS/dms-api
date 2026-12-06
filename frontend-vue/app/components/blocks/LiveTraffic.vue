@@ -327,7 +327,7 @@ const share = (part: number, bar: { heights: Record<string, number> }) => {
       </div>
     </template>
 
-    <div class="h-[160px] px-3 pt-1 pb-2">
+    <div class="h-40 px-3 pt-1 pb-2">
       <div v-if="data">
         <div class="text-dimmed text-3xs mb-1 h-3.5 font-mono leading-3.5">
           <template v-if="chart.ceiling">
@@ -346,7 +346,7 @@ const share = (part: number, bar: { heights: Record<string, number> }) => {
           <div
             role="img"
             :aria-label="summary"
-            class="flex h-[112px] items-stretch gap-0.5 transition-opacity"
+            class="flex h-28 items-stretch gap-0.5 transition-opacity"
             :class="{ 'opacity-50 grayscale': status === 'reconnecting' }"
           >
             <div
@@ -389,7 +389,7 @@ const share = (part: number, bar: { heights: Record<string, number> }) => {
               </div>
               <span
                 v-if="bar.clipped"
-                class="bg-inverted absolute inset-x-0 top-0 h-[2px]"
+                class="bg-inverted absolute inset-x-0 top-0 h-0.5"
               />
             </div>
           </div>
@@ -424,7 +424,7 @@ const share = (part: number, bar: { heights: Record<string, number> }) => {
       />
       <div v-else aria-hidden="true">
         <div class="mb-1 h-3.5" />
-        <div class="flex h-[112px] items-end gap-0.5 px-2">
+        <div class="flex h-28 items-end gap-0.5 px-2">
           <USkeleton
             v-for="index in 60"
             :key="index"
