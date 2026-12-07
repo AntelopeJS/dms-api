@@ -6,9 +6,13 @@ import {
   getWatchList,
   type WatchListItem,
 } from "@/services/statistics-aggregate";
+import { fieldHint, fieldTitle, nodeText, titledProperties } from "./i18n";
+import { pollMinute } from "./outputs";
 import { activeScopeKeys } from "./scope";
 
 type Flag = WatchListItem["flag"];
+
+type RouteUnhealthyOutput = WatchListItem & { deliveryId: string };
 
 interface RouteUnhealthyConfig {
   intervalSeconds?: number;
@@ -24,42 +28,45 @@ interface RouteUnhealthyHandle {
   stopped: boolean;
 }
 
+const NODE = "routeUnhealthy";
 const DEFAULT_INTERVAL_SECONDS = 60;
 const MIN_INTERVAL_SECONDS = 10;
 const DEFAULT_FLAGS: Flag[] = ["broken", "slow"];
 
 export const routeUnhealthyTrigger: TriggerType<
   RouteUnhealthyConfig,
-  WatchListItem,
+  RouteUnhealthyOutput,
   RouteUnhealthyHandle
 > = {
   id: "api.route-unhealthy",
-  name: "Route unhealthy",
-  description:
-    "Fires when a route enters a monitored bad state by the API health rules: broken (failing on its 5xx rate), slow (p95 at or above the slow threshold) or warn (many 4xx)",
+  name: nodeText(NODE, "name"),
+  description: nodeText(NODE, "description"),
   icon: "i-ph-warning",
   cluster: "singleton",
   configSchema: {
     type: "object",
-    properties: {
+    properties: titledProperties({
       intervalSeconds: {
         type: "number",
-        title: "Poll interval (seconds)",
         default: DEFAULT_INTERVAL_SECONDS,
         minimum: MIN_INTERVAL_SECONDS,
       },
       flags: {
         type: "array",
-        title: "Flags to watch",
+        title: fieldTitle(NODE, "flags"),
         items: { type: "string", enum: ["broken", "slow", "warn"] },
         default: DEFAULT_FLAGS,
       },
-    },
+    }),
     additionalProperties: false,
   },
   outputSchema: {
     type: "object",
-    properties: {
+    properties: titledProperties({
+      deliveryId: {
+        type: "string",
+        description: fieldHint(NODE, "deliveryId"),
+      },
       routeKey: { type: "string" },
       method: { type: "string" },
       uri: { type: "string" },
@@ -67,7 +74,7 @@ export const routeUnhealthyTrigger: TriggerType<
       errorRate: { type: "number" },
       averageLatencyMs: { type: "number" },
       requestsLast24h: { type: "number" },
-    },
+    }),
   },
   /**
    * Polls the watch list every interval and emits a route whose flag changed
@@ -99,6 +106,7 @@ export const routeUnhealthyTrigger: TriggerType<
       polling = true;
       try {
         const keys = await activeScopeKeys();
+        const minute = pollMinute(new Date());
         const items = await getWatchList(
           GetModel(RequestLogModel),
           Number.POSITIVE_INFINITY,
@@ -115,7 +123,10 @@ export const routeUnhealthyTrigger: TriggerType<
             previous !== item.flag &&
             monitored.has(item.flag)
           ) {
-            emit(item);
+            emit({
+              ...item,
+              deliveryId: `api.route-unhealthy:${item.routeKey}:${item.flag}:${minute}`,
+            });
           }
         }
         for (const key of previousFlags.keys()) {

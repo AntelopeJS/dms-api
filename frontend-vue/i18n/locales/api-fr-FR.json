@@ -382,6 +382,8 @@
       },
       "tester": "Testeur",
       "source_tester": "Envoyée depuis le testeur de la console : gardée dans les journaux, hors des statistiques et de la santé.",
+      "automation": "Automatisation",
+      "source_automation": "Envoyée par une procédure d'automatisation : gardée dans les journaux, hors des statistiques et de la santé.",
       "timing": "Durée",
       "slow": "lente",
       "slow_ratio": "Lente · {ratio}× le seuil",
@@ -897,6 +899,388 @@
       "request_id_required": "Un identifiant de requête est requis.",
       "unknown_retention_field": "Ce paramètre de rétention n'existe pas.",
       "invalid_retention_days": "Saisissez un nombre entier de jours entre {min} et {max}."
+    }
+  },
+  "dms_api": {
+    "automation": {
+      "dataCategories": {
+        "api": "API"
+      },
+      "fields": {
+        "authGuards": "Gardes d'authentification",
+        "authStatus": "Authentification",
+        "averageLatencyMs": "Latence moyenne (ms)",
+        "body": "Corps",
+        "bodyTruncated": "Corps tronqué",
+        "calls24h": "Appels sur 24 h",
+        "callsToday": "Appels aujourd'hui",
+        "checkedAt": "Vérifié le",
+        "clientErrorRate": "Taux d'erreurs client (%)",
+        "clientErrors": "Erreurs client",
+        "compare": "Comparer à la période précédente",
+        "consolePath": "Chemin dans la console",
+        "contentType": "Type de contenu",
+        "controller": "Contrôleur",
+        "count": "Nombre",
+        "credential": "Profil d'identifiants",
+        "cursor": "Curseur",
+        "deliveryId": "ID de livraison",
+        "droppedBefore": "Ignorées avant",
+        "dryRun": "Essai à blanc",
+        "durationMs": "Durée (ms)",
+        "end": "Fin",
+        "error": "Erreur",
+        "errorMessage": "Message d'erreur",
+        "errorRate": "Taux d'erreurs",
+        "errors": "Erreurs",
+        "errors24h": "Erreurs sur 24 h",
+        "failingRoutes": "Routes en échec",
+        "first": "Première occurrence",
+        "firstCallAt": "Premier appel",
+        "flag": "Signal",
+        "flags": "Signaux",
+        "folder": "Dossier",
+        "found": "Trouvé",
+        "from": "Du",
+        "granularity": "Granularité",
+        "handler": "Gestionnaire",
+        "id": "ID",
+        "in": "Emplacement",
+        "inScope": "Dans le périmètre",
+        "incidentEnd": "Fin de l'incident",
+        "incidentStart": "Début de l'incident",
+        "incidents": "Incidents",
+        "includeAuth": "Inclure l'authentification",
+        "includeBody": "Inclure le corps de la réponse",
+        "includeRecovered": "Inclure les routes rétablies",
+        "includeTester": "Inclure les appels du testeur",
+        "includeUnmatched": "Inclure les chemins sans route",
+        "intervalSeconds": "Intervalle d'interrogation (secondes)",
+        "last": "Dernière occurrence",
+        "lastCallAt": "Dernier appel",
+        "limit": "Limite",
+        "log": "Journal",
+        "logsPath": "Chemin dans les journaux",
+        "matches": "Correspondances",
+        "maxLatencyMs": "Latence maximale (ms)",
+        "maxPerMinute": "Maximum par minute",
+        "message": "Message",
+        "method": "Méthode",
+        "methods": "Méthodes",
+        "minResponseTimeMs": "Au moins aussi lent (ms)",
+        "module": "Module",
+        "name": "Nom",
+        "nextCursor": "Curseur suivant",
+        "nextOffset": "Décalage suivant",
+        "offset": "Décalage",
+        "ok": "Réussi",
+        "ongoing": "En cours",
+        "ongoingOnly": "En cours uniquement",
+        "own": "Route du projet",
+        "p95Ms": "Latence p95 (ms)",
+        "parameters": "Paramètres",
+        "path": "Chemin",
+        "pathParams": "Paramètres de chemin",
+        "pathPrefix": "Préfixe de chemin",
+        "peakPerMinute": "Pic par minute",
+        "period": "Période",
+        "previous": "Période précédente",
+        "previousFlag": "Signal précédent",
+        "previousVerdict": "Verdict précédent",
+        "query": "Paramètres de requête",
+        "recoveredRoutes": "Routes rétablies",
+        "registered": "Routes enregistrées",
+        "registeredAt": "Enregistrée le",
+        "registeredCount": "Nombre de routes enregistrées",
+        "removed": "Routes retirées",
+        "removedCount": "Nombre de routes retirées",
+        "requestId": "ID de requête",
+        "requestLogId": "ID du journal de requête",
+        "requests": "Requêtes",
+        "requests24h": "Requêtes sur 24 h",
+        "requestsLast24h": "Requêtes sur les dernières 24 h",
+        "requestsPerMinute": "Requêtes par minute",
+        "required": "Obligatoire",
+        "responseBodySize": "Taille du corps de la réponse",
+        "responseTimeMs": "Temps de réponse (ms)",
+        "results": "Résultats",
+        "route": "Route",
+        "routeId": "ID de route",
+        "routeKey": "Clé de route",
+        "routeMethod": "Méthode de la route",
+        "routePath": "Page de la route",
+        "routeRegistered": "Route enregistrée",
+        "routes": "Routes",
+        "routesNeedingAttention": "Routes à surveiller",
+        "scope": "Périmètre",
+        "serverErrorRate": "Taux d'erreurs serveur (%)",
+        "serverErrors": "Erreurs serveur",
+        "serverErrors24h": "Erreurs serveur sur 24 h",
+        "since": "Depuis",
+        "slowRoutesCount": "Routes lentes",
+        "slowThresholdMs": "Seuil de lenteur (ms)",
+        "source": "Source",
+        "start": "Début",
+        "state": "État",
+        "status": "Statut",
+        "statusBreakdown": "Répartition des statuts",
+        "statusClass": "Classe de statut",
+        "statusClasses": "Classes de statut",
+        "statusCode": "Code de statut",
+        "statusMax": "Statut maximal",
+        "statusMin": "Statut minimal",
+        "statusTab": "Onglet de statut",
+        "success": "Succès",
+        "tab": "Onglet",
+        "target": "Cible",
+        "testerPath": "Page du testeur",
+        "timedRequests": "Requêtes chronométrées",
+        "timeoutMs": "Délai d'expiration (ms)",
+        "timestamp": "Horodatage",
+        "to": "Au",
+        "topErrorCount": "Occurrences de l'erreur principale",
+        "topErrorMessage": "Message de l'erreur principale",
+        "topErrorStatus": "Statut de l'erreur principale",
+        "total": "Total",
+        "totalGroups": "Total des groupes",
+        "totalRoutes": "Total des routes",
+        "truncated": "Tronqué",
+        "type": "Type",
+        "unauthorized7d": "Non autorisées sur 7 jours",
+        "until": "Jusqu'à",
+        "uri": "Modèle de route",
+        "url": "URL",
+        "valid": "Valide",
+        "verdict": "Verdict",
+        "verdictSince": "Verdict depuis"
+      },
+      "shared": {
+        "request": {
+          "fields": {
+            "id": "ID du journal",
+            "method": "Méthode de la requête",
+            "routeMethod": "Méthode de la route qui l'a servie, lorsqu'elle diffère",
+            "uri": "Modèle de la route, pas le chemin brut",
+            "route": "METHOD /chemin de la route ; nul pour un chemin qu'aucune route ne sert",
+            "responseTimeMs": "Nul lorsqu'elle n'est pas chronométrée",
+            "errorMessage": "Message d'erreur, tronqué à 300 caractères",
+            "requestId": "x-request-id",
+            "consolePath": "La requête dans les journaux de la console"
+          }
+        },
+        "health": {
+          "fields": {
+            "verdictSince": "Depuis quand le verdict tient ; nul au-delà de 24 h",
+            "incidentEnd": "Nul tant que l'incident dure",
+            "durationMs": "Depuis combien de temps le verdict tient",
+            "serverErrorRate": "Part des 5xx en pourcentage, sur les 15 dernières minutes",
+            "clientErrorRate": "Part des 4xx en pourcentage, sur les 15 dernières minutes",
+            "p95Ms": "Sur les 15 dernières minutes",
+            "requestsPerMinute": "Sur les 15 dernières minutes",
+            "calls24h": "Sur 24 h glissantes, d'après les journaux",
+            "serverErrors24h": "Sur 24 h glissantes, d'après les journaux",
+            "logsPath": "Les 5xx de l'incident dans les journaux"
+          }
+        }
+      },
+      "consoleLink": {
+        "name": "Lien vers la console API",
+        "description": "Chemin et URL d'une page de la console API : une route, une requête, les journaux d'une route ou d'une plage de temps, la vue d'ensemble",
+        "fields": {
+          "route": "Pour route, tester et logs",
+          "tab": "Pour route",
+          "requestLogId": "Pour request",
+          "statusTab": "Pour logs",
+          "error": "Pour logs",
+          "requestId": "Pour logs",
+          "since": "Pour logs",
+          "until": "Pour logs",
+          "period": "Pour logs, route et overview",
+          "path": "Chemin relatif dans la console",
+          "url": "Absolue lorsque l'origine du tableau de bord est connue",
+          "valid": "Faux lorsqu'une entrée requise par la cible manque : le chemin est alors la racine de la page"
+        }
+      },
+      "getApiHealth": {
+        "name": "Obtenir la santé de l'API",
+        "description": "Le verdict de santé de l'API, son incident en cours ou le dernier, les taux sur 15 minutes et les indicateurs du jour des routes du périmètre actif",
+        "titles": {
+          "days": "Fenêtre de répartition (jours)"
+        },
+        "fields": {
+          "days": "Limite la répartition des statuts aux N derniers jours calendaires ; vide pour toutes les données conservées. Les autres chiffres gardent leur propre fenêtre.",
+          "totalRoutes": "Routes enregistrées dans le périmètre",
+          "averageLatencyMs": "Moyenne sur tous les jours conservés, pas sur les dernières 24 h",
+          "callsToday": "Jour calendaire en cours",
+          "errors24h": "4xx et 5xx d'hier et d'aujourd'hui, par jour calendaire"
+        }
+      },
+      "getRequestLog": {
+        "name": "Obtenir un journal de requête",
+        "description": "Une requête capturée, par son ID de journal ou son x-request-id, sous forme de résumé (support)",
+        "fields": {
+          "id": "ID du journal",
+          "requestId": "x-request-id ; la requête la plus récente lorsque plusieurs le partagent",
+          "routeRegistered": "Une route la sert toujours",
+          "matches": "Requêtes trouvées, 50 au plus"
+        }
+      },
+      "getRouteDetail": {
+        "name": "Obtenir le détail d'une route",
+        "description": "La méthode, le chemin, le module propriétaire, l'authentification, les paramètres déclarés et l'état sur 24 h d'une route",
+        "fields": {
+          "route": "METHOD /chemin de la route",
+          "found": "Faux lorsqu'aucune route enregistrée ne répond à cette référence",
+          "inScope": "Dans le périmètre actif",
+          "unauthorized7d": "Réponses 401 sur les 7 derniers jours"
+        }
+      },
+      "getRouteErrors": {
+        "name": "Obtenir les erreurs d'une route",
+        "description": "Les erreurs d'une route sur une période, groupées par statut et message, les plus fréquentes d'abord",
+        "fields": {
+          "route": "METHOD /chemin de la route",
+          "period": "Ignorée lorsque since est renseigné",
+          "until": "Maintenant par défaut",
+          "totalGroups": "Avant la limite"
+        }
+      },
+      "getRouteStatistics": {
+        "name": "Obtenir les statistiques d'une route",
+        "description": "Les appels, la part d'erreurs, la latence moyenne, p95 et maximale d'une route sur une période, avec la période précédente",
+        "fields": {
+          "route": "METHOD /chemin d'une route enregistrée",
+          "period": "Ignorée lorsque since est renseigné",
+          "until": "Maintenant par défaut",
+          "compare": "Ajoute la période précédente",
+          "found": "Faux lorsqu'aucune route enregistrée ne répond à cette référence",
+          "errorRate": "4xx et 5xx, en pourcentage"
+        }
+      },
+      "listIncidents": {
+        "name": "Lister les incidents",
+        "description": "Les incidents par route (séries de 5xx) sur une période, les plus récents d'abord, chacun avec son erreur principale",
+        "fields": {
+          "period": "Ignorée lorsque since est renseigné",
+          "since": "Début personnalisé",
+          "until": "Fin personnalisée, exclue ; maintenant par défaut",
+          "route": "Une seule route",
+          "start": "Première 5xx",
+          "end": "Dernière 5xx",
+          "ongoing": "Dernière 5xx il y a moins de 15 minutes",
+          "total": "Avant la limite"
+        }
+      },
+      "listRoutes": {
+        "name": "Lister les routes",
+        "description": "Les routes de l'API enregistrées, avec leur module propriétaire et leur état sur 24 h, pour les audits",
+        "fields": {
+          "total": "Après les filtres",
+          "scope": "active : le périmètre réglé dans la console",
+          "includeAuth": "Ajoute authStatus et authGuards ; inspecte le code de chaque gestionnaire, donc plus lent"
+        }
+      },
+      "listUnhealthyRoutes": {
+        "name": "Lister les routes en difficulté",
+        "description": "Les routes dans un mauvais état selon les règles de santé de l'API, les pires d'abord, pour les synthèses",
+        "fields": {
+          "includeRecovered": "Ajoute les routes dont la série de 5xx s'est terminée il y a moins de 15 min",
+          "total": "Avant la limite"
+        }
+      },
+      "queryRequestLogs": {
+        "name": "Rechercher des journaux de requêtes",
+        "description": "Recherche les requêtes d'API capturées dans le périmètre de routes actif ; renvoie des lignes de résumé, jamais les en-têtes ni les corps",
+        "fields": {
+          "routeId": "ID de route d'exécution (change à chaque démarrage ; préférez route)",
+          "route": "METHOD /chemin de la route que les requêtes ont atteinte",
+          "uri": "Modèle de route",
+          "since": "Inclus ; 30 jours en arrière par défaut dans un périmètre",
+          "until": "Exclu ; maintenant par défaut",
+          "requestId": "x-request-id",
+          "errorMessage": "Une partie du message d'erreur, sans distinction de casse",
+          "cursor": "nextCursor de la page précédente"
+        }
+      },
+      "callRoute": {
+        "name": "Appeler une route de l'API",
+        "description": "Appelle en HTTP une route enregistrée de cette API, pour des contrôles synthétiques. L'appel est journalisé comme un appel d'automatisation et reste hors des statistiques et de la santé",
+        "titles": {
+          "body": "Corps JSON"
+        },
+        "fields": {
+          "route": "METHOD /chemin d'une route enregistrée",
+          "pathParams": "Valeurs des segments :nom",
+          "body": "65536 octets au plus ; refusé sur GET et HEAD",
+          "credential": "Un profil de la configuration automationCredentials de dms-api ; anonyme lorsque vide",
+          "includeBody": "Renvoie le corps de la réponse, tronqué à 16384 caractères",
+          "ok": "Statut 200-399",
+          "statusCode": "Nul en cas de délai dépassé ou d'erreur réseau",
+          "error": "Le délai dépassé ou l'erreur réseau",
+          "responseBody": "Seulement avec includeBody ; analysé lorsque le type est JSON",
+          "requestId": "Le x-request-id envoyé",
+          "logsPath": "L'appel dans les journaux"
+        }
+      },
+      "healthChanged": {
+        "name": "Santé de l'API modifiée",
+        "description": "Se déclenche lorsque le verdict de santé de l'API change, selon les règles de la vue d'ensemble : dégradée, hors service, rétablie, opérationnelle ou inactive",
+        "titles": {
+          "verdicts": "Verdicts qui déclenchent"
+        }
+      },
+      "routeRecovered": {
+        "name": "Route rétablie",
+        "description": "Se déclenche lorsqu'une route qui était en panne, lente ou qui répondait beaucoup de 4xx est de nouveau saine, selon les règles de santé de l'API",
+        "titles": {
+          "flags": "Signaux dont la fin déclenche"
+        },
+        "fields": {
+          "routeKey": "METHOD:uri",
+          "route": "METHOD /chemin"
+        }
+      },
+      "routeUnhealthy": {
+        "name": "Route en difficulté",
+        "description": "Se déclenche lorsqu'une route entre dans un mauvais état surveillé selon les règles de santé de l'API : broken (en échec sur son taux de 5xx), slow (p95 au niveau du seuil de lenteur ou au-dessus) ou warn (beaucoup de 4xx)",
+        "titles": {
+          "flags": "Signaux à surveiller"
+        },
+        "fields": {
+          "deliveryId": "Identique pour une même transition vue par deux instances dans la même minute"
+        }
+      },
+      "routeRegistered": {
+        "name": "Routes modifiées",
+        "description": "Se déclenche lorsque des routes de l'API sont enregistrées ou retirées : un déploiement, un module chargé ou déchargé, un webhook armé. Une exécution par changement, qui liste les routes",
+        "titles": {
+          "changes": "Changements qui déclenchent"
+        },
+        "fields": {
+          "route": "METHOD /chemin",
+          "own": "Issue du code du projet ; telle que vue en dernier pour une route retirée",
+          "controller": "Nul pour une route retirée",
+          "intervalSeconds": "Les routes sont interrogées une seule fois pour toutes les activations, au plus court des intervalles armés",
+          "scope": "own : les routes du projet ; modules : celles des modules installés",
+          "pathPrefix": "Seulement les routes sous ce chemin",
+          "registeredCount": "Avant la coupe",
+          "removedCount": "Avant la coupe"
+        }
+      },
+      "requestCaptured": {
+        "name": "Requête capturée",
+        "description": "Se déclenche pour chaque requête d'API capturée qui correspond aux filtres (statut, route, méthode, durée). Plafonnée par minute",
+        "fields": {
+          "routes": "METHOD /chemin des routes qui déclenchent ; toutes lorsque vide",
+          "pathPrefix": "Seulement les routes sous ce chemin (/api/orders)",
+          "scope": "active : les routes du périmètre réglé dans la console",
+          "includeUnmatched": "Ajoute les chemins qu'aucune route ne sert",
+          "includeTester": "Ajoute les appels du testeur de la console",
+          "maxPerMinute": "Émissions par minute sur chaque instance ; l'excédent est ignoré et compté",
+          "deliveryId": "L'ID du journal",
+          "droppedBefore": "Requêtes correspondantes ignorées par maxPerMinute sur cette instance depuis l'émission précédente"
+        }
+      }
     }
   }
 }

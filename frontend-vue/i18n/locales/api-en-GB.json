@@ -382,6 +382,8 @@
       },
       "tester": "Tester",
       "source_tester": "Sent from the console's tester: kept in the logs, left out of the statistics and the health.",
+      "automation": "Automation",
+      "source_automation": "Sent by an automation procedure: kept in the logs, left out of the statistics and the health.",
       "timing": "Timing",
       "slow": "slow",
       "slow_ratio": "Slow · {ratio}× the threshold",
@@ -897,6 +899,388 @@
       "request_id_required": "A request id is required.",
       "unknown_retention_field": "This retention setting does not exist.",
       "invalid_retention_days": "Enter a whole number of days between {min} and {max}."
+    }
+  },
+  "dms_api": {
+    "automation": {
+      "dataCategories": {
+        "api": "API"
+      },
+      "fields": {
+        "authGuards": "Auth guards",
+        "authStatus": "Authentication",
+        "averageLatencyMs": "Average latency (ms)",
+        "body": "Body",
+        "bodyTruncated": "Body truncated",
+        "calls24h": "Calls, 24 h",
+        "callsToday": "Calls today",
+        "checkedAt": "Checked at",
+        "clientErrorRate": "Client error rate (%)",
+        "clientErrors": "Client errors",
+        "compare": "Compare with the previous period",
+        "consolePath": "Console path",
+        "contentType": "Content type",
+        "controller": "Controller",
+        "count": "Count",
+        "credential": "Credential profile",
+        "cursor": "Cursor",
+        "deliveryId": "Delivery ID",
+        "droppedBefore": "Dropped before",
+        "dryRun": "Dry run",
+        "durationMs": "Duration (ms)",
+        "end": "End",
+        "error": "Error",
+        "errorMessage": "Error message",
+        "errorRate": "Error rate",
+        "errors": "Errors",
+        "errors24h": "Errors, 24 h",
+        "failingRoutes": "Failing routes",
+        "first": "First seen",
+        "firstCallAt": "First call",
+        "flag": "Flag",
+        "flags": "Flags",
+        "folder": "Folder",
+        "found": "Found",
+        "from": "From",
+        "granularity": "Granularity",
+        "handler": "Handler",
+        "id": "ID",
+        "in": "Location",
+        "inScope": "In scope",
+        "incidentEnd": "Incident end",
+        "incidentStart": "Incident start",
+        "incidents": "Incidents",
+        "includeAuth": "Include authentication",
+        "includeBody": "Include the response body",
+        "includeRecovered": "Include recovered routes",
+        "includeTester": "Include Tester calls",
+        "includeUnmatched": "Include unmatched paths",
+        "intervalSeconds": "Poll interval (seconds)",
+        "last": "Last seen",
+        "lastCallAt": "Last call",
+        "limit": "Limit",
+        "log": "Log",
+        "logsPath": "Logs path",
+        "matches": "Matches",
+        "maxLatencyMs": "Max latency (ms)",
+        "maxPerMinute": "Max per minute",
+        "message": "Message",
+        "method": "Method",
+        "methods": "Methods",
+        "minResponseTimeMs": "At least this slow (ms)",
+        "module": "Module",
+        "name": "Name",
+        "nextCursor": "Next cursor",
+        "nextOffset": "Next offset",
+        "offset": "Offset",
+        "ok": "Succeeded",
+        "ongoing": "Ongoing",
+        "ongoingOnly": "Ongoing only",
+        "own": "Own route",
+        "p95Ms": "p95 latency (ms)",
+        "parameters": "Parameters",
+        "path": "Path",
+        "pathParams": "Path parameters",
+        "pathPrefix": "Path prefix",
+        "peakPerMinute": "Peak per minute",
+        "period": "Period",
+        "previous": "Previous period",
+        "previousFlag": "Previous flag",
+        "previousVerdict": "Previous verdict",
+        "query": "Query",
+        "recoveredRoutes": "Recovered routes",
+        "registered": "Registered routes",
+        "registeredAt": "Registered at",
+        "registeredCount": "Registered routes count",
+        "removed": "Removed routes",
+        "removedCount": "Removed routes count",
+        "requestId": "Request ID",
+        "requestLogId": "Request log ID",
+        "requests": "Requests",
+        "requests24h": "Requests, 24 h",
+        "requestsLast24h": "Requests, last 24 h",
+        "requestsPerMinute": "Requests per minute",
+        "required": "Required",
+        "responseBodySize": "Response body size",
+        "responseTimeMs": "Response time (ms)",
+        "results": "Results",
+        "route": "Route",
+        "routeId": "Route ID",
+        "routeKey": "Route key",
+        "routeMethod": "Route method",
+        "routePath": "Route page",
+        "routeRegistered": "Route registered",
+        "routes": "Routes",
+        "routesNeedingAttention": "Routes needing attention",
+        "scope": "Scope",
+        "serverErrorRate": "Server error rate (%)",
+        "serverErrors": "Server errors",
+        "serverErrors24h": "Server errors, 24 h",
+        "since": "Since",
+        "slowRoutesCount": "Slow routes",
+        "slowThresholdMs": "Slow threshold (ms)",
+        "source": "Source",
+        "start": "Start",
+        "state": "State",
+        "status": "Status",
+        "statusBreakdown": "Status breakdown",
+        "statusClass": "Status class",
+        "statusClasses": "Status classes",
+        "statusCode": "Status code",
+        "statusMax": "Highest status",
+        "statusMin": "Lowest status",
+        "statusTab": "Status tab",
+        "success": "Successes",
+        "tab": "Tab",
+        "target": "Target",
+        "testerPath": "Tester page",
+        "timedRequests": "Timed requests",
+        "timeoutMs": "Timeout (ms)",
+        "timestamp": "Timestamp",
+        "to": "To",
+        "topErrorCount": "Top error count",
+        "topErrorMessage": "Top error message",
+        "topErrorStatus": "Top error status",
+        "total": "Total",
+        "totalGroups": "Total groups",
+        "totalRoutes": "Total routes",
+        "truncated": "Truncated",
+        "type": "Type",
+        "unauthorized7d": "Unauthorized, 7 days",
+        "until": "Until",
+        "uri": "Route pattern",
+        "url": "URL",
+        "valid": "Valid",
+        "verdict": "Verdict",
+        "verdictSince": "Verdict since"
+      },
+      "shared": {
+        "request": {
+          "fields": {
+            "id": "Log id",
+            "method": "Request method",
+            "routeMethod": "Method of the route that served it, when different",
+            "uri": "Route pattern, not the raw path",
+            "route": "METHOD /path of the route; null for a path no route answers",
+            "responseTimeMs": "Null when not timed",
+            "errorMessage": "Error message, cut at 300 characters",
+            "requestId": "x-request-id",
+            "consolePath": "The request in the console's logs"
+          }
+        },
+        "health": {
+          "fields": {
+            "verdictSince": "Since when the verdict holds; null when longer than 24 h",
+            "incidentEnd": "Null while the incident lasts",
+            "durationMs": "How long the verdict has held",
+            "serverErrorRate": "5xx share in percent, last 15 minutes",
+            "clientErrorRate": "4xx share in percent, last 15 minutes",
+            "p95Ms": "Last 15 minutes",
+            "requestsPerMinute": "Last 15 minutes",
+            "calls24h": "Rolling 24 h, from the logs",
+            "serverErrors24h": "Rolling 24 h, from the logs",
+            "logsPath": "The incident's 5xx in the logs"
+          }
+        }
+      },
+      "consoleLink": {
+        "name": "API console link",
+        "description": "Path and URL of an API console page: a route, a request, the logs of a route or a time range, the Overview",
+        "fields": {
+          "route": "For route, tester and logs",
+          "tab": "For route",
+          "requestLogId": "For request",
+          "statusTab": "For logs",
+          "error": "For logs",
+          "requestId": "For logs",
+          "since": "For logs",
+          "until": "For logs",
+          "period": "For logs, route and overview",
+          "path": "Relative console path",
+          "url": "Absolute when the dashboard origin is known",
+          "valid": "False when the target's required input is missing: path is then the page root"
+        }
+      },
+      "getApiHealth": {
+        "name": "Get API health",
+        "description": "The API's health verdict, its current or last incident, the 15-minute rates and the day KPIs of the routes in the active scope",
+        "titles": {
+          "days": "Breakdown window (days)"
+        },
+        "fields": {
+          "days": "Restrict the status breakdown to the last N calendar days; omit for all retained data. The other figures keep their own windows.",
+          "totalRoutes": "Registered routes in scope",
+          "averageLatencyMs": "Mean over every retained day, not the last 24 h",
+          "callsToday": "Current calendar day",
+          "errors24h": "4xx and 5xx of yesterday and today, by calendar day"
+        }
+      },
+      "getRequestLog": {
+        "name": "Get request log",
+        "description": "One captured request by its log id or its x-request-id, as a summary (support flow)",
+        "fields": {
+          "id": "Log id",
+          "requestId": "x-request-id; the newest request when several share it",
+          "routeRegistered": "A route still answers it",
+          "matches": "Requests found, at most 50"
+        }
+      },
+      "getRouteDetail": {
+        "name": "Get route detail",
+        "description": "A route's method, path, owner module, authentication status, declared parameters and 24-hour state",
+        "fields": {
+          "route": "METHOD /path of the route",
+          "found": "False when no registered route answers the ref",
+          "inScope": "Under the active scope",
+          "unauthorized7d": "401 answers over the last 7 days"
+        }
+      },
+      "getRouteErrors": {
+        "name": "Get route errors",
+        "description": "A route's errors over a period, grouped by status and message, most frequent first",
+        "fields": {
+          "route": "METHOD /path of the route",
+          "period": "Ignored when since is set",
+          "until": "Now by default",
+          "totalGroups": "Before the limit"
+        }
+      },
+      "getRouteStatistics": {
+        "name": "Get route statistics",
+        "description": "A route's calls, error share, average, p95 and max latency over a period, with the previous period",
+        "fields": {
+          "route": "METHOD /path of a registered route",
+          "period": "Ignored when since is set",
+          "until": "Now by default",
+          "compare": "Also the period before",
+          "found": "False when no registered route answers the ref",
+          "errorRate": "4xx and 5xx, in percent"
+        }
+      },
+      "listIncidents": {
+        "name": "List incidents",
+        "description": "Per-route incidents (runs of 5xx) over a period, newest first, each with its top error",
+        "fields": {
+          "period": "Ignored when since is set",
+          "since": "Custom start",
+          "until": "Custom end, exclusive; now by default",
+          "route": "One route only",
+          "start": "First 5xx",
+          "end": "Last 5xx",
+          "ongoing": "Last 5xx less than 15 minutes ago",
+          "total": "Before the limit"
+        }
+      },
+      "listRoutes": {
+        "name": "List routes",
+        "description": "Registered API routes with their owner module and 24-hour state, for audits",
+        "fields": {
+          "total": "After the filters",
+          "scope": "active: the console's scope setting",
+          "includeAuth": "Adds authStatus and authGuards; inspects each handler's source, slower"
+        }
+      },
+      "listUnhealthyRoutes": {
+        "name": "List unhealthy routes",
+        "description": "Routes in a bad state by the API health rules, worst first, for digests",
+        "fields": {
+          "includeRecovered": "Also routes whose 5xx run ended less than 15 min ago",
+          "total": "Before the limit"
+        }
+      },
+      "queryRequestLogs": {
+        "name": "Query request logs",
+        "description": "Search captured API requests under the active route scope; returns summary rows, never headers or bodies",
+        "fields": {
+          "routeId": "Runtime route id (changes on every start; prefer route)",
+          "route": "METHOD /path of the route the requests reached",
+          "uri": "Route pattern",
+          "since": "Inclusive; 30 days back by default under a scope",
+          "until": "Exclusive; now by default",
+          "requestId": "x-request-id",
+          "errorMessage": "Part of the error message, any case",
+          "cursor": "nextCursor of the previous page"
+        }
+      },
+      "callRoute": {
+        "name": "Call API route",
+        "description": "Calls a registered route of this API over HTTP, for synthetic checks. The call is logged as an automation call and kept out of the statistics and the health",
+        "titles": {
+          "body": "JSON body"
+        },
+        "fields": {
+          "route": "METHOD /path of a registered route",
+          "pathParams": "Values of the :name segments",
+          "body": "At most 65536 bytes; refused on GET and HEAD",
+          "credential": "A profile of the dms-api automationCredentials configuration; anonymous when empty",
+          "includeBody": "Return the response body, cut at 16384 characters",
+          "ok": "Status 200-399",
+          "statusCode": "Null on a timeout or a network error",
+          "error": "The timeout or network error",
+          "responseBody": "With includeBody only; parsed when the type is JSON",
+          "requestId": "The x-request-id sent",
+          "logsPath": "The call in the logs"
+        }
+      },
+      "healthChanged": {
+        "name": "API health changed",
+        "description": "Fires when the API's health verdict changes, by the rules the Overview shows: degraded, down, recovered, operational or idle",
+        "titles": {
+          "verdicts": "Verdicts that fire"
+        }
+      },
+      "routeRecovered": {
+        "name": "Route recovered",
+        "description": "Fires when a route that was broken, slow or answering many 4xx is healthy again, by the API health rules",
+        "titles": {
+          "flags": "Flags whose end fires"
+        },
+        "fields": {
+          "routeKey": "METHOD:uri",
+          "route": "METHOD /path"
+        }
+      },
+      "routeUnhealthy": {
+        "name": "Route unhealthy",
+        "description": "Fires when a route enters a monitored bad state by the API health rules: broken (failing on its 5xx rate), slow (p95 at or above the slow threshold) or warn (many 4xx)",
+        "titles": {
+          "flags": "Flags to watch"
+        },
+        "fields": {
+          "deliveryId": "Same for one transition seen by two instances in the same minute"
+        }
+      },
+      "routeRegistered": {
+        "name": "Routes changed",
+        "description": "Fires when API routes are registered or removed: a deploy, a module loaded or unloaded, a webhook armed. One run per change, listing the routes",
+        "titles": {
+          "changes": "Changes that fire"
+        },
+        "fields": {
+          "route": "METHOD /path",
+          "own": "From the project's own code; as last seen for a removed route",
+          "controller": "Null for a removed route",
+          "intervalSeconds": "The routes are polled once for every activation, at the shortest interval armed",
+          "scope": "own: the project's routes; modules: installed modules'",
+          "pathPrefix": "Only routes under this path",
+          "registeredCount": "Before the cut",
+          "removedCount": "Before the cut"
+        }
+      },
+      "requestCaptured": {
+        "name": "Request captured",
+        "description": "Fires for each captured API request that matches the filters (status, route, method, duration). Capped per minute",
+        "fields": {
+          "routes": "METHOD /path of the routes that fire; all when empty",
+          "pathPrefix": "Only routes under this path (/api/orders)",
+          "scope": "active: the routes of the console's scope setting",
+          "includeUnmatched": "Also paths no route answers",
+          "includeTester": "Also the console Tester's calls",
+          "maxPerMinute": "Emissions per minute on each instance; the excess is dropped and counted",
+          "deliveryId": "The log id",
+          "droppedBefore": "Matching requests dropped by maxPerMinute on this instance since the previous emission"
+        }
+      }
     }
   }
 }
