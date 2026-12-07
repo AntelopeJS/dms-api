@@ -25,7 +25,8 @@ export type RequestLogError = {
  *  - `malformed`: announced as JSON or a form, but did not parse;
  *  - `empty`: there was no body;
  *  - `not-read`: a body was sent, but the request was answered before any
- *    handler read it (unknown route, rejected by a guard).
+ *    handler read it (unknown route, rejected by a guard);
+ *  - `pseudonymised`: it mentioned a member who was deleted, and was erased.
  */
 export type RequestLogBodyOmission =
   | "disabled"
@@ -33,7 +34,8 @@ export type RequestLogBodyOmission =
   | "not-json"
   | "malformed"
   | "empty"
-  | "not-read";
+  | "not-read"
+  | "pseudonymised";
 
 /**
  * Who sent a request, when it is not the API's own traffic: `tester` for a

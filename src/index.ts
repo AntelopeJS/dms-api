@@ -14,6 +14,12 @@ import {
   RegisterSchema,
 } from "@antelopejs/interface-database-decorators";
 import { GetClientBaseUrl } from "@antelopejs/interface-dms/client-base-url";
+import {
+  Hook,
+  RegisterHook,
+  UnregisterHook,
+  type UserDeletedHookPayload,
+} from "@antelopejs/interface-dms/hooks";
 import { AddFrontendModule } from "@antelopejs/interface-dms/page";
 import cron, { type ScheduledTask } from "node-cron";
 import {
@@ -36,6 +42,16 @@ import { SCHEMA_NAME } from "./types/constants";
 import { frontendModule } from "./frontend-module";
 
 let pruneTask: ScheduledTask | null = null;
+
+/** Pseudonymises the request logs of a deleted member, keeping the rows. */
+export async function onUserDeleted(
+  payload: UserDeletedHookPayload,
+): Promise<void> {
+  await GetModel(RequestLogModel).pseudonymiseMember(
+    payload.userId,
+    payload.email,
+  );
+}
 
 /**
  * Applies the module configuration, and refuses at start a value the
@@ -79,11 +95,13 @@ export async function start(): Promise<void> {
     .catch(() => setDashboardOrigin(null));
   await registerAutomationNodes();
   registerLiveTopics();
+  RegisterHook(Hook.USER_DELETED, onUserDeleted);
 }
 
 export function destroy(): void {}
 
 export async function stop(): Promise<void> {
+  UnregisterHook(Hook.USER_DELETED, onUserDeleted);
   await unregisterAutomationNodes();
   if (pruneTask) {
     await pruneTask.stop();
