@@ -554,4 +554,44 @@ export class RequestLogModel extends BasicDataModel(
       .delete()
       .run();
   }
+
+  /**
+   * Keeps the rows that mention a deleted member (`userId` or `email` in the
+   * path, a body or the error) and replaces what identifies them: the client
+   * address and agent, the headers, the query, the path parameters, the raw
+   * path (back to its route) and the bodies and error. Returns the rows kept.
+   */
+  async pseudonymiseMember(userId: string, email: string): Promise<number> {
+    const patterns = [userId, email]
+      .filter((value) => value !== "")
+      .map((value) => searchPattern(value));
+    if (patterns.length === 0) return 0;
+    const mentions = (doc: ValueProxy<RequestLog>) => {
+      const fields = [
+        doc.key("rawPath"),
+        doc.key("requestBody").default(""),
+        doc.key("responseBody").default(""),
+        doc.key("error").default(null).key("message").default(""),
+      ];
+      return fields
+        .flatMap((field) => patterns.map((pattern) => field.match(pattern)))
+        .reduce((any, next) => any.or(next));
+    };
+    return this.table
+      .filter(mentions)
+      .update((doc) => ({
+        rawPath: doc.key("uri"),
+        ip: "",
+        userAgent: "",
+        requestHeaders: {},
+        query: {},
+        pathParams: {},
+        requestBody: "",
+        requestBodyOmitted: "pseudonymised" as const,
+        responseBody: "",
+        responseBodyOmitted: "pseudonymised" as const,
+        error: { message: "" },
+      }))
+      .run();
+  }
 }
