@@ -297,16 +297,13 @@ const dateFormat = useDateFormat()
       class="border-default bg-default sticky top-0 z-10 flex flex-col gap-2.5 border-b"
     >
       <div class="flex min-w-0 items-center gap-1">
-        <bdi
-          class="text-muted min-w-0 truncate font-mono text-[11.5px]"
-          :title="url"
-        >
+        <bdi class="text-muted min-w-0 truncate font-mono text-xs" :title="url">
           {{ url }}
         </bdi>
         <DmsCopyButton :value="url" :aria-label="t('api.request.copy_url')" />
       </div>
 
-      <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12px]">
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
         <ApiStatusBadge :status="log.statusCode" text size="sm" />
         <span
           v-if="timing"
@@ -330,7 +327,7 @@ const dateFormat = useDateFormat()
         />
         <ApiSourceBadge v-if="markedSource" :source="markedSource" />
         <span
-          class="text-dimmed font-mono text-[11.5px]"
+          class="text-dimmed font-mono text-xs"
           :title="fullDateTime(log.timestamp, dateFormat)"
         >
           {{ formatRelativeTime(log.timestamp) }}

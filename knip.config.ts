@@ -9,7 +9,7 @@ export default {
     }),
     /**
      * The front end ships as source and is built by the DMS loader, which
-     * supplies its `#dms*` aliases and Vite. The blocks are loaded through a
+     * supplies its `#dms*` aliases, Nuxt UI and Vite. The blocks are loaded through a
      * glob, the composables are auto-imported and the shortcuts registry is
      * found by convention, so all are entries.
      */
@@ -22,6 +22,7 @@ export default {
       ],
       project: ["*.ts", "app/**/*.{ts,vue}"],
       ignoreUnresolved: ["^#dms", "^vite/client$"],
+      ignoreDependencies: ["@nuxt/ui"],
       vitest: {
         config: [],
         entry: ["vitest.config.ts", "tests/**/*.test.ts"],

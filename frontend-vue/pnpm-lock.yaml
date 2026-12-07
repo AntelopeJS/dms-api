@@ -15,6 +15,9 @@ importers:
         specifier: ^3.5.18
         version: 3.5.46(typescript@6.0.3)
     devDependencies:
+      '@antelopejs/dms-eslint-plugin':
+        specifier: 0.0.1-next.1323.gb7fb007
+        version: 0.0.1-next.1323.gb7fb007(eslint@10.16.0(jiti@2.7.0))
       '@antelopejs/tooling-configs':
         specifier: ~0.10.22
         version: 0.10.22(@nuxt/eslint-config@1.17.0(@typescript-eslint/utils@8.73.0(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3))(@vue/compiler-sfc@3.5.46)(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3))
@@ -44,6 +47,15 @@ importers:
         version: 3.2.7(@types/node@24.2.0)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.39.0)(yaml@2.9.1)
 
 packages:
+
+  '@antelopejs/dms-eslint-plugin@0.0.1-next.1323.gb7fb007':
+    resolution: {integrity: sha512-cB09iep0hgUnVjducdqZn18ICpoSttRXyv37uduHLhhF+2PA9lwyuJqzqFicPv6cnwS6/j37EGaTUs9nO7mvJA==}
+    hasBin: true
+    peerDependencies:
+      eslint: ^9.24.0 || ^10.0.0
+    peerDependenciesMeta:
+      eslint:
+        optional: true
 
   '@antelopejs/tooling-configs@0.10.22':
     resolution: {integrity: sha512-R/xe4KmBsi9MYiL7OOFPUdfcfSokEscKl7YOZ0rPW4lEnLSxC85KC0wATEsdKMorVtcwEoe7lqOUnq0jUF/MWA==}
@@ -1975,6 +1987,10 @@ packages:
     engines: {node: '>=10'}
 
 snapshots:
+
+  '@antelopejs/dms-eslint-plugin@0.0.1-next.1323.gb7fb007(eslint@10.16.0(jiti@2.7.0))':
+    optionalDependencies:
+      eslint: 10.16.0(jiti@2.7.0)
 
   '@antelopejs/tooling-configs@0.10.22(@nuxt/eslint-config@1.17.0(@typescript-eslint/utils@8.73.0(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3))(@vue/compiler-sfc@3.5.46)(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3))':
     dependencies:

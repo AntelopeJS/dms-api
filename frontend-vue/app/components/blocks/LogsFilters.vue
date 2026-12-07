@@ -142,7 +142,7 @@ defineShortcuts({
 </script>
 
 <template>
-  <div class="flex flex-wrap items-center gap-2 text-[12.5px]">
+  <div class="flex flex-wrap items-center gap-2 text-xs">
     <UTooltip
       :text="
         methodLocked
@@ -206,7 +206,7 @@ defineShortcuts({
         :key="chip.key"
         :color="chip.invalid ? 'warning' : 'primary'"
         variant="soft"
-        class="max-w-[28rem] gap-1.5 font-mono"
+        class="max-w-112 gap-1.5 font-mono"
       >
         <UIcon
           v-if="chip.invalid"
@@ -221,14 +221,16 @@ defineShortcuts({
         >
           {{ chip.label }}
         </span>
-        <button
-          type="button"
-          class="hover:text-highlighted"
+        <UButton
+          color="neutral"
+          variant="link"
+          size="xs"
+          icon="i-ph-x"
+          class="hover:text-highlighted p-0 text-current"
+          :ui="{ leadingIcon: 'size-3' }"
           :aria-label="t('api.logs.linked.remove', { label: chip.label })"
           @click="apply(chip.remove)"
-        >
-          <UIcon name="i-ph-x" class="size-3" />
-        </button>
+        />
       </UBadge>
       <UButton
         v-if="chips.length"

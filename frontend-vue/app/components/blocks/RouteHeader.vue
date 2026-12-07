@@ -195,7 +195,7 @@ async function copyCurl() {
       <div class="mt-2 flex h-7 items-center">
         <USkeleton class="h-7 w-72 max-w-full" />
       </div>
-      <div class="mt-3 flex h-[1.5em] items-center text-[12.5px]">
+      <div class="mt-3 flex h-[1.5em] items-center text-xs">
         <USkeleton class="h-3 w-96 max-w-full" />
       </div>
     </DmsCardPanel>
@@ -231,7 +231,7 @@ async function copyCurl() {
     <DmsCardPanel v-else :padded="false" class="px-5 py-4">
       <div class="flex h-7 items-center gap-3">
         <p
-          class="text-dimmed flex min-w-0 items-center gap-1.5 font-mono text-[11.5px]"
+          class="text-dimmed flex min-w-0 items-center gap-1.5 font-mono text-xs"
         >
           <UIcon name="i-ph-folder-simple" class="size-3.5 shrink-0" />
           <span class="truncate">
@@ -271,7 +271,7 @@ async function copyCurl() {
         <DmsCopyButton :value="route.path" />
       </div>
       <div
-        class="text-muted mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12.5px]"
+        class="text-muted mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs"
       >
         <DmsStatusPill
           :tone="STATE_TONE[route.state]"
@@ -280,7 +280,7 @@ async function copyCurl() {
           :mono="false"
           variant="text"
         />
-        <span class="inline-flex items-center gap-1.5 font-mono text-[12px]">
+        <span class="inline-flex items-center gap-1.5 font-mono text-xs">
           <UIcon name="i-ph-code" class="size-3.5" />
           {{
             route.controller

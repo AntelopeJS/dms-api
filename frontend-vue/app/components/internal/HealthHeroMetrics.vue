@@ -22,7 +22,7 @@ const METRIC_TONE: Record<MetricTone, string> = {
       :class="index > 0 && 'sm:border-muted sm:-ml-6 sm:border-l sm:pl-6'"
     >
       <dt
-        class="text-dimmed font-mono text-[10px] font-semibold tracking-[0.12em] uppercase"
+        class="text-dimmed text-3xs font-mono font-semibold tracking-widest uppercase"
       >
         {{ metric.label }}
       </dt>
@@ -31,7 +31,7 @@ const METRIC_TONE: Record<MetricTone, string> = {
           METRIC_TONE[metric.tone],
           metric.secondary ? 'text-base' : 'text-xl',
         ]"
-        class="mt-[7px] font-mono leading-[1.1] font-semibold tracking-[-0.03em] whitespace-nowrap tabular-nums"
+        class="mt-1.75 font-mono leading-none font-semibold tracking-tight whitespace-nowrap tabular-nums"
       >
         {{ metric.value }}
         <span
@@ -41,7 +41,7 @@ const METRIC_TONE: Record<MetricTone, string> = {
           {{ metric.unit }}
         </span>
       </dd>
-      <dd class="text-dimmed mt-1 text-[11.5px]">
+      <dd class="text-dimmed mt-1 text-xs">
         {{ metric.sub }}
       </dd>
     </div>

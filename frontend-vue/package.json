@@ -6,7 +6,7 @@
   "main": "./dms.frontend.ts",
   "packageManager": "pnpm@10.34.9",
   "engines": {
-    "@antelopejs/dms-frontend": ">=0.11.16 <0.12.0"
+    "@antelopejs/dms-frontend": ">=0.11.16-0 <0.12.0"
   },
   "scripts": {
     "prepare": "ajs dms prepare-types --out .dms-types",
@@ -14,7 +14,7 @@
     "build": "pnpm --dir ../playground exec ajs dms build",
     "typecheck": "pnpm --dir \"${DMS_FRONTEND_WORKSPACE:?Set DMS_FRONTEND_WORKSPACE to the generated Inertia workspace}\" typecheck",
     "format": "prettier --write .",
-    "lint": "eslint . && node ../node_modules/@antelopejs/dms/frontend-vue/scripts/check-api-error-presentation.mjs app",
+    "lint": "dms-no-suppressions && eslint . && node ../node_modules/@antelopejs/dms/frontend-vue/scripts/check-api-error-presentation.mjs app && node --input-type=module -e \"import { assertDmsComponents } from '@antelopejs/dms/checks/dms-components'; await assertDmsComponents({ layer: '.', sources: ['../src'] });\"",
     "lint:fix": "eslint . --fix",
     "test": "vitest run"
   },
@@ -22,6 +22,7 @@
     "vue": "^3.5.18"
   },
   "devDependencies": {
+    "@antelopejs/dms-eslint-plugin": "0.0.1-next.1323.gb7fb007",
     "@antelopejs/tooling-configs": "~0.10.22",
     "@nuxt/eslint-config": "^1.17.0",
     "@vitejs/plugin-vue": "^6.0.11",

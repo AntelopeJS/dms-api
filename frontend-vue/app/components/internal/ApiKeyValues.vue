@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { TableColumn } from '@nuxt/ui'
 import { computed } from 'vue'
 import { isString } from '../../utils/guards'
 
@@ -8,34 +9,43 @@ const props = defineProps<{
   empty: string
 }>()
 
-const entries = computed(() =>
-  Object.entries(props.values ?? {}).map(([name, value]) => [
+interface Entry {
+  name: string
+  value: string
+}
+
+const entries = computed<Entry[]>(() =>
+  Object.entries(props.values ?? {}).map(([name, value]) => ({
     name,
-    isString(value) ? value : JSON.stringify(value),
-  ]),
+    value: isString(value) ? value : JSON.stringify(value),
+  })),
 )
+
+const COLUMNS: TableColumn<Entry>[] = [
+  {
+    accessorKey: 'name',
+    meta: { class: { td: 'text-muted w-px align-top whitespace-nowrap' } },
+  },
+  { accessorKey: 'value' },
+]
+
+const UI = {
+  root: 'border-default overflow-hidden rounded-md border',
+  base: 'w-full font-mono text-xs',
+  thead: 'hidden',
+  tbody: 'divide-default',
+  td: 'text-default h-auto px-3 py-1.5 text-xs whitespace-normal first:ps-3 last:pe-3 [overflow-wrap:anywhere]',
+}
 </script>
 
 <template>
   <p v-if="entries.length === 0" class="text-dimmed text-sm">{{ empty }}</p>
-  <table
-    v-else
-    class="border-default w-full border-separate border-spacing-0 overflow-hidden rounded-md border font-mono text-[12px]"
-  >
-    <tbody>
-      <tr v-for="[name, value] in entries" :key="name">
-        <th
-          scope="row"
-          class="text-muted border-default w-px border-b px-3 py-1.5 text-left align-top font-normal whitespace-nowrap"
-        >
-          <bdi>{{ name }}</bdi>
-        </th>
-        <td
-          class="text-default border-default border-b px-3 py-1.5 [overflow-wrap:anywhere]"
-        >
-          <bdi>{{ value }}</bdi>
-        </td>
-      </tr>
-    </tbody>
-  </table>
+  <UTable v-else :data="entries" :columns="COLUMNS" :ui="UI">
+    <template #name-cell="{ row }">
+      <bdi>{{ row.original.name }}</bdi>
+    </template>
+    <template #value-cell="{ row }">
+      <bdi>{{ row.original.value }}</bdi>
+    </template>
+  </UTable>
 </template>

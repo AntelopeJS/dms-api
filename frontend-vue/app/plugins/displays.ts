@@ -70,7 +70,7 @@ export default defineDmsPlugin(() => {
         return h(
           'span',
           {
-            class: 'text-muted font-mono text-[12px] tabular-nums',
+            class: 'text-muted font-mono text-xs tabular-nums',
             onMouseenter: (event: MouseEvent) => {
               const cell = event.currentTarget
               if (
@@ -103,7 +103,7 @@ export default defineDmsPlugin(() => {
             h(
               'span',
               {
-                class: 'text-toned truncate font-mono text-[12.5px]',
+                class: 'text-toned truncate font-mono text-xs',
                 title: path,
               },
               path || EMPTY,

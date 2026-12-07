@@ -81,14 +81,15 @@ const {
         <div class="flex min-w-0 grow basis-80 items-center gap-3">
           <ApiMethodBadge :method="route.method" solid class="shrink-0" />
           <div
-            class="text-highlighted flex min-w-0 grow flex-wrap items-center gap-y-1 font-mono text-[13px]"
+            class="text-highlighted text-md flex min-w-0 grow flex-wrap items-center gap-y-1 font-mono"
             :title="readable(path)"
           >
             <template v-for="(segment, index) in segments" :key="index">
-              <input
+              <UInput
                 v-if="segment.param"
                 v-model="pathValues[segment.name]"
                 type="text"
+                variant="none"
                 spellcheck="false"
                 :placeholder="segment.text"
                 :aria-label="t('api.tester.path_param', { name: segment.text })"
@@ -98,14 +99,17 @@ const {
                     ? t('api.tester.redacted_value')
                     : undefined
                 "
-                class="bg-elevated focus:ring-primary mx-0.5 max-w-full min-w-[4ch] rounded px-1 py-0.5 outline-none focus:ring-2"
-                :class="
-                  !pathValues[segment.name]
-                    ? 'ring-error/60 placeholder:text-error/70 ring-1'
-                    : hasRedacted(pathValues[segment.name])
-                      ? 'ring-warning ring-1'
-                      : ''
-                "
+                class="mx-0.5 max-w-full"
+                :ui="{
+                  base: [
+                    'bg-elevated focus:ring-primary text-md max-w-full min-w-[4ch] rounded px-1 py-0.5 outline-none focus:ring-2',
+                    !pathValues[segment.name]
+                      ? 'ring-error/60 placeholder:text-error/70 ring-1'
+                      : hasRedacted(pathValues[segment.name])
+                        ? 'ring-warning ring-1'
+                        : '',
+                  ],
+                }"
                 :style="{
                   width: `${Math.min(28, Math.max(segment.text.length, (pathValues[segment.name] ?? '').length) + 2)}ch`,
                 }"
@@ -155,12 +159,18 @@ const {
         </div>
       </div>
       <div
-        class="border-default flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t px-4 py-2.5 text-[12.5px]"
+        class="border-default flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t px-4 py-2.5 text-xs"
       >
-        <label class="flex cursor-pointer items-center gap-2">
-          <USwitch v-model="useSession" size="sm" :disabled="!loggedIn" />
-          <span class="text-default">{{ t('api.tester.session') }}</span>
-        </label>
+        <USwitch
+          v-model="useSession"
+          size="sm"
+          :disabled="!loggedIn"
+          :label="t('api.tester.session')"
+          :ui="{
+            root: 'items-center',
+            label: 'cursor-pointer font-normal',
+          }"
+        />
         <span
           class="inline-flex items-center gap-1"
           :class="auth === 'manual' ? 'text-warning' : 'text-dimmed'"
@@ -236,11 +246,7 @@ const {
       </p>
       <ul v-else class="divide-default divide-y">
         <li v-for="entry in history" :key="entry.at">
-          <button
-            type="button"
-            class="hover:bg-elevated flex w-full items-center gap-3 px-4 py-2 text-left text-[12.5px]"
-            @click="restore(entry)"
-          >
+          <DmsRowButton class="px-4 py-2 text-xs" @click="restore(entry)">
             <ApiMethodBadge :method="entry.method" size="sm" />
             <ApiStatusBadge
               v-if="entry.result.status"
@@ -275,17 +281,17 @@ const {
             </span>
             <span
               v-if="entry.result.bodySize"
-              class="text-dimmed font-mono text-[11px]"
+              class="text-dimmed text-2xs font-mono"
             >
               {{ formatBytes(entry.result.bodySize, locale) }}
             </span>
-            <span class="text-muted font-mono text-[11px]">
+            <span class="text-muted text-2xs font-mono">
               {{ formatMs(entry.result.durationMs, locale) }}
             </span>
-            <span class="text-dimmed font-mono text-[11px]">
+            <span class="text-dimmed text-2xs font-mono">
               {{ formatClock(entry.at, dateFormat) }}
             </span>
-          </button>
+          </DmsRowButton>
         </li>
       </ul>
     </DmsCardPanel>

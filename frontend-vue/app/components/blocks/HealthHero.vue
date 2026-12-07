@@ -345,8 +345,8 @@ const metrics = computed<HeroMetric[]>(() => {
     :aria-label="t('api.health.label')"
   >
     <template v-if="pending && !data">
-      <DmsCardPanel :padded="false" class="px-4 py-[22px] sm:px-[26px]">
-        <div class="flex min-h-[82.5px] items-center gap-6">
+      <DmsCardPanel :padded="false" class="px-4 py-5.5 sm:px-6.5">
+        <div class="flex min-h-20.75 items-center gap-6">
           <USkeleton class="size-16 rounded-full" />
           <div class="flex flex-col gap-2">
             <USkeleton class="h-3 w-28" />
@@ -429,7 +429,7 @@ const metrics = computed<HeroMetric[]>(() => {
     <template v-else>
       <DmsCardPanel
         :padded="false"
-        class="px-4 py-[22px] sm:px-[26px]"
+        class="px-4 py-5.5 sm:px-6.5"
         :style="cardStyle"
       >
         <div
@@ -438,15 +438,15 @@ const metrics = computed<HeroMetric[]>(() => {
           <div class="flex shrink-0 items-center gap-4">
             <div
               :class="RING_TEXT[data.verdict]"
-              class="relative grid size-16 shrink-0 place-items-center rounded-full border-[1.5px] border-(--dms-status-line) bg-(--dms-status-tint) shadow-[0_0_0_6px_color-mix(in_srgb,var(--dms-status-tint)_50%,transparent)]"
+              class="shadow-halo-lg relative grid size-16 shrink-0 place-items-center rounded-full border-[1.5px] border-(--dms-status-line) bg-(--dms-status-tint)"
             >
               <UIcon
                 :name="LOOKS[data.verdict].icon"
-                class="size-[30px]"
+                class="size-7.5"
                 aria-hidden="true"
               />
               <span
-                class="absolute top-[3px] right-[3px] size-[11px] rounded-full shadow-[0_0_12px_currentColor] ring-[2.5px] ring-(--ui-bg)"
+                class="shadow-glow absolute top-[3px] right-[3px] size-2.75 rounded-full ring-[2.5px] ring-(--ui-bg)"
                 :class="LOOKS[data.verdict].dot"
                 aria-hidden="true"
               >
@@ -461,13 +461,13 @@ const metrics = computed<HeroMetric[]>(() => {
               <DmsEyebrowLabel as="h2" :label="heading" />
               <p
                 :class="LOOKS[data.verdict].text"
-                class="mt-1.5 text-[28px] leading-none font-[650] tracking-[-0.035em]"
+                class="mt-1.5 text-3xl leading-none font-semibold tracking-tight"
               >
                 {{ t(`api.health.verdict.${data.verdict}`) }}
               </p>
               <p
                 v-if="incident || checked"
-                class="text-dimmed mt-1.5 font-mono text-[11.5px]"
+                class="text-dimmed mt-1.5 font-mono text-xs"
               >
                 <time
                   v-if="incident"

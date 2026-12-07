@@ -41,24 +41,22 @@ const leafTone = computed(() => {
 </script>
 
 <template>
-  <div class="font-mono text-[12px] leading-relaxed">
+  <div class="font-mono text-xs leading-relaxed">
     <template v-if="isBranch">
-      <button
-        type="button"
-        class="hover:bg-elevated inline-flex max-w-full items-center gap-1 rounded px-0.5 text-left"
+      <UButton
+        color="neutral"
+        variant="ghost"
+        :icon="open ? 'i-ph-caret-down' : 'i-ph-caret-right'"
+        class="max-w-full gap-1 rounded px-0.5 py-0 text-left text-xs leading-relaxed font-normal"
+        :ui="{ leadingIcon: 'text-dimmed size-3' }"
         :aria-expanded="open"
         @click="open = !open"
       >
-        <UIcon
-          :name="open ? 'i-ph-caret-down' : 'i-ph-caret-right'"
-          class="text-dimmed size-3 shrink-0"
-          aria-hidden="true"
-        />
         <span v-if="name !== undefined" class="text-muted">
           <bdi class="after:content-[':']">{{ name }}</bdi>
         </span>
         <span class="text-dimmed">{{ summary }}</span>
-      </button>
+      </UButton>
       <div v-if="open" class="border-default ml-1.5 border-l pl-3">
         <ApiJsonTree
           v-for="[key, child] in entries"

@@ -51,7 +51,9 @@ describe("the packed tarball", () => {
 describe("the ranges the docs name", () => {
   it("admit the renderer the Vue layer is built against", () => {
     expect(
-      satisfies(installedVersion("@antelopejs/dms-frontend"), rendererRange()),
+      satisfies(installedVersion("@antelopejs/dms-frontend"), rendererRange(), {
+        includePrerelease: true,
+      }),
     ).toBe(true);
   });
 
