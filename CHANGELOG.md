@@ -1,5 +1,38 @@
 # Changelog
 
+## v0.10.0
+
+[compare changes](https://github.com/AntelopeJS/dms-api/compare/v0.9.1...v0.10.0)
+
+### 🚀 Enhancements
+
+- Automation triggers, actions and data node for API health, routes and requests ([#167](https://github.com/AntelopeJS/dms-api/pull/167))
+- Promote work/2026-12-06-fix-the-bugs-and-gaps-found-in-the-2026-93556d1c to main ([#221](https://github.com/AntelopeJS/dms-api/pull/221))
+
+### 🩹 Fixes
+
+- **deps:** Lock @antelopejs/dms 0.25.10 and dms-frontend 0.11.18 ([#208](https://github.com/AntelopeJS/dms-api/pull/208))
+- **deps:** Restore interface-dms and dms-frontend floors ([#211](https://github.com/AntelopeJS/dms-api/pull/211))
+- **gdpr:** Pseudonymise a deleted member's request logs ([#222](https://github.com/AntelopeJS/dms-api/pull/222))
+- Promote work/2026-12-04-design-system-rollout-land-alessaloisio-63196624 to main ([#214](https://github.com/AntelopeJS/dms-api/pull/214))
+- **deps:** Depend on the stable @antelopejs/interface-api, @antelopejs/interface-database, @antelopejs/interface-database-decorators, @antelopejs/interface-dms, @antelopejs/dms, @antelopejs/dms-eslint-plugin, @antelopejs/dms-frontend and @antelopejs/interface-data-api
+
+### 📦 Build
+
+- **deps:** Move @antelopejs/tooling-configs to 0.10.20 ([#209](https://github.com/AntelopeJS/dms-api/pull/209))
+- **deps:** Move @antelopejs/tooling-configs to 0.10.21 ([#210](https://github.com/AntelopeJS/dms-api/pull/210))
+
+### 🏡 Chore
+
+- **deps:** Update antelopejs packages ([#207](https://github.com/AntelopeJS/dms-api/pull/207))
+- **deps:** Update antelopejs packages ([#212](https://github.com/AntelopeJS/dms-api/pull/212))
+- **deps:** Update antelopejs tooling configs ([#213](https://github.com/AntelopeJS/dms-api/pull/213))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+- Thomas
+
 ## v0.9.1
 
 [compare changes](https://github.com/AntelopeJS/dms-api/compare/v0.9.0...v0.9.1)

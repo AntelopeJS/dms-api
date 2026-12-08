@@ -1,6 +1,6 @@
 {
   "name": "@antelopejs/dms-api",
-  "version": "0.9.1",
+  "version": "0.10.0",
   "description": "API console for the AntelopeJS DMS: API health, request logs, per-route statistics, inferred contracts and a request tester.",
   "keywords": [
     "antelopejs",
@@ -57,21 +57,21 @@
     "suppressions:update": "antelopejs-suppressions --update"
   },
   "dependencies": {
-    "@antelopejs/interface-api": "0.3.6-next.144.gd69ab66",
+    "@antelopejs/interface-api": "~0.3.6",
     "@antelopejs/interface-api-util": "~0.3.3",
     "@antelopejs/interface-core": "~0.5.2",
-    "@antelopejs/interface-database": "0.4.6-next.160.ge6d2fb7",
-    "@antelopejs/interface-database-decorators": "0.5.5-next.166.gb31e846",
-    "@antelopejs/interface-dms": "0.17.8-next.1323.gb7fb007",
+    "@antelopejs/interface-database": "~0.4.6",
+    "@antelopejs/interface-database-decorators": "~0.5.5",
+    "@antelopejs/interface-dms": "~0.18.0",
     "node-cron": "^4.2.1",
     "zod": "^4.5.0"
   },
   "devDependencies": {
     "@antelopejs/core": "~1.25.0",
-    "@antelopejs/dms": "0.25.11-next.1323.gb7fb007",
-    "@antelopejs/dms-eslint-plugin": "0.0.1-next.1323.gb7fb007",
-    "@antelopejs/dms-frontend": "0.11.19-next.381.geffe3bd",
-    "@antelopejs/interface-data-api": "0.8.4-next.178.g31382f5",
+    "@antelopejs/dms": "~0.26.0",
+    "@antelopejs/dms-eslint-plugin": "~0.0.1",
+    "@antelopejs/dms-frontend": "~0.11.19",
+    "@antelopejs/interface-data-api": "~0.8.4",
     "@antelopejs/tooling-configs": "~0.10.22",
     "@playwright/test": "~1.65.0",
     "@types/node": "^24.19.4",
