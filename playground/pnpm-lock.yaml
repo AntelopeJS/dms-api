@@ -12,10 +12,10 @@ importers:
   .:
     dependencies:
       '@antelopejs/dms':
-        specifier: '>=0.26.0 <0.27.0'
+        specifier: ~0.26.0
         version: 0.26.0(@antelopejs/core@1.25.3(mocha@12.0.3))(bare-buffer@3.7.4)(typescript@6.0.3)
       '@antelopejs/interface-api':
-        specifier: '>=0.3.6 <0.4.0'
+        specifier: ~0.3.6
         version: 0.3.6(@antelopejs/interface-core@0.5.4)
       '@antelopejs/interface-api-util':
         specifier: ~0.3.3
@@ -24,23 +24,23 @@ importers:
         specifier: ~0.5.2
         version: 0.5.4
       '@antelopejs/interface-data-api':
-        specifier: '>=0.8.4 <0.9.0'
+        specifier: ~0.8.4
         version: 0.8.4(@antelopejs/interface-api-util@0.3.3(@antelopejs/interface-api@0.3.6(@antelopejs/interface-core@0.5.4))(@antelopejs/interface-core@0.5.4))(@antelopejs/interface-api@0.3.6(@antelopejs/interface-core@0.5.4))(@antelopejs/interface-core@0.5.4)(@antelopejs/interface-database-decorators@0.5.5(@antelopejs/interface-api@0.3.6(@antelopejs/interface-core@0.5.4))(@antelopejs/interface-core@0.5.4)(@antelopejs/interface-database@0.4.6(@antelopejs/interface-core@0.5.4)))(@antelopejs/interface-database@0.4.6(@antelopejs/interface-core@0.5.4))
       '@antelopejs/interface-database':
-        specifier: '>=0.4.6 <0.5.0'
+        specifier: ~0.4.6
         version: 0.4.6(@antelopejs/interface-core@0.5.4)
       '@antelopejs/interface-database-decorators':
-        specifier: '>=0.5.5 <0.6.0'
+        specifier: ~0.5.5
         version: 0.5.5(@antelopejs/interface-api@0.3.6(@antelopejs/interface-core@0.5.4))(@antelopejs/interface-core@0.5.4)(@antelopejs/interface-database@0.4.6(@antelopejs/interface-core@0.5.4))
       '@antelopejs/interface-dms':
-        specifier: '>=0.18.0 <0.19.0'
+        specifier: ~0.18.0
         version: 0.18.0(7469ae6364e412711f7a5c1ade7c89a5)
     devDependencies:
       '@antelopejs/core':
         specifier: ~1.25.0
         version: 1.25.3(mocha@12.0.3)
       '@antelopejs/dms-frontend':
-        specifier: '>=0.11.19 <0.12.0'
+        specifier: ~0.11.19
         version: 0.11.19(@antelopejs/core@1.25.3(mocha@12.0.3))
       '@types/node':
         specifier: ^22.20.7
