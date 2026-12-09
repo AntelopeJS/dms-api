@@ -63,7 +63,7 @@ export const STATE_DOT: Record<RouteState, string> = {
  * that has recovered. The Overview orders its Needs attention its own way
  * (recovered right after failing), over the same routes.
  */
-export const STATE_RANK: Record<RouteState, number> = {
+const STATE_RANK: Record<RouteState, number> = {
   failing: 0,
   slow: 1,
   'client-errors': 2,

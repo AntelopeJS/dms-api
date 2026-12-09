@@ -7,13 +7,7 @@ import { useTesterOutgoing } from './useTesterOutgoing'
 import { useTesterServices } from './useTesterServices'
 import { useTesterView } from './useTesterView'
 
-export type {
-  CapturedRow,
-  CapturedState,
-  ReadJson,
-  RouteTesterProps,
-  Row,
-} from './testerTypes'
+export type { RouteTesterProps } from './testerTypes'
 
 /**
  * The tester's state, as `RouteTester` sets it up: its constants, its

@@ -232,7 +232,7 @@ export function formatFullDateTime(
   return format(FULL_DATE_TIME).format(date)
 }
 
-export type DurationUnit = 's' | 'min' | 'h' | 'd'
+type DurationUnit = 's' | 'min' | 'h' | 'd'
 
 export interface DurationPart {
   amount: number

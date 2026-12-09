@@ -107,13 +107,6 @@ export function pathSegments(path: string): PathSegment[] {
     .map((text) => ({ text, param: /^:[a-z_]/i.test(text) }))
 }
 
-/** `:id` names of a route path. */
-export function pathParams(path: string): string[] {
-  return pathSegments(path)
-    .filter((segment) => segment.param)
-    .map((segment) => segment.text.slice(1))
-}
-
 export function parseRouteRef(
   ref: string | null | undefined,
 ): { method: string; path: string } | null {

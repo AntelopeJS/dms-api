@@ -28,7 +28,7 @@ export interface TesterResponse {
  * status, so the status, the elapsed time and the checks below are what tell
  * the causes apart.
  */
-export const TESTER_ROUTE = '/api/_dms-api/tester'
+const TESTER_ROUTE = '/api/_dms-api/tester'
 /** The proxy reads at most this much of the request (the JSON envelope). */
 export const PROXY_BODY_LIMIT = 64 * 1024
 /**

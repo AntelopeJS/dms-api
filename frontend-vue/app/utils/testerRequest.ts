@@ -14,11 +14,9 @@ export {
   proxyFailure,
   sendTesterRequest,
   TESTER_ERROR_CODES,
-  TESTER_ROUTE,
   TesterError,
   type TesterErrorCode,
   type TesterRequest,
-  type TesterResponse,
 } from './testerProxy'
 export { countRedacted, hasRedacted, redactedFields } from './testerMasks'
 
@@ -199,7 +197,7 @@ export function formatJson(text: string): string | null {
   }
 }
 
-export function headerValue(
+function headerValue(
   record: Record<string, string>,
   name: string,
 ): string | undefined {
@@ -309,7 +307,7 @@ function decodedFully(value: string): string | null {
 }
 
 /** Size of what the proxy reads: the request and its path, as JSON. */
-export function envelopeSize(path: string, request: TesterRequest): number {
+function envelopeSize(path: string, request: TesterRequest): number {
   return new TextEncoder().encode(JSON.stringify({ ...request, path })).length
 }
 
