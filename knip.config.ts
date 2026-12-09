@@ -1,32 +1,19 @@
 import { antelopeKnipConfig } from "@antelopejs/tooling-configs/knip";
 
+/** The journey tests run under their own Vitest config, which Knip does not read. */
+const { workspaces } = antelopeKnipConfig({
+  entry: ["tests/**/*.journeys.test.ts", "tests/helpers/journeys-setup.ts"],
+  project: ["tests/**/*.ts"],
+});
+
 export default {
   workspaces: {
-    /** The journey tests run under their own Vitest config, which Knip does not read. */
-    ".": antelopeKnipConfig({
-      entry: ["tests/**/*.journeys.test.ts", "tests/helpers/journeys-setup.ts"],
-      project: ["tests/**/*.ts"],
-    }),
+    ...workspaces,
     /**
-     * The front end ships as source and is built by the DMS loader, which
-     * supplies its `#dms*` aliases, Nuxt UI and Vite. The blocks are loaded through a
-     * glob, the composables are auto-imported and the shortcuts registry is
-     * found by convention, so all are entries.
+     * Knip loads `vitest.config.ts` through jiti, which cannot transform the
+     * Vite 8 that `@vitejs/plugin-vue` imports. The preset's entries already
+     * name the config and the tests, so the Vitest plugin reads no config.
      */
-    "frontend-vue": {
-      entry: [
-        "dms.frontend.build.ts",
-        "app/config/shortcuts-registry.ts",
-        "app/components/blocks/*.vue",
-        "app/composables/*.ts",
-      ],
-      project: ["*.ts", "app/**/*.{ts,vue}"],
-      ignoreUnresolved: ["^#dms", "^vite/client$"],
-      ignoreDependencies: ["@nuxt/ui"],
-      vitest: {
-        config: [],
-        entry: ["vitest.config.ts", "tests/**/*.test.ts"],
-      },
-    },
+    "frontend-vue": { ...workspaces?.["frontend-vue"], vitest: { config: [] } },
   },
 };
