@@ -52,8 +52,8 @@ importers:
         specifier: ~0.8.4
         version: 0.8.4(@antelopejs/interface-api-util@0.3.3(@antelopejs/interface-api@0.3.6(@antelopejs/interface-core@0.5.4))(@antelopejs/interface-core@0.5.4))(@antelopejs/interface-api@0.3.6(@antelopejs/interface-core@0.5.4))(@antelopejs/interface-core@0.5.4)(@antelopejs/interface-database-decorators@0.5.5(@antelopejs/interface-api@0.3.6(@antelopejs/interface-core@0.5.4))(@antelopejs/interface-core@0.5.4)(@antelopejs/interface-database@0.4.6(@antelopejs/interface-core@0.5.4)))(@antelopejs/interface-database@0.4.6(@antelopejs/interface-core@0.5.4))
       '@antelopejs/tooling-configs':
-        specifier: 0.11.1-next.574.gecdfd13
-        version: 0.11.1-next.574.gecdfd13(knip@6.48.0)(oxfmt@0.81.0)(oxlint@1.96.0(oxlint-tsgolint@7.0.2008))(playwright-core@1.65.2)
+        specifier: ~0.11.1
+        version: 0.11.1(knip@6.48.0)(oxfmt@0.81.0)(oxlint@1.96.0(oxlint-tsgolint@7.0.2008))(playwright-core@1.65.2)
       '@playwright/test':
         specifier: ~1.65.0
         version: 1.65.1
@@ -237,8 +237,8 @@ packages:
     peerDependencies:
       '@antelopejs/interface-core': '>=0.5.1 <0.6.0'
 
-  '@antelopejs/tooling-configs@0.11.1-next.574.gecdfd13':
-    resolution: {integrity: sha512-DdqJRJU+V8FI5HsVcFNF0pziy2GK7VQY1QlJOG0Jwek0Ok6NJKgHG0sMwuARwIkicUmBseo026/6kUTdNueEEQ==}
+  '@antelopejs/tooling-configs@0.11.1':
+    resolution: {integrity: sha512-pzq7+qKyVcS0O4lCwhYXVZ85nnun9nS7+ETn9AsdmX1qVmf7qzOpmCG9VY+EWZRfG1ZW2tb5pXSz9LE17Zcpwg==}
     engines: {node: '>=22.18.0'}
     hasBin: true
     peerDependencies:
@@ -3779,7 +3779,7 @@ snapshots:
       - supports-color
     optional: true
 
-  '@antelopejs/tooling-configs@0.11.1-next.574.gecdfd13(knip@6.48.0)(oxfmt@0.81.0)(oxlint@1.96.0(oxlint-tsgolint@7.0.2008))(playwright-core@1.65.2)':
+  '@antelopejs/tooling-configs@0.11.1(knip@6.48.0)(oxfmt@0.81.0)(oxlint@1.96.0(oxlint-tsgolint@7.0.2008))(playwright-core@1.65.2)':
     dependencies:
       '@oxlint/plugins': 1.96.0
       dts-bundle-generator: 9.5.1
