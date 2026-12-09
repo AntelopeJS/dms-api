@@ -11,24 +11,15 @@
 
 `frontend-vue` keeps its own lockfile (`shared-workspace-lockfile=false` in `.npmrc`). The root `pnpm install` installs it.
 
-## Design lint
-
-The `lint` step of `pnpm run checks` runs `frontend-vue`'s `lint`, which starts with `dms-no-suppressions` and then runs ESLint with the `dms/*` rules. `pnpm run lint:design` runs that ESLint pass alone. A design-lint finding is fixed, never recorded: no `eslint-suppressions.json` exists in this repository, and `dms-no-suppressions` fails when one does anywhere in it. Never run `eslint --suppress-all` or `--prune-suppressions`, and never add an `eslint-disable` for a `dms/*` rule.
-
 ## Versioning
 
-- The `dependency:ranges` step of `pnpm run checks` checks the `@antelopejs/*` dependency ranges.
 - `frontend-vue/package.json` pins the `@antelopejs/dms-frontend` minor it builds against in `engines`. Move it together with the `@antelopejs/dms`, `@antelopejs/interface-dms` and `@antelopejs/dms-frontend` versions in `playground/package.json`, the root `@antelopejs/dms-frontend` devDependency that `pnpm test:frontend` runs, and the compatibility table in `README.md`.
 - The root package publishes CommonJS from `dist`. Do not add `"type": "module"` to it.
 
 ## What `pnpm run checks` does not run
 
-- The build. CI runs `pnpm build` in its own job, beside the checks, and so does `prepack`.
-- `pnpm test:frontend`, which builds and typechecks the Vue layer with `ajs dms verify-source` against the DMS layer of the `@antelopejs/dms` devDependency. CI runs it in its own job. It needs no backend.
 - `pnpm --dir frontend-vue typecheck`. It needs a running DMS backend, so that `ajs dms prepare` can generate the Inertia workspace. Set `DMS_FRONTEND_WORKSPACE` to that workspace.
 - The playground's typecheck and build (oxlint still lints it). Run `pnpm build`, `pnpm --dir playground install --ignore-workspace` and `pnpm --dir playground build`, then `pnpm dev` with a MongoDB running.
-- The browser journeys of `e2e/`. CI runs the `@smoke` ones on a ready pull request, and every one in the merge queue, nightly, on a manual run and on a pull request labelled `ci:full`. Run them with `TZ=UTC pnpm e2e`, narrowed with `--grep @smoke` or `--grep <journey id>`.
-- Unused files and exports. `pnpm knip` checks dependencies only. `pnpm knip:all` also reports dead files and exports, and expects findings: confirm each one before you remove it.
 
 <!-- antelopejs-guardrails:start -->
 <!-- Managed by @antelopejs/tooling-configs. `antelopejs-sync` rewrites everything between these markers; write repository-specific guidance outside them. -->
