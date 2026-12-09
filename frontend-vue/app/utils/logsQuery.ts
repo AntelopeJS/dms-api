@@ -35,8 +35,8 @@ export const LINK_FILTER_KEYS = ['route', 'path', 'error'] as const
 export type LinkFilterKey = (typeof LINK_FILTER_KEYS)[number]
 
 /** Pages a link to the request logs may name as its origin (`?from=`). */
-export const LINK_ORIGINS = ['overview', 'routes'] as const
-export type LinkOrigin = (typeof LINK_ORIGINS)[number]
+const LINK_ORIGINS = ['overview', 'routes'] as const
+type LinkOrigin = (typeof LINK_ORIGINS)[number]
 
 /** An incident's range, `[from, to)`, which a link narrows the rows to. */
 interface IncidentRange {

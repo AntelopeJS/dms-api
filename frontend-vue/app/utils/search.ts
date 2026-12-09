@@ -1,7 +1,7 @@
 const MAX_SUGGESTION_DISTANCE_RATIO = 0.4
 
 /** Edit distance between two strings (insertions, deletions, substitutions). */
-export function editDistance(a: string, b: string): number {
+function editDistance(a: string, b: string): number {
   const previous = Array.from({ length: b.length + 1 }, (_, index) => index)
   for (let i = 1; i <= a.length; i++) {
     let diagonal = previous[0]

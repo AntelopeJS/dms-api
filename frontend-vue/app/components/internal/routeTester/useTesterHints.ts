@@ -11,7 +11,7 @@ type Services = ReturnType<typeof useTesterServices>
 type Hint = { text: string; tone: 'dimmed' | 'warning' }
 
 /** The first eight characters of a request id, as the tester names it. */
-export function shortId(id: string): string {
+function shortId(id: string): string {
   return id.slice(0, 8)
 }
 

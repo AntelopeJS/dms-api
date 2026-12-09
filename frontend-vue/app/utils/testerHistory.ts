@@ -301,7 +301,7 @@ interface SplitHeaders {
 }
 
 /** `headers` split into what may be stored and the credentials. */
-export function splitSecrets(headers: KeyValue[]): SplitHeaders {
+function splitSecrets(headers: KeyValue[]): SplitHeaders {
   return {
     kept: headers.filter((entry) => !isSecretHeader(entry.name)),
     removed: headers.filter((entry) => isSecretHeader(entry.name)),

@@ -130,7 +130,7 @@ export function thresholdRatio(ratio: number, locale?: string): string {
 }
 
 /** Why a body was not stored, as the API names it (`requestBodyOmitted`). */
-export const BODY_OMISSIONS = [
+const BODY_OMISSIONS = [
   'disabled',
   'too-large',
   'not-json',
