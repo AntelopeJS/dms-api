@@ -11,7 +11,7 @@ declare module "vitest" {
 }
 
 /** The console's HTTP API, which the dashboard calls. */
-export const MONITOR = "/api/monitoring";
+const MONITOR = "/api/monitoring";
 
 /** Routes the e2e playground registers in the project's scope: 17 under /fx, the member route and the five node routes. */
 export const FIXTURE_ROUTES = 23;

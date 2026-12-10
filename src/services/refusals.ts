@@ -23,7 +23,7 @@ export type RefusalKey = (typeof REFUSALS)[keyof typeof REFUSALS];
  * @param params The values the sentence names
  * @returns The result to throw
  */
-export function refusal(
+function refusal(
   status: number,
   message: RefusalKey,
   params: Record<string, number | string> = {},

@@ -27,7 +27,7 @@ export interface RouteWatchDiff {
 }
 
 /** One armed reader of the watch. */
-export interface RouteWatchListener {
+interface RouteWatchListener {
   intervalMs: number;
   onDiff(diff: RouteWatchDiff): void;
 }

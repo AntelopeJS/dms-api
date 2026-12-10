@@ -62,7 +62,7 @@ export interface Incident {
  * The window one rule reads at the end of the lookback (its span, or further
  * back until it holds `minRequests` calls) and what it holds.
  */
-export interface RuleWindow {
+interface RuleWindow {
   from: Date;
   to: Date;
   requests: number;

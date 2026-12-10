@@ -72,7 +72,7 @@ function inheritedEnv(): NodeJS.ProcessEnv {
 }
 
 /** Thrown when a backend exits or stays unready: its log since that start says why. */
-export class BackendStartError extends Error {
+class BackendStartError extends Error {
   constructor(
     reason: string,
     readonly log: string,

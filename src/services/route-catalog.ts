@@ -209,7 +209,7 @@ export function requiresAuth(inspection: RouteInspection): boolean {
  * - `unknown`: neither. Never "public": the introspection can miss a check
  *   made inside the handler.
  */
-export type AuthStatus = "required" | "probable" | "unknown";
+type AuthStatus = "required" | "probable" | "unknown";
 
 export interface RouteAuth {
   status: AuthStatus;

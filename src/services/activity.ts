@@ -22,7 +22,7 @@ export interface ActivityModels {
 }
 
 /** What the journal covers. */
-export const ACTIVITY_WINDOW: WindowPreset = "last-7-days";
+const ACTIVITY_WINDOW: WindowPreset = "last-7-days";
 
 /**
  * Quiet time that closes an incident: the window the health rules read, so
@@ -130,7 +130,7 @@ export function findIncidents(
 }
 
 /** One journal entry per incident, and its numbers. */
-export interface IncidentItem extends FeedItemPayload {
+interface IncidentItem extends FeedItemPayload {
   incident: {
     route: string;
     /** Its first 5xx. */

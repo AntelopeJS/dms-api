@@ -6,7 +6,7 @@ import {
 } from "../tables/route_watch.table";
 
 /** Id of the one document of the route watch. */
-export const ROUTE_WATCH_ID = "registered";
+const ROUTE_WATCH_ID = "registered";
 
 export class RouteWatchModel extends BasicDataModel(
   RouteWatch,

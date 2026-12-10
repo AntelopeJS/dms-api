@@ -102,11 +102,7 @@ export interface TimeRange {
  * kept 90 days at most (the Settings page offers 30, 60 or 90), so a year
  * back would only ever compare with nothing.
  */
-export const WINDOW_COMPARISONS = [
-  "previous-period",
-  "custom",
-  "none",
-] as const;
+const WINDOW_COMPARISONS = ["previous-period", "custom", "none"] as const;
 export type WindowComparison = (typeof WINDOW_COMPARISONS)[number];
 
 /**
@@ -159,7 +155,7 @@ export function presetRange(
 const MINUTE_MAX_SPAN_MS = MS_PER_HOUR;
 const HOURLY_MAX_SPAN_MS = 2 * MS_PER_DAY;
 
-export function granularityOf(range: TimeRange): WindowGranularity {
+function granularityOf(range: TimeRange): WindowGranularity {
   const span = range.to.getTime() - range.from.getTime();
   if (span <= MINUTE_MAX_SPAN_MS) return "minute";
   return span <= HOURLY_MAX_SPAN_MS ? "hour" : "day";

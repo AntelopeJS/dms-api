@@ -3,7 +3,7 @@ import { errorStatus } from '../utils/http'
 import type { RouteState } from '../utils/routeExplorer'
 
 /** One step of the request pipeline of a route, in the order it runs. */
-export interface PipelineStep {
+interface PipelineStep {
   kind: 'prefix' | 'handler' | 'postfix' | 'monitor'
   name: string
   location: string
@@ -11,7 +11,7 @@ export interface PipelineStep {
   isAuth: boolean
 }
 
-export interface InferredField {
+interface InferredField {
   name: string
   types: string[]
   required: boolean
@@ -19,7 +19,7 @@ export interface InferredField {
   example?: string | number | boolean | null
 }
 
-export interface ParameterInfo {
+interface ParameterInfo {
   index: number
   name: string | null
   source: string
@@ -32,7 +32,7 @@ export interface ParameterInfo {
   hint?: string
 }
 
-export interface PropertyInfo {
+interface PropertyInfo {
   key: string
   decorator: string
   modifierCount: number
@@ -40,7 +40,7 @@ export interface PropertyInfo {
 }
 
 /** What is known of a route's authentication, from its code and traffic. */
-export interface RouteAuth {
+interface RouteAuth {
   status: 'required' | 'probable' | 'unknown'
   /** The guards found in the code. */
   guards: string[]
@@ -49,7 +49,7 @@ export interface RouteAuth {
 }
 
 /** A parameter of a route, declared in the code or seen in its traffic. */
-export interface DocumentedParameter {
+interface DocumentedParameter {
   name: string
   in: 'path' | 'query' | 'header'
   type: string
@@ -59,7 +59,7 @@ export interface DocumentedParameter {
 }
 
 /** A status the route answered over the contract window. */
-export interface ObservedStatus {
+interface ObservedStatus {
   status: number
   count: number
   /** The most frequent error message, null when none was recorded. */

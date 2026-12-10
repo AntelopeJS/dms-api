@@ -161,7 +161,7 @@ const REQUEST_COLUMNS = {
 const FILTER_COLUMNS = new Set(["method", "statusClass", "slow", "route"]);
 
 /** The console pages holding a request table. */
-export type RequestTablePage = "logs" | "overview" | "routes";
+type RequestTablePage = "logs" | "overview" | "routes";
 
 /**
  * Where each page's table reads one request: the list's own route, by the

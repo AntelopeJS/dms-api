@@ -1,7 +1,7 @@
 import type { JsonSchema } from "@antelopejs/interface-dms-automation";
 
 /** The translation namespace of every dms-api automation node text. */
-export const AUTOMATION_NAMESPACE = "$dms_api.automation";
+const AUTOMATION_NAMESPACE = "$dms_api.automation";
 
 /** The key of a node's `name` or `description`, or of any other text it owns. */
 export function nodeText(node: string, text: string): string {

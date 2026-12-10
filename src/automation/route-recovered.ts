@@ -109,7 +109,7 @@ export interface RouteHealthSnapshot {
 }
 
 /** The routes' health over the last 24 h under the saved scope. */
-export async function readRouteHealth(): Promise<RouteHealthSnapshot> {
+async function readRouteHealth(): Promise<RouteHealthSnapshot> {
   const keys = await activeScopeKeys();
   const { routes } = await loadRouteHealth({ logs: GetModel(RequestLogModel) });
   return { keys, routes };

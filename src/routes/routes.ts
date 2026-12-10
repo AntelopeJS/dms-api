@@ -101,6 +101,8 @@ async function lastCallBefore(method: string, path: string) {
  * path, never by the runtime's route id, which changes on every start. The
  * Statistics blocks follow the page's window; a route's state, in the tree
  * as in the header, is the one the Overview gives it over the last 24 h.
+ *
+ * @public Registered by its decorators, which the module's import runs; no file names it.
  */
 export class RoutesController extends Controller("/api/monitoring/routes") {
   @Get("list")

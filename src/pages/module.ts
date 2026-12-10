@@ -110,7 +110,7 @@ function stateReadout(
   return { tone: "success", text: "$api.module.readout.healthy" };
 }
 
-export const apiModule = RegisterModule({
+const apiModule = RegisterModule({
   id: MODULE_ID,
   title: "$api.module.title",
   description: "$api.module.description",

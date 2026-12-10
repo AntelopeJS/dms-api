@@ -64,7 +64,7 @@ function underDmsConsolePrefix(path: string): boolean {
  * the page itself: no handler answers these requests, and they are the
  * console's, not the API's. `/` is the console's home, exactly.
  */
-export const DMS_CONSOLE_PAGE_PREFIXES: readonly string[] = [
+const DMS_CONSOLE_PAGE_PREFIXES: readonly string[] = [
   "/auth",
   "/home",
   "/modules",

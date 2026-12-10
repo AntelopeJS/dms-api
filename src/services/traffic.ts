@@ -232,7 +232,7 @@ function emptyBuckets(starts: number[]): TrafficBucket[] {
 }
 
 /** Per-route traffic of `samples` bucketed on `starts`. */
-export function bucketSamplesByRoute(
+function bucketSamplesByRoute(
   samples: RequestLogSample[],
   starts: number[],
   granularity: WindowGranularity,

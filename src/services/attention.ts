@@ -49,7 +49,7 @@ const ATTENTION_FEED: Record<
 };
 
 /** One "Needs attention" row: an `ActivityFeed` entry, and its numbers. */
-export interface AttentionItem extends FeedItemPayload {
+interface AttentionItem extends FeedItemPayload {
   route: string;
   /**
    * The route is one the API registers. False for a path no route answers
