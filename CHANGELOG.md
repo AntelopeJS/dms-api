@@ -1,5 +1,32 @@
 # Changelog
 
+## v0.10.1
+
+[compare changes](https://github.com/AntelopeJS/dms-api/compare/v0.10.0...v0.10.1)
+
+### 🩹 Fixes
+
+- Pin stable dms, mongodb and api in the e2e playground ([#224](https://github.com/AntelopeJS/dms-api/pull/224))
+
+### 📖 Documentation
+
+- Drop AGENTS.md prose that a check or script states ([#227](https://github.com/AntelopeJS/dms-api/pull/227))
+
+### 📦 Build
+
+- **knip:** Check frontend-vue with the tooling-configs 0.11 preset ([#226](https://github.com/AntelopeJS/dms-api/pull/226))
+- **deps:** Depend on the stable tooling-configs 0.11.1 ([#228](https://github.com/AntelopeJS/dms-api/pull/228))
+- **knip:** Run knip in full and block, bump tooling-configs to ~0.11.4 ([#230](https://github.com/AntelopeJS/dms-api/pull/230))
+
+### 🏡 Chore
+
+- **playground:** Align dms, mongodb and automation ranges with latest ([#225](https://github.com/AntelopeJS/dms-api/pull/225))
+- **deps:** Update antelopejs packages ([#229](https://github.com/AntelopeJS/dms-api/pull/229))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.10.0
 
 [compare changes](https://github.com/AntelopeJS/dms-api/compare/v0.9.1...v0.10.0)
