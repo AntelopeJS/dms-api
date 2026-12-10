@@ -57,7 +57,7 @@ export interface DmsApiConfig {
 }
 
 /** One credential profile of `automationCredentials`. */
-export interface AutomationCredential {
+interface AutomationCredential {
   headers: Record<string, string>;
 }
 

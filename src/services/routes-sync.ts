@@ -32,7 +32,7 @@ function getRouteKey(method: string, uri: string): string {
  * other module (or with no resolvable module) belong to the `modules` bucket.
  * A module that vanished between the list and its info is not own.
  */
-export async function getOwnModuleIds(): Promise<Set<string>> {
+async function getOwnModuleIds(): Promise<Set<string>> {
   const ids = await ListModules();
   const own = new Set<string>();
   await Promise.all(

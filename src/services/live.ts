@@ -23,7 +23,11 @@ import {
   type WindowQuery,
 } from "./window";
 
-/** One bar of the live histogram. */
+/**
+ * One bar of the live histogram.
+ *
+ * @public Named by the declaration of an exported controller's method.
+ */
 export interface LiveBucket {
   start: number;
   success: number;
@@ -35,7 +39,7 @@ export interface LiveBucket {
  * The period the histogram covers: a preset of the page's selector, every
  * request kept (`all`), or a custom range (`null`).
  */
-export type LivePeriod = WindowPreset | "all" | null;
+type LivePeriod = WindowPreset | "all" | null;
 
 export interface LiveTraffic {
   buckets: LiveBucket[];

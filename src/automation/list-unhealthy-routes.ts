@@ -59,7 +59,7 @@ type ListUnhealthyRoutesOutput = {
 
 const DEFAULT_LIMIT = 50;
 
-export function unhealthyRoute(route: RouteHealthState): UnhealthyRoute {
+function unhealthyRoute(route: RouteHealthState): UnhealthyRoute {
   const ref = routeRef(route.method, route.uri);
   const top = route.errors[0];
   return {

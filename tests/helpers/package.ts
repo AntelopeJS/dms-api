@@ -92,7 +92,7 @@ export function exists(path: string): boolean {
  * loop was blocked is read only after that timer has fired, and the run fails with
  * `Timeout calling "onTaskUpdate"` although no test did.
  */
-export async function run(command: string, args: string[]): Promise<string> {
+async function run(command: string, args: string[]): Promise<string> {
   const { stdout } = await execFileAsync(command, args, {
     cwd: ROOT,
     encoding: "utf8",

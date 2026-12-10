@@ -54,12 +54,12 @@ export interface SettingsFormContext {
  * `ms` in whole days, rounded. Under one day it stays the fraction, which the
  * form's 1-day minimum refuses, so `configErrors` names it.
  */
-export function msToDays(ms: number): number {
+function msToDays(ms: number): number {
   const days = ms / MS_PER_DAY;
   return days < 1 ? days : Math.round(days);
 }
 
-export function bytesToKb(bytes: number): number {
+function bytesToKb(bytes: number): number {
   return Math.round(bytes / BYTES_PER_KB);
 }
 
@@ -67,7 +67,7 @@ export function bytesToKb(bytes: number): number {
  * The module defaults of the overridable fields, from the configuration the
  * module was started with.
  */
-export function moduleDefaults() {
+function moduleDefaults() {
   const base = getBaseConfig();
   return {
     [SETTINGS_FIELDS.logRetention]: msToDays(base.requestLogRetention),
@@ -166,7 +166,7 @@ const settingsBody = z.object({
 export type SettingsBody = z.infer<typeof settingsBody>;
 
 /** A refused save, as the DMS form shows it under the field it names. */
-export type SettingsFieldError = {
+type SettingsFieldError = {
   field: string;
   message: string;
   /** The items of a list field refused (the header names to fix). */

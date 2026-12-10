@@ -16,7 +16,7 @@ import type { RouteInspection } from "./introspection";
 import { exactQuantile } from "./statistics-utils";
 
 /** A field seen in the logged bodies of a route. */
-export interface InferredField {
+interface InferredField {
   name: string;
   types: string[];
   /** Present in every sampled body. */
@@ -39,7 +39,7 @@ export interface ObservedStatus {
 }
 
 /** A response the route sent, as captured. */
-export interface ObservedResponse {
+interface ObservedResponse {
   status: number;
   /** The body, cut to {@link RESPONSE_EXAMPLE_CHARS}. */
   body: string;
@@ -76,11 +76,11 @@ export interface ObservedContract {
 }
 
 /** The days of traffic the documentation reads. */
-export const CONTRACT_WINDOW_DAYS = 7;
+const CONTRACT_WINDOW_DAYS = 7;
 /** Most recent requests read for bodies, examples and query names. */
 const CONTRACT_SAMPLE = 200;
 /** Longest example response body sent to the page. */
-export const RESPONSE_EXAMPLE_CHARS = 16_384;
+const RESPONSE_EXAMPLE_CHARS = 16_384;
 const STATUS_MESSAGES = 10;
 
 /** A JSON object, as a parsed body holds it. */
@@ -112,7 +112,7 @@ function isScalar(value: unknown): value is string | number | boolean | null {
 }
 
 /** The fields of `bodies`, most recent first, with their types and an example. */
-export function inferBodyFields(bodies: JsonObject[]): InferredField[] {
+function inferBodyFields(bodies: JsonObject[]): InferredField[] {
   const fields = new Map<
     string,
     { types: Set<string>; seen: number; example: JsonValue }
@@ -153,7 +153,7 @@ function fromMarkedSource(entry: RequestLog | RequestLogSample): boolean {
 }
 
 /** The statuses of a window of samples, each with all its messages. */
-export function observedStatuses(
+function observedStatuses(
   samples: Array<
     Pick<RequestLogSample, "statusCode" | "timestamp" | "errorMessage">
   >,

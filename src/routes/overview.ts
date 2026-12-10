@@ -57,6 +57,8 @@ const grid = OverviewPage.dashboard;
  * (the period selector's `preset` / `from` / `to`); the health
  * and "Needs attention" judge the last 24 h, the activity journal the last
  * 7 days.
+ *
+ * @public Registered by its decorators, which the module's import runs; no file names it.
  */
 export class OverviewController extends Controller("/api/monitoring/overview") {
   /**

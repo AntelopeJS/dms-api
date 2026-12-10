@@ -20,7 +20,7 @@ const AUTOMATION_API_PREFIX = "/api/automation";
  * factor, sessions, workspace switch. Refused on the DMS's own handlers, and
  * on any handler whose module is unknown.
  */
-export const DMS_ACCOUNT_PATH_PREFIXES: readonly string[] = [
+const DMS_ACCOUNT_PATH_PREFIXES: readonly string[] = [
   "/api/auth",
   "/api/onboarding",
 ];

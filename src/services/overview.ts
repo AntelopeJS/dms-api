@@ -62,7 +62,7 @@ export interface OverviewModels {
 
 export type { HealthVerdict };
 
-export interface HealthMetric {
+interface HealthMetric {
   value: number;
   /** Change against the previous 24 h, in percent; null without a baseline. */
   delta?: number | null;
@@ -70,7 +70,7 @@ export interface HealthMetric {
 }
 
 /** The headline figures of the verdict, over its short window. */
-export interface HealthMetrics {
+interface HealthMetrics {
   /** Share of 5xx, in percent. */
   serverErrorRate: number;
   /** Share of 4xx, in percent: shown second, a 4xx is often a refusal. */
@@ -133,12 +133,12 @@ export interface HealthPayload {
 }
 
 /** One point of a chart series the DMS charts read; null leaves a gap. */
-export interface SeriesPoint {
+interface SeriesPoint {
   x: number;
   y: number | null;
 }
 
-export interface ChartSeriesPayload {
+interface ChartSeriesPayload {
   name: string;
   data: SeriesPoint[];
   /**
@@ -194,7 +194,7 @@ export function rangeInfo(range: TimeRange): RangeInfo {
 }
 
 /** The last day before `now`: what the verdict and "Needs attention" judge. */
-export function healthLookback(now: Date = new Date()): TimeRange {
+function healthLookback(now: Date = new Date()): TimeRange {
   const to = pinnedNow(now);
   return { from: new Date(to.getTime() - RECENT_SPAN_MS), to };
 }

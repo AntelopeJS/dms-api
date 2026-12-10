@@ -13,7 +13,7 @@ export type StatusTab = "2xx" | "4xx" | "5xx";
 const ALL_TAB = "all";
 
 /** The page a link to the logs leaves from, which the logs page names. */
-export type LinkOrigin = "overview" | "routes";
+type LinkOrigin = "overview" | "routes";
 
 export interface LogsLinkOptions {
   /** `METHOD /path` of a route. */

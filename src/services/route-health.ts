@@ -138,7 +138,7 @@ function slowShareOf(traffic: TrafficBucket, slowThresholdMs: number): boolean {
 }
 
 /** Sort error groups by count, the most recent first on a tie. */
-export function sortErrorGroups(groups: Iterable<ErrorGroup>): ErrorGroup[] {
+function sortErrorGroups(groups: Iterable<ErrorGroup>): ErrorGroup[] {
   return [...groups].sort(
     (a, b) => b.count - a.count || b.last.getTime() - a.last.getTime(),
   );

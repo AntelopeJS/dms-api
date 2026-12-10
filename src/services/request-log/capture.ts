@@ -43,7 +43,6 @@ import {
 } from "./console-traffic";
 
 export {
-  DMS_CONSOLE_PAGE_PREFIXES,
   DMS_CONSOLE_PATH_PREFIXES,
   DMS_CONSOLE_PATHS,
   dmsModuleOf,
@@ -77,6 +76,8 @@ const CAPTURE_START_PRIORITY = HandlerPriority.HIGHEST - 1;
  * happen here too: a postfix-based write would miss every 4xx/5xx
  * generated via `assert(...)` / thrown `HTTPResult`, leaving the
  * Monitoring page's error lists permanently empty.
+ *
+ * @public Registered by its decorators, which the module's import runs; no file names it.
  */
 export class RequestLogCapture extends Controller("/") {
   @Prefix("any", "/", CAPTURE_START_PRIORITY)

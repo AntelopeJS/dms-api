@@ -53,8 +53,7 @@ export interface ProbedParameter {
 }
 
 /** What a provider reads when it authenticates the request. */
-export const AUTH_PROVIDER =
-  /authori[sz]ation|AuthUser|AuthRawUser|authenticat/i;
+const AUTH_PROVIDER = /authori[sz]ation|AuthUser|AuthRawUser|authenticat/i;
 
 /**
  * The provider shapes recognised, in order; the first match wins:

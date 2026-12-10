@@ -64,7 +64,7 @@ function underPrefix(path: string, prefix: string): boolean {
  * Whether `row` is a request the trigger never fires on, whatever its
  * config: one an automation procedure sent, or one to the automation API.
  */
-export function isAutomationTraffic(row: RequestLogSummaryRow): boolean {
+function isAutomationTraffic(row: RequestLogSummaryRow): boolean {
   return (
     row.source === "automation" || underPrefix(row.uri, AUTOMATION_API_PREFIX)
   );

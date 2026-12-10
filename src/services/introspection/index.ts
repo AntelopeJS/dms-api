@@ -20,10 +20,9 @@ import {
   probeProvider,
 } from "./probe";
 
-export { isAuthMiddleware };
-export type { InferredErrorCode, InferredType, ParameterSource };
+export type { InferredType, ParameterSource };
 
-export interface ParameterInfo {
+interface ParameterInfo {
   index: number;
   name: string | null;
   source: ParameterSource;
@@ -36,7 +35,7 @@ export interface ParameterInfo {
   hint?: string;
 }
 
-export interface PropertyInfo {
+interface PropertyInfo {
   key: string;
   decorator: string;
   modifierCount: number;
@@ -44,7 +43,7 @@ export interface PropertyInfo {
   hint?: string;
 }
 
-export type MiddlewareMode = "prefix" | "postfix" | "monitor";
+type MiddlewareMode = "prefix" | "postfix" | "monitor";
 
 export interface MiddlewareInfo {
   id: string;

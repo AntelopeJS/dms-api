@@ -38,7 +38,7 @@ interface HealthChangedHandle {
 const DEFAULT_VERDICTS: HealthVerdict[] = ["degraded", "down", "recovered"];
 
 /** Same for one entry into a verdict, whichever instance saw it. */
-export function healthDeliveryId(output: HealthOutput): string {
+function healthDeliveryId(output: HealthOutput): string {
   const since =
     output.verdictSince ??
     output.incidentStart ??
@@ -50,7 +50,7 @@ export function healthDeliveryId(output: HealthOutput): string {
 export type HealthReader = () => Promise<HealthOutput>;
 
 /** The verdict of the routes under the saved scope, the settings read again first. */
-export async function readHealth(): Promise<HealthOutput> {
+async function readHealth(): Promise<HealthOutput> {
   await refreshSettings();
   return healthOutput(await currentHealth(), getActiveScope());
 }

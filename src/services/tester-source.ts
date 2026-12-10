@@ -61,7 +61,7 @@ export function issueTesterSourceToken(
 }
 
 /** The source a token this server signed names, while it has not expired. */
-export function sourceOfToken(
+function sourceOfToken(
   value: string,
   now: Date = new Date(),
 ): RequestLogSource | undefined {

@@ -7,6 +7,7 @@ import { issueTesterSourceToken } from "@/services/tester-source";
 /** The Tester tab of the Routes page: what its permission opens. */
 export const testerBlock = RoutesPage.explorer.targetChild("tabs", "tester");
 
+/** @public Registered by its decorators, which the module's import runs; no file names it. */
 export class TesterController extends Controller("/api/monitoring/tester") {
   /**
    * `{ header, value, expiresAt }`: the header the Tester sends its next
