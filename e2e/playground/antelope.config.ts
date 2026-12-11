@@ -53,7 +53,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms",
-        version: "0.26.1",
+        version: "0.28.0",
       },
       config: {
         homepage: "/modules/api/overview",
