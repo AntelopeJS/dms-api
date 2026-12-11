@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.11.0
+
+[compare changes](https://github.com/AntelopeJS/dms-api/compare/v0.10.1...v0.11.0)
+
+### 🩹 Fixes
+
+- **deps:** Bump interface-dms to ~0.19.0 and dms to ~0.28.0 ([#231](https://github.com/AntelopeJS/dms-api/pull/231))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.10.1
 
 [compare changes](https://github.com/AntelopeJS/dms-api/compare/v0.10.0...v0.10.1)
