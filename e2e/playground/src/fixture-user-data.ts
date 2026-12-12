@@ -30,8 +30,9 @@ async function moduleTables(): Promise<Map<string, typeof Table>> {
 
 /**
  * Requests that each name the user in one place of what the capture stores:
- * the path of a route, the path of no route, the query, the user agent, a
- * kept header, the request id, the request body and the response body.
+ * the path of a route, the path of no route, the second value of a repeated
+ * query parameter, the user agent, a kept header, the request id, the request
+ * body and the response body.
  */
 function requestsNaming({ userId, email }: UserDataSubject): [string, RequestInit][] {
   const ticket = { "x-ticket": "t-1" };
@@ -39,7 +40,7 @@ function requestsNaming({ userId, email }: UserDataSubject): [string, RequestIni
   return [
     [`/fx/orders/${userId}/lines`, { method: "POST", headers: json, body: JSON.stringify({ sku: "a", quantity: 1 }) }],
     [`/fx/members/${userId}`, {}],
-    [`/fx/named/page?member=${encodeURIComponent(email)}`, { headers: ticket }],
+    [`/fx/named/page?member=x&member=${encodeURIComponent(email)}`, { headers: ticket }],
     ["/fx/named/page", { headers: { ...ticket, "user-agent": `fixture-agent ${email}` } }],
     ["/fx/named/page", { headers: { ...ticket, referer: `https://client.example.org/members/${userId}` } }],
     ["/fx/named/page", { headers: { ...ticket, "x-request-id": userId } }],
