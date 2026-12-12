@@ -13,8 +13,8 @@ declare module "vitest" {
 /** The console's HTTP API, which the dashboard calls. */
 const MONITOR = "/api/monitoring";
 
-/** Routes the e2e playground registers in the project's scope: 17 under /fx, the member route and the five node routes. */
-export const FIXTURE_ROUTES = 23;
+/** Routes the e2e playground registers in the project's scope: 17 under /fx, the member and user-data contract routes and the five node routes. */
+export const FIXTURE_ROUTES = 24;
 
 const SETTLE_TIMEOUT_MS = 15_000;
 const SETTLE_POLL_MS = 300;

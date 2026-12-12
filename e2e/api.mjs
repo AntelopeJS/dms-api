@@ -12,8 +12,8 @@ import { setTimeout as sleep } from "node:timers/promises";
  * @typedef {{ name: string, pass: boolean, detail: string }} Check
  */
 
-/** Routes the e2e playground registers in the project's scope: 17 under /fx, the member route and the five node routes. */
-export const FIXTURE_ROUTES = 23;
+/** Routes the e2e playground registers in the project's scope: 17 under /fx, the member and user-data contract routes and the five node routes. */
+export const FIXTURE_ROUTES = 24;
 
 /** The console's HTTP API, which the dashboard calls. */
 export const MONITOR = "/api/monitoring";
