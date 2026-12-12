@@ -60,7 +60,7 @@ export const journeys = guarded([
       const module = await readScope("modules");
       const all = await readScope("all");
       await ctx.verify("scopes", [
-        same("own: every route is the project's (the fixture, its member route and its node routes)", [own.projectRoutes + own.moduleRoutes, own.moduleRoutes], [FIXTURE_ROUTES, 6]),
+        same("own: every route is the project's (the fixture, its member and user-data contract routes and its node routes)", [own.projectRoutes + own.moduleRoutes, own.moduleRoutes], [FIXTURE_ROUTES, 7]),
         check("own: only the project's request is logged", own.logged.every((path) => path === "/fx/ok") && own.logged.length === 2, own.logged),
         check("modules: no fixture route, the installed modules' routes", module.projectRoutes === 0 && module.moduleRoutes > 100, module.moduleRoutes),
         check("modules: no fixture request is logged", !module.logged.includes("/fx/ok"), module.logged),

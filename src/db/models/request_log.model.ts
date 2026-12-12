@@ -178,6 +178,10 @@ const DEFAULT_LIMIT = 50;
 /** `source` of a request the console's Tester sent. */
 const TESTER_SOURCE = "tester";
 const CURSOR_SEPARATOR = "|";
+const PSEUDONYMISED_PATH = "[pseudonymised]";
+
+const anyOf = (any: ValueProxy<boolean>, next: ValueProxy<boolean>) =>
+  any.or(next);
 
 interface LogCursor {
   timestamp: Date;
@@ -557,41 +561,67 @@ export class RequestLogModel extends BasicDataModel(
 
   /**
    * Keeps the rows that mention a deleted member (`userId` or `email` in the
-   * path, a body or the error) and replaces what identifies them: the client
-   * address and agent, the headers, the query, the path parameters, the raw
-   * path (back to its route) and the bodies and error. Returns the rows kept.
+   * path, the request id, the agent, a header or query key or value, a body
+   * or the error) and replaces what identifies them: the client address and
+   * agent, the request id, the headers, the query, the path parameters, the
+   * raw path (back to its route; a path no route matched is replaced as is
+   * its `uri`) and the bodies and error. A query value repeated in the URL is
+   * stored as a list and is not searched. Returns the rows kept.
    */
   async pseudonymiseMember(userId: string, email: string): Promise<number> {
     const patterns = [userId, email]
       .filter((value) => value !== "")
       .map((value) => searchPattern(value));
     if (patterns.length === 0) return 0;
-    const mentions = (doc: ValueProxy<RequestLog>) => {
-      const fields = [
-        doc.key("rawPath"),
-        doc.key("requestBody").default(""),
-        doc.key("responseBody").default(""),
-        doc.key("error").default(null).key("message").default(""),
-      ];
-      return fields
-        .flatMap((field) => patterns.map((pattern) => field.match(pattern)))
-        .reduce((any, next) => any.or(next));
-    };
-    return this.table
+    const names = (text: ValueProxy<string>) =>
+      patterns.map((pattern) => text.match(pattern)).reduce(anyOf);
+    const namesInList = (list: ValueProxy<string[]>) =>
+      list
+        .filter((item) => names(item))
+        .isempty()
+        .not();
+    const namesInMap = (map: ValueProxy<Record<string, string>>) =>
+      namesInList(map.keys<Record<string, string>>().cast<string[]>()).or(
+        namesInList(map.values().cast<string[]>()),
+      );
+    const mentions = (doc: ValueProxy<RequestLog>) =>
+      [
+        names(doc.key("rawPath")),
+        names(doc.key("uri")),
+        names(doc.key("requestId").default("")),
+        names(doc.key("userAgent").default("")),
+        names(doc.key("requestBody").default("")),
+        names(doc.key("responseBody").default("")),
+        names(doc.key("error").default(null).key("message").default("")),
+        namesInMap(doc.key("query").default({}).cast<Record<string, string>>()),
+        namesInMap(doc.key("requestHeaders").default({})),
+        namesInMap(doc.key("responseHeaders").default({})),
+      ].reduce(anyOf);
+    const pseudonymised = await this.table
       .filter(mentions)
       .update((doc) => ({
         rawPath: doc.key("uri"),
         ip: "",
         userAgent: "",
+        requestId: "",
         requestHeaders: {},
         query: {},
         pathParams: {},
         requestBody: "",
         requestBodyOmitted: "pseudonymised" as const,
+        responseHeaders: {},
         responseBody: "",
         responseBodyOmitted: "pseudonymised" as const,
         error: { message: "" },
       }))
       .run();
+    await this.table
+      .filter((doc) => names(doc.key("uri")))
+      .update({
+        uri: PSEUDONYMISED_PATH,
+        rawPath: PSEUDONYMISED_PATH,
+      })
+      .run();
+    return pseudonymised;
   }
 }

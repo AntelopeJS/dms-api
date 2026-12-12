@@ -1,6 +1,7 @@
 import "./fixture";
 import "./fixture-routes";
 import "./fixture-members";
+import "./fixture-user-data";
 import "./automation-stub/routes";
 import { ImplementInterface } from "@antelopejs/interface-core";
 
