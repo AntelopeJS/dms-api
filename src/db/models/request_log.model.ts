@@ -565,8 +565,9 @@ export class RequestLogModel extends BasicDataModel(
    * or the error) and replaces what identifies them: the client address and
    * agent, the request id, the headers, the query, the path parameters, the
    * raw path (back to its route; a path no route matched is replaced as is
-   * its `uri`) and the bodies and error. A query value repeated in the URL is
-   * stored as a list and is not searched. Returns the rows kept.
+   * its `uri`) and the bodies and error. A query parameter repeated in the
+   * URL is stored as a list, and each of its values is searched. Returns the
+   * rows kept.
    */
   async pseudonymiseMember(userId: string, email: string): Promise<number> {
     const patterns = [userId, email]
@@ -580,9 +581,13 @@ export class RequestLogModel extends BasicDataModel(
         .filter((item) => names(item))
         .isempty()
         .not();
-    const namesInMap = (map: ValueProxy<Record<string, string>>) =>
+    const isList = (value: ValueProxy<string | string[]>) =>
+      value.match("^").not();
+    const namesInValue = (value: ValueProxy<string | string[]>) =>
+      names(value.cast()).or(isList(value).and(namesInList(value.cast())));
+    const namesInMap = (map: ValueProxy<Record<string, string | string[]>>) =>
       namesInList(map.keys<Record<string, string>>().cast<string[]>()).or(
-        namesInList(map.values().cast<string[]>()),
+        map.values().filter(namesInValue).isempty().not(),
       );
     const mentions = (doc: ValueProxy<RequestLog>) =>
       [
@@ -593,7 +598,7 @@ export class RequestLogModel extends BasicDataModel(
         names(doc.key("requestBody").default("")),
         names(doc.key("responseBody").default("")),
         names(doc.key("error").default(null).key("message").default("")),
-        namesInMap(doc.key("query").default({}).cast<Record<string, string>>()),
+        namesInMap(doc.key("query").default({})),
         namesInMap(doc.key("requestHeaders").default({})),
         namesInMap(doc.key("responseHeaders").default({})),
       ].reduce(anyOf);
