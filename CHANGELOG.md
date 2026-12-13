@@ -1,5 +1,23 @@
 # Changelog
 
+## v0.11.1
+
+[compare changes](https://github.com/AntelopeJS/dms-api/compare/v0.11.0...v0.11.1)
+
+### 🩹 Fixes
+
+- **user-deleted:** Erase a deleted user from every request log field, checked by the user-data contract ([#234](https://github.com/AntelopeJS/dms-api/pull/234))
+- **user-deleted:** Erase a deleted user named in a repeated query parameter ([#235](https://github.com/AntelopeJS/dms-api/pull/235))
+
+### 🏡 Chore
+
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.11.7 ([#232](https://github.com/AntelopeJS/dms-api/pull/232))
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.11.8 ([#236](https://github.com/AntelopeJS/dms-api/pull/236))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.11.0
 
 [compare changes](https://github.com/AntelopeJS/dms-api/compare/v0.10.1...v0.11.0)
