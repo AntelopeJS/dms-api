@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.12.0
+
+[compare changes](https://github.com/AntelopeJS/dms-api/compare/v0.11.1...v0.12.0)
+
+### 🏡 Chore
+
+- **deps:** Dms, dms-frontend and api ready to release together on… ([#238](https://github.com/AntelopeJS/dms-api/pull/238))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.11.1
 
 [compare changes](https://github.com/AntelopeJS/dms-api/compare/v0.11.0...v0.11.1)
