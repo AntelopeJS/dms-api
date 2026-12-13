@@ -20,7 +20,7 @@ importers:
         version: 0.0.1(eslint@10.16.0(jiti@2.7.0))
       '@antelopejs/tooling-configs':
         specifier: ~0.11.4
-        version: 0.11.7(@nuxt/eslint-config@1.17.0(@typescript-eslint/utils@8.73.0(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3))(@vue/compiler-sfc@3.5.46)(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3))
+        version: 0.11.8(@nuxt/eslint-config@1.17.0(@typescript-eslint/utils@8.73.0(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3))(@vue/compiler-sfc@3.5.46)(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3))
       '@nuxt/eslint-config':
         specifier: ^1.17.0
         version: 1.17.0(@typescript-eslint/utils@8.73.0(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3))(@vue/compiler-sfc@3.5.46)(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3)
@@ -57,8 +57,8 @@ packages:
       eslint:
         optional: true
 
-  '@antelopejs/tooling-configs@0.11.7':
-    resolution: {integrity: sha512-qL9nfXJjTPNf2aaPoF3t4LItQCodeXyufU8fxa9I1EPapJz24CZEKYKdOSndikRwDGBryJ1D1gk2wYKgMju+0w==}
+  '@antelopejs/tooling-configs@0.11.8':
+    resolution: {integrity: sha512-w3KJn8eiDNOO6qdqVOjUBFw0cJ1rUc9LNQyiEPMmEHQ2R9HoWpeF4ENN5t5uCHB4Nad8X3vfAO42MuvyTQRU8Q==}
     engines: {node: '>=22.18.0'}
     hasBin: true
     peerDependencies:
@@ -936,6 +936,11 @@ packages:
 
   acorn@8.19.0:
     resolution: {integrity: sha512-oJlA3XiRm7Cyk6qFD2Jn8ak9B7jSy0qy00ADO3+8dpT0LSjFihQYv4C02LFCSYJV3Q37xYwwRy5m+IpIiUzqWw==}
+    engines: {node: '>=0.4.0'}
+    hasBin: true
+
+  acorn@8.19.2:
+    resolution: {integrity: sha512-UlXz1bm+5jr58+6wbIbp2doUeFW8j+aQzLQjdP5o3jymYJ4GzQcYgqEKrMXG+4GSaQ3UB6pF6TmtxQwLmLq6gA==}
     engines: {node: '>=0.4.0'}
     hasBin: true
 
@@ -2042,7 +2047,7 @@ snapshots:
     optionalDependencies:
       eslint: 10.16.0(jiti@2.7.0)
 
-  '@antelopejs/tooling-configs@0.11.7(@nuxt/eslint-config@1.17.0(@typescript-eslint/utils@8.73.0(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3))(@vue/compiler-sfc@3.5.46)(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3))':
+  '@antelopejs/tooling-configs@0.11.8(@nuxt/eslint-config@1.17.0(@typescript-eslint/utils@8.73.0(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3))(@vue/compiler-sfc@3.5.46)(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3))':
     dependencies:
       '@oxlint/plugins': 1.97.0
       dts-bundle-generator: 9.5.1
@@ -2787,6 +2792,9 @@ snapshots:
       acorn: 8.19.0
 
   acorn@8.19.0: {}
+
+  acorn@8.19.2:
+    optional: true
 
   ajv@6.15.0:
     dependencies:
@@ -3597,7 +3605,7 @@ snapshots:
   terser@5.39.0:
     dependencies:
       '@jridgewell/source-map': 0.3.11
-      acorn: 8.19.0
+      acorn: 8.19.2
       commander: 2.20.3
       source-map-support: 0.5.21
     optional: true
