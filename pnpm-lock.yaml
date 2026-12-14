@@ -40,8 +40,8 @@ importers:
         specifier: ~1.26.0
         version: 1.26.1(mocha@12.0.3)
       '@antelopejs/dms':
-        specifier: ~0.31.0
-        version: 0.31.0(@antelopejs/core@1.26.1(mocha@12.0.3))(@playwright/test@1.65.1)(bare-buffer@3.7.3)(typescript@6.0.3)
+        specifier: ~0.31.1
+        version: 0.31.1(@antelopejs/core@1.26.1(mocha@12.0.3))(@playwright/test@1.65.1)(bare-buffer@3.7.3)(typescript@6.0.3)
       '@antelopejs/dms-eslint-plugin':
         specifier: ~0.0.1
         version: 0.0.1
@@ -150,8 +150,8 @@ packages:
     peerDependencies:
       '@antelopejs/core': ~1.26.0
 
-  '@antelopejs/dms@0.31.0':
-    resolution: {integrity: sha512-HcUETFR0Act9diH8TkPxaMmA3a3WJCUDpheNHaU7IS1TMrTTdeZO3v83l4r4769UIsS2WAV1bqn+JqZBmtRbMQ==}
+  '@antelopejs/dms@0.31.1':
+    resolution: {integrity: sha512-Fdkdp0SZXBoQgV2W39hGJ3V1jQwx7M5OSCeoKE143zPdbvq54VO7EEgEdAqLiEGw6O1VHyptIUn3CncayxI3rg==}
     engines: {node: '>=22.12.0'}
     peerDependencies:
       '@antelopejs/core': ~1.26.0
@@ -3651,7 +3651,7 @@ snapshots:
       '@oxc-parser/binding-linux-x64-gnu': 0.160.0
       '@oxc-parser/binding-win32-x64-msvc': 0.160.0
 
-  '@antelopejs/dms@0.31.0(@antelopejs/core@1.26.1(mocha@12.0.3))(@playwright/test@1.65.1)(bare-buffer@3.7.3)(typescript@6.0.3)':
+  '@antelopejs/dms@0.31.1(@antelopejs/core@1.26.1(mocha@12.0.3))(@playwright/test@1.65.1)(bare-buffer@3.7.3)(typescript@6.0.3)':
     dependencies:
       2fa: 0.1.2
       '@antelopejs/dms-design': 0.0.2
