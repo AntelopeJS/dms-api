@@ -32,7 +32,7 @@ const {
 <template>
   <DmsCardPanel :padded="false" class="@container min-w-0">
     <div
-      class="border-default flex flex-wrap items-center gap-x-2 border-b px-3"
+      class="border-default flex flex-wrap items-center gap-x-2 border-b-thin px-3"
     >
       <UTabs
         v-model="tab"
@@ -44,7 +44,7 @@ const {
       />
       <template v-if="modified">
         <span class="text-dimmed inline-flex items-center gap-1.5 text-xs">
-          <span class="bg-warning size-1.5 rounded-full" aria-hidden="true" />
+          <span class="bg-warning size-1.5 rounded-pill" aria-hidden="true" />
           {{ t('api.tester.draft_modified') }}
         </span>
         <UButton
@@ -106,7 +106,7 @@ const {
       >
         <div
           v-if="tab === 'headers' && shownImpliedHeaders.length"
-          class="text-dimmed flex flex-col gap-1 font-mono text-xs"
+          class="text-dimmed flex flex-col gap-1 font-label text-xs"
         >
           <span v-for="[name, value] in shownImpliedHeaders" :key="name">
             {{ name }}: {{ value }}
@@ -122,7 +122,7 @@ const {
         >
           <p
             v-if="editor.title"
-            class="text-default border-default border-t pt-3 text-xs font-medium"
+            class="text-default border-default border-t-thin pt-3 text-xs font-medium"
           >
             {{ editor.title }}
           </p>
@@ -134,14 +134,14 @@ const {
             <UInput
               v-model="entry.name"
               size="sm"
-              class="w-full font-mono @sm:w-2/5"
+              class="w-full font-label @sm:w-2/5"
               :placeholder="t('dms.form.key_value.key')"
               :aria-label="t('dms.form.key_value.key')"
             />
             <UInput
               v-model="entry.value"
               size="sm"
-              class="min-w-0 flex-1 font-mono"
+              class="min-w-0 flex-1 font-label"
               :placeholder="t('dms.form.key_value.value')"
               :aria-label="t('dms.form.key_value.value')"
               :color="hasRedacted(entry.value) ? 'warning' : undefined"

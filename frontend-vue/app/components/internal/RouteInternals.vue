@@ -59,10 +59,10 @@ const internalColumns = computed<TableColumn<InternalRow>[]>(() => [
 ])
 
 const INTERNALS_TABLE_UI = {
-  root: 'border-default border-t',
+  root: 'border-default border-t-thin',
   base: 'w-full text-xs',
-  th: 'text-dimmed text-2xs h-auto border-b-0 bg-transparent px-2 py-2 font-mono font-medium tracking-normal first:ps-4 last:pe-4',
-  tbody: 'divide-default font-mono',
+  th: 'text-dimmed text-2xs h-auto border-b-0 bg-transparent px-2 py-2 font-label font-medium tracking-normal first:ps-4 last:pe-4',
+  tbody: 'divide-default font-label',
   td: 'text-muted h-auto px-2 py-1.5 text-xs whitespace-normal first:ps-4 last:pe-4',
 }
 
@@ -85,17 +85,17 @@ const PIPELINE_TONE = {
         :key="`${step.kind}-${step.name}-${index}`"
         class="flex items-center gap-3 py-1.5"
       >
-        <span class="text-dimmed text-2xs w-5 text-right font-mono">
+        <span class="text-dimmed text-2xs w-5 text-right font-label">
           {{ index + 1 }}
         </span>
         <span class="min-w-0 grow">
           <span
-            class="text-highlighted block truncate font-mono text-xs"
+            class="text-highlighted block truncate font-label text-xs"
             :class="step.kind === 'handler' && 'text-primary font-semibold'"
           >
             {{ step.name }}
           </span>
-          <span class="text-dimmed text-2xs font-mono">
+          <span class="text-dimmed text-2xs font-label">
             {{ t(`api.routes.docs.kind_${step.kind}`) }} ·
             {{ step.location }}
           </span>

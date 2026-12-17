@@ -43,8 +43,8 @@ importers:
         specifier: ~0.31.1
         version: 0.31.1(@antelopejs/core@1.26.1(mocha@12.0.3))(@playwright/test@1.65.1)(bare-buffer@3.7.3)(typescript@6.0.3)
       '@antelopejs/dms-eslint-plugin':
-        specifier: ~0.0.1
-        version: 0.0.1
+        specifier: 0.0.4-next.1410.g8bd801f
+        version: 0.0.4-next.1410.g8bd801f
       '@antelopejs/dms-frontend':
         specifier: ~0.13.0
         version: 0.13.0(@antelopejs/core@1.26.1(mocha@12.0.3))
@@ -125,8 +125,8 @@ packages:
   '@antelopejs/dms-design@0.0.2':
     resolution: {integrity: sha512-qWJsFmeuIc8fpp/lZigdk+94eDpsVxI/vrV3RSQzETCBRDKC11QxvXR14fKT1dcOH1uxqMpYZQ8kCvCZYDshlQ==}
 
-  '@antelopejs/dms-eslint-plugin@0.0.1':
-    resolution: {integrity: sha512-96Y3PQBeSOhQTAVwQFHid4pLf5vcrTKPO9ipIU4Izu/Hn80iskW4DO+Tu4oEyd4t7mI4CLEyo8+F/RC2gTNIcQ==}
+  '@antelopejs/dms-eslint-plugin@0.0.2':
+    resolution: {integrity: sha512-a2r24Djfh+NcXTzTzuEYSvgiwv66GKazydgOOXxmLQw0wMW2icUvIWmWG/nO6EsRpFFtaPQgOa8FXkL4lByhkg==}
     hasBin: true
     peerDependencies:
       eslint: ^9.24.0 || ^10.0.0
@@ -134,8 +134,8 @@ packages:
       eslint:
         optional: true
 
-  '@antelopejs/dms-eslint-plugin@0.0.2':
-    resolution: {integrity: sha512-a2r24Djfh+NcXTzTzuEYSvgiwv66GKazydgOOXxmLQw0wMW2icUvIWmWG/nO6EsRpFFtaPQgOa8FXkL4lByhkg==}
+  '@antelopejs/dms-eslint-plugin@0.0.4-next.1410.g8bd801f':
+    resolution: {integrity: sha512-KjrcVCSL+tJ0oz7aIBw0ndkkWoEYtj2NUK6iUeMONh94iXSEC3erwXHGvkgUxyVAsfK/BJLi8MeukinwzPLJ4A==}
     hasBin: true
     peerDependencies:
       eslint: ^9.24.0 || ^10.0.0
@@ -3631,9 +3631,9 @@ snapshots:
       postcss: 8.5.34
       zod: 4.6.7
 
-  '@antelopejs/dms-eslint-plugin@0.0.1': {}
-
   '@antelopejs/dms-eslint-plugin@0.0.2': {}
+
+  '@antelopejs/dms-eslint-plugin@0.0.4-next.1410.g8bd801f': {}
 
   '@antelopejs/dms-frontend@0.13.0(@antelopejs/core@1.26.1(mocha@12.0.3))':
     dependencies:

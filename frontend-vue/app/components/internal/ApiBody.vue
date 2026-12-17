@@ -88,10 +88,10 @@ const toSettings = computed(
 <template>
   <div
     v-if="body"
-    class="border-default bg-elevated/40 overflow-hidden rounded-md border"
+    class="border-default bg-elevated/40 overflow-hidden rounded-md border-thin"
   >
     <div
-      class="border-default text-dimmed text-2xs flex items-center gap-2 border-b px-3 py-1 font-mono tracking-widest uppercase"
+      class="border-default text-dimmed text-2xs flex items-center gap-2 border-b-thin px-3 py-1 font-label tracking-widest uppercase"
     >
       <span class="min-w-0 grow truncate">{{ label }}</span>
       <UButton

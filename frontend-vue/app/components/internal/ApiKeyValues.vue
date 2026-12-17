@@ -30,8 +30,8 @@ const COLUMNS: TableColumn<Entry>[] = [
 ]
 
 const UI = {
-  root: 'border-default overflow-hidden rounded-md border',
-  base: 'w-full font-mono text-xs',
+  root: 'border-default overflow-hidden rounded-md border-thin',
+  base: 'w-full font-label text-xs',
   thead: 'hidden',
   tbody: 'divide-default',
   td: 'text-default h-auto px-3 py-1.5 text-xs whitespace-normal first:ps-3 last:pe-3 [overflow-wrap:anywhere]',

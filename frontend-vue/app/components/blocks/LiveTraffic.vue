@@ -261,11 +261,11 @@ const share = (part: number, bar: { heights: Record<string, number> }) => {
     <template #header>
       <div class="flex w-full flex-wrap items-center gap-x-3 gap-y-1.5">
         <DmsEyebrowLabel :label="title" />
-        <span class="text-dimmed text-2xs font-mono">{{ kept }}</span>
+        <span class="text-dimmed text-2xs font-label">{{ kept }}</span>
         <span class="grow" />
         <span
           v-if="data"
-          class="text-muted text-2xs flex flex-wrap items-center gap-x-2 font-mono"
+          class="text-muted text-2xs flex flex-wrap items-center gap-x-2 font-label"
         >
           <span>
             {{ t('api.live.total', { count: count(data.total) }, data.total) }}
@@ -285,7 +285,7 @@ const share = (part: number, bar: { heights: Record<string, number> }) => {
         </span>
         <span
           role="status"
-          class="text-warning text-2xs flex items-center gap-1.5 font-mono"
+          class="text-warning text-2xs flex items-center gap-1.5 font-label"
         >
           <template v-if="status === 'reconnecting'">
             <UIcon name="i-ph-cloud-warning" class="size-3.5" />
@@ -303,23 +303,23 @@ const share = (part: number, bar: { heights: Record<string, number> }) => {
         />
         <span
           v-if="status === 'live'"
-          class="text-success text-2xs flex items-center gap-1.5 font-mono"
+          class="text-success text-2xs flex items-center gap-1.5 font-label"
         >
           <span
-            class="bg-success size-1.5 rounded-full motion-safe:animate-pulse"
+            class="bg-success size-1.5 rounded-pill motion-safe:animate-pulse"
           />
           {{ t('api.live.following') }}
         </span>
         <span
           v-else-if="status === 'paused'"
-          class="text-muted text-2xs flex items-center gap-1.5 font-mono"
+          class="text-muted text-2xs flex items-center gap-1.5 font-label"
         >
           <UIcon name="i-ph-pause-fill" class="size-3" />
           {{ t('api.live.paused') }} · {{ lastData }}
         </span>
         <span
           v-else-if="status === 'past'"
-          class="text-muted text-2xs flex items-center gap-1.5 font-mono"
+          class="text-muted text-2xs flex items-center gap-1.5 font-label"
         >
           <UIcon name="i-ph-clock-counter-clockwise" class="size-3" />
           {{ t('api.live.past') }}
@@ -329,7 +329,7 @@ const share = (part: number, bar: { heights: Record<string, number> }) => {
 
     <div class="h-40 px-3 pt-1 pb-2">
       <div v-if="data">
-        <div class="text-dimmed text-3xs mb-1 h-3.5 font-mono leading-3.5">
+        <div class="text-dimmed text-3xs mb-1 h-3.5 font-label leading-3.5">
           <template v-if="chart.ceiling">
             {{
               t('api.live.scale', {
@@ -395,14 +395,14 @@ const share = (part: number, bar: { heights: Record<string, number> }) => {
           </div>
           <div
             v-if="hoveredBar"
-            class="bg-inverted text-inverted text-2xs pointer-events-none absolute top-0 z-10 -translate-y-[calc(100%+4px)] rounded px-2 py-1 font-mono whitespace-nowrap shadow-sm"
+            class="bg-inverted text-inverted text-2xs pointer-events-none absolute top-0 z-10 -translate-y-[calc(100%+4px)] rounded px-2 py-1 font-label whitespace-nowrap shadow-sm"
             :style="tooltipStyle"
           >
             {{ tooltip }}
           </div>
         </div>
         <div
-          class="text-dimmed text-3xs relative mt-1 h-3.5 font-mono leading-3.5"
+          class="text-dimmed text-3xs relative mt-1 h-3.5 font-label leading-3.5"
         >
           <span
             v-for="index in ticks"
