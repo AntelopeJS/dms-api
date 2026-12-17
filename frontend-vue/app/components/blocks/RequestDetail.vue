@@ -294,10 +294,10 @@ const dateFormat = useDateFormat()
   <section class="flex flex-col" :aria-busy="pending">
     <header
       v-if="log"
-      class="border-default bg-default sticky top-0 z-10 flex flex-col gap-2.5 border-b"
+      class="border-default bg-default sticky top-0 z-10 flex flex-col gap-2.5 border-b-thin"
     >
       <div class="flex min-w-0 items-center gap-1">
-        <bdi class="text-muted min-w-0 truncate font-mono text-xs" :title="url">
+        <bdi class="text-muted min-w-0 truncate font-label text-xs" :title="url">
           {{ url }}
         </bdi>
         <DmsCopyButton :value="url" :aria-label="t('api.request.copy_url')" />
@@ -307,13 +307,13 @@ const dateFormat = useDateFormat()
         <ApiStatusBadge :status="log.statusCode" text size="sm" />
         <span
           v-if="timing"
-          class="font-mono tabular-nums"
+          class="font-label tabular-nums"
           :class="timing.slow ? 'text-warning font-semibold' : 'text-muted'"
         >
           {{ ms(log.responseTimeMs ?? 0) }}
         </span>
         <UTooltip v-else :text="t('api.request.not_measured_hint')">
-          <span class="text-dimmed font-mono" tabindex="0">
+          <span class="text-dimmed font-label" tabindex="0">
             — {{ t('api.request.not_measured') }}
           </span>
         </UTooltip>
@@ -327,7 +327,7 @@ const dateFormat = useDateFormat()
         />
         <ApiSourceBadge v-if="markedSource" :source="markedSource" />
         <span
-          class="text-dimmed font-mono text-xs"
+          class="text-dimmed font-label text-xs"
           :title="fullDateTime(log.timestamp, dateFormat)"
         >
           {{ formatRelativeTime(log.timestamp) }}
@@ -397,7 +397,7 @@ const dateFormat = useDateFormat()
       <div v-else-if="tab === 'overview'" class="flex flex-col gap-5">
         <section v-if="log.error" class="flex flex-col gap-2">
           <DmsEyebrowLabel :label="t('api.request.error')" />
-          <div class="border-error/40 bg-error/5 rounded-md border px-3 py-2.5">
+          <div class="border-error/40 bg-error/5 rounded-md border-thin px-3 py-2.5">
             <div class="flex items-start gap-2">
               <p
                 ref="message"
