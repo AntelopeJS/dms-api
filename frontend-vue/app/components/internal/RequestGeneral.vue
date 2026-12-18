@@ -16,7 +16,7 @@ const { t } = useI18n()
       <template v-for="row in general" :key="row.key">
         <dt class="text-muted">{{ row.label }}</dt>
         <dd class="text-default flex min-w-0 items-start gap-1">
-          <bdi class="min-w-0 font-label text-xs [overflow-wrap:anywhere]">
+          <bdi class="font-label min-w-0 text-xs [overflow-wrap:anywhere]">
             {{ row.value }}
           </bdi>
           <DmsCopyButton v-if="row.copy" :value="row.value" class="-my-1.5" />
