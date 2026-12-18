@@ -231,7 +231,7 @@ async function copyCurl() {
     <DmsCardPanel v-else :padded="false" class="px-5 py-4">
       <div class="flex h-7 items-center gap-3">
         <p
-          class="text-dimmed flex min-w-0 items-center gap-1.5 font-label text-xs"
+          class="text-dimmed font-label flex min-w-0 items-center gap-1.5 text-xs"
         >
           <UIcon name="i-ph-folder-simple" class="size-3.5 shrink-0" />
           <span class="truncate">
@@ -280,7 +280,7 @@ async function copyCurl() {
           :mono="false"
           variant="text"
         />
-        <span class="inline-flex items-center gap-1.5 font-label text-xs">
+        <span class="font-label inline-flex items-center gap-1.5 text-xs">
           <UIcon name="i-ph-code" class="size-3.5" />
           {{
             route.controller

@@ -19,7 +19,7 @@ const METRIC_TONE: Record<MetricTone, string> = {
       v-for="(metric, index) in metrics"
       :key="metric.id"
       class="min-w-0"
-      :class="index > 0 && 'sm:border-muted sm:-ml-6 sm:border-l-thin sm:pl-6'"
+      :class="index > 0 && 'sm:border-muted sm:border-l-thin sm:-ml-6 sm:pl-6'"
     >
       <dt
         class="text-dimmed text-3xs font-label font-semibold tracking-widest uppercase"
@@ -31,7 +31,7 @@ const METRIC_TONE: Record<MetricTone, string> = {
           METRIC_TONE[metric.tone],
           metric.secondary ? 'text-base' : 'text-xl',
         ]"
-        class="mt-1.75 font-label leading-none font-semibold tracking-tight whitespace-nowrap tabular-nums"
+        class="font-label mt-1.75 leading-none font-semibold tracking-tight whitespace-nowrap tabular-nums"
       >
         {{ metric.value }}
         <span

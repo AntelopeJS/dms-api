@@ -81,7 +81,7 @@ const {
         <div class="flex min-w-0 grow basis-80 items-center gap-3">
           <ApiMethodBadge :method="route.method" solid class="shrink-0" />
           <div
-            class="text-highlighted text-md flex min-w-0 grow flex-wrap items-center gap-y-1 font-label"
+            class="text-highlighted text-md font-label flex min-w-0 grow flex-wrap items-center gap-y-1"
             :title="readable(path)"
           >
             <template v-for="(segment, index) in segments" :key="index">
@@ -159,7 +159,7 @@ const {
         </div>
       </div>
       <div
-        class="border-default flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t-thin px-4 py-2.5 text-xs"
+        class="border-default border-t-thin flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2.5 text-xs"
       >
         <USwitch
           v-model="useSession"
@@ -188,7 +188,7 @@ const {
           {{ blocker }}
         </span>
         <UTooltip v-if="writes" :text="t('api.tester.writes_hint')">
-          <span class="inline-flex rounded-pill" tabindex="0">
+          <span class="rounded-pill inline-flex" tabindex="0">
             <DmsStatusPill
               tone="warning"
               icon="i-ph-warning"
@@ -264,7 +264,7 @@ const {
                   : t('api.tester.failed')
               "
             />
-            <span class="text-default min-w-0 grow truncate font-label">
+            <span class="text-default font-label min-w-0 grow truncate">
               {{ readable(entry.path) }}
             </span>
             <span
