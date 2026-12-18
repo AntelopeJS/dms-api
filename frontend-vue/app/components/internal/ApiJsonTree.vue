@@ -41,7 +41,7 @@ const leafTone = computed(() => {
 </script>
 
 <template>
-  <div class="font-mono text-xs leading-relaxed">
+  <div class="font-label text-xs leading-relaxed">
     <template v-if="isBranch">
       <UButton
         color="neutral"
@@ -57,7 +57,7 @@ const leafTone = computed(() => {
         </span>
         <span class="text-dimmed">{{ summary }}</span>
       </UButton>
-      <div v-if="open" class="border-default ml-1.5 border-l pl-3">
+      <div v-if="open" class="border-default ml-1.5 border-l-thin pl-3">
         <ApiJsonTree
           v-for="[key, child] in entries"
           :key="key"

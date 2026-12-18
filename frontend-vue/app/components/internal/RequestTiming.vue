@@ -17,7 +17,7 @@ const { t } = useI18n()
     <DmsEyebrowLabel :label="t('api.request.timing')" />
     <template v-if="timing">
       <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <span class="text-highlighted font-mono text-xl font-semibold">
+        <span class="text-highlighted font-label text-xl font-semibold">
           {{ ms(log.responseTimeMs ?? 0) }}
         </span>
         <span
@@ -32,7 +32,7 @@ const { t } = useI18n()
         </span>
       </div>
       <div
-        class="bg-elevated relative my-1 h-2 rounded-full"
+        class="bg-elevated relative my-1 h-2 rounded-pill"
         role="meter"
         :aria-label="t('api.request.meter_label')"
         aria-valuemin="0"
@@ -41,12 +41,12 @@ const { t } = useI18n()
         :aria-valuetext="ms(log.responseTimeMs ?? 0)"
       >
         <div
-          class="h-full rounded-full"
+          class="h-full rounded-pill"
           :class="timing.slow ? 'bg-warning' : 'bg-primary'"
           :style="{ width: `${timing.share}%` }"
         />
         <div
-          class="bg-inverted/60 absolute -inset-y-1 w-0.5 rounded-full"
+          class="bg-inverted/60 absolute -inset-y-1 w-0.5 rounded-pill"
           :style="{ left: `${timing.threshold}%` }"
           aria-hidden="true"
         />
@@ -59,7 +59,7 @@ const { t } = useI18n()
             })
           }}
         </p>
-        <p v-if="log.routeLatency" class="font-mono tabular-nums">
+        <p v-if="log.routeLatency" class="font-label tabular-nums">
           {{
             t(
               'api.request.route_latency',

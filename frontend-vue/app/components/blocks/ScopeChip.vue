@@ -75,7 +75,7 @@ onBeforeUnmount(() =>
       color="neutral"
       variant="outline"
       size="sm"
-      class="font-mono text-xs"
+      class="font-label text-xs"
     />
   </UTooltip>
 </template>

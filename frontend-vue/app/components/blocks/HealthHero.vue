@@ -347,7 +347,7 @@ const metrics = computed<HeroMetric[]>(() => {
     <template v-if="pending && !data">
       <DmsCardPanel :padded="false" class="px-4 py-5.5 sm:px-6.5">
         <div class="flex min-h-20.75 items-center gap-6">
-          <USkeleton class="size-16 rounded-full" />
+          <USkeleton class="size-16 rounded-pill" />
           <div class="flex flex-col gap-2">
             <USkeleton class="h-3 w-28" />
             <USkeleton class="h-7 w-40" />
@@ -413,10 +413,10 @@ const metrics = computed<HeroMetric[]>(() => {
         <li
           v-for="step in 3"
           :key="step"
-          class="border-default rounded-md border px-3 py-2.5"
+          class="border-default rounded-md border-thin px-3 py-2.5"
         >
           <p class="text-highlighted font-medium">
-            <span class="text-primary mr-1 font-mono">{{ step }}</span>
+            <span class="text-primary mr-1 font-label">{{ step }}</span>
             {{ t(`api.health.first_run.step_${step}`) }}
           </p>
           <p class="text-dimmed mt-0.5 text-xs">
@@ -438,7 +438,7 @@ const metrics = computed<HeroMetric[]>(() => {
           <div class="flex shrink-0 items-center gap-4">
             <div
               :class="RING_TEXT[data.verdict]"
-              class="shadow-halo-lg relative grid size-16 shrink-0 place-items-center rounded-full border-[1.5px] border-(--dms-status-line) bg-(--dms-status-tint)"
+              class="shadow-halo-lg relative grid size-16 shrink-0 place-items-center rounded-pill border-[calc(var(--border-width-thin)*1.5)] border-(--dms-status-line) bg-(--dms-status-tint)"
             >
               <UIcon
                 :name="LOOKS[data.verdict].icon"
@@ -446,13 +446,13 @@ const metrics = computed<HeroMetric[]>(() => {
                 aria-hidden="true"
               />
               <span
-                class="shadow-glow absolute top-[3px] right-[3px] size-2.75 rounded-full ring-[2.5px] ring-(--ui-bg)"
+                class="shadow-glow absolute top-0.75 right-0.75 size-2.75 rounded-pill ring-[2.5px] ring-(--ui-bg)"
                 :class="LOOKS[data.verdict].dot"
                 aria-hidden="true"
               >
                 <span
                   v-if="!stale"
-                  class="absolute inset-0 animate-ping rounded-full [animation-duration:1.8s] motion-reduce:hidden"
+                  class="absolute inset-0 animate-ping rounded-pill [animation-duration:1.8s] motion-reduce:hidden"
                   :class="LOOKS[data.verdict].dot"
                 />
               </span>
@@ -467,7 +467,7 @@ const metrics = computed<HeroMetric[]>(() => {
               </p>
               <p
                 v-if="incident || checked"
-                class="text-dimmed mt-1.5 font-mono text-xs"
+                class="text-dimmed mt-1.5 font-label text-xs"
               >
                 <time
                   v-if="incident"
@@ -482,7 +482,7 @@ const metrics = computed<HeroMetric[]>(() => {
             </div>
           </div>
 
-          <div class="border-default hidden self-stretch border-l sm:block" />
+          <div class="border-default hidden self-stretch border-l-thin sm:block" />
 
           <HealthHeroMetrics :metrics="metrics" />
         </div>

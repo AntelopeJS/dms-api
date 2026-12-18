@@ -209,7 +209,7 @@ function exampleOf(value: string | number | boolean | null | undefined) {
         />
         <div
           v-else
-          class="border-default text-muted flex items-start gap-2.5 rounded-lg border px-3.5 py-2.5 text-sm"
+          class="border-default text-muted flex items-start gap-2.5 rounded-lg border-thin px-3.5 py-2.5 text-sm"
         >
           <UIcon
             name="i-ph-question"
@@ -245,13 +245,13 @@ function exampleOf(value: string | number | boolean | null | undefined) {
           >
             {{ t('api.routes.docs.no_body', { days }) }}
           </p>
-          <ul v-else class="divide-default divide-y">
+          <ul v-else class="divide-default divide-y-thin">
             <li
               v-for="field in route.contract.bodyFields"
               :key="field.name"
               class="flex items-center gap-3 py-2"
             >
-              <span class="text-highlighted text-md font-mono">
+              <span class="text-highlighted text-md font-label">
                 {{ field.name }}
               </span>
               <DmsStatusPill
@@ -267,7 +267,7 @@ function exampleOf(value: string | number | boolean | null | undefined) {
               <span class="grow" />
               <span
                 v-if="field.example !== undefined"
-                class="text-dimmed max-w-56 truncate font-mono text-xs"
+                class="text-dimmed max-w-56 truncate font-label text-xs"
                 :title="exampleOf(field.example)"
               >
                 {{
@@ -276,7 +276,7 @@ function exampleOf(value: string | number | boolean | null | undefined) {
                   })
                 }}
               </span>
-              <span class="text-muted font-mono text-xs">
+              <span class="text-muted font-label text-xs">
                 {{ field.types.join(' | ') }}
               </span>
             </li>
@@ -290,11 +290,11 @@ function exampleOf(value: string | number | boolean | null | undefined) {
           <dl v-else class="grid gap-3 text-sm">
             <div v-for="group in parameterGroups" :key="group.where">
               <dt
-                class="text-dimmed text-2xs font-mono tracking-widest uppercase"
+                class="text-dimmed text-2xs font-label tracking-widest uppercase"
               >
                 {{ t(`api.routes.docs.in_${group.where}`) }}
               </dt>
-              <dd class="divide-default mt-1 divide-y">
+              <dd class="divide-default mt-1 divide-y-thin">
                 <div
                   v-for="parameter in group.parameters"
                   :key="parameter.name"
@@ -310,7 +310,7 @@ function exampleOf(value: string | number | boolean | null | undefined) {
                         : parameter.name
                     }}
                   </code>
-                  <span class="text-muted font-mono text-xs">
+                  <span class="text-muted font-label text-xs">
                     {{ parameter.type }}
                   </span>
                   <DmsStatusPill
@@ -325,7 +325,7 @@ function exampleOf(value: string | number | boolean | null | undefined) {
                   </span>
                   <span class="grow" />
                   <span
-                    class="text-dimmed max-w-64 truncate font-mono text-xs"
+                    class="text-dimmed max-w-64 truncate font-label text-xs"
                     :title="parameter.example ?? undefined"
                   >
                     {{
@@ -359,7 +359,7 @@ function exampleOf(value: string | number | boolean | null | undefined) {
           >
             {{ t('api.routes.docs.no_responses', { days }) }}
           </p>
-          <ul v-else class="divide-default divide-y">
+          <ul v-else class="divide-default divide-y-thin">
             <li
               v-for="response in responses"
               :key="response.status"
@@ -374,7 +374,7 @@ function exampleOf(value: string | number | boolean | null | undefined) {
                 <span class="text-highlighted text-sm">
                   {{ response.label }}
                 </span>
-                <span class="text-dimmed text-2xs font-mono">
+                <span class="text-dimmed text-2xs font-label">
                   {{ response.detail }}
                 </span>
                 <span
@@ -384,13 +384,13 @@ function exampleOf(value: string | number | boolean | null | undefined) {
                   :title="other.message"
                 >
                   {{ other.message }}
-                  <span class="text-dimmed text-2xs font-mono">
+                  <span class="text-dimmed text-2xs font-label">
                     × {{ formatCount(other.count, locale) }}
                   </span>
                 </span>
                 <span
                   v-if="response.moreMessages > 0"
-                  class="text-dimmed text-2xs font-mono"
+                  class="text-dimmed text-2xs font-label"
                 >
                   {{
                     t(
@@ -411,14 +411,14 @@ function exampleOf(value: string | number | boolean | null | undefined) {
         >
           <ul
             v-if="route.contract.responseFields.length"
-            class="divide-default mb-3 divide-y"
+            class="divide-default mb-3 divide-y-thin"
           >
             <li
               v-for="field in route.contract.responseFields"
               :key="field.name"
               class="flex items-center gap-3 py-1.5"
             >
-              <span class="text-highlighted font-mono text-xs">
+              <span class="text-highlighted font-label text-xs">
                 {{
                   route.contract.responseKind === 'array'
                     ? `[].${field.name}`
@@ -426,7 +426,7 @@ function exampleOf(value: string | number | boolean | null | undefined) {
                 }}
               </span>
               <span class="grow" />
-              <span class="text-muted font-mono text-xs">
+              <span class="text-muted font-label text-xs">
                 {{ field.types.join(' | ') }}
               </span>
             </li>

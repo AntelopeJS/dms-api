@@ -81,7 +81,7 @@ const {
         <div class="flex min-w-0 grow basis-80 items-center gap-3">
           <ApiMethodBadge :method="route.method" solid class="shrink-0" />
           <div
-            class="text-highlighted text-md flex min-w-0 grow flex-wrap items-center gap-y-1 font-mono"
+            class="text-highlighted text-md flex min-w-0 grow flex-wrap items-center gap-y-1 font-label"
             :title="readable(path)"
           >
             <template v-for="(segment, index) in segments" :key="index">
@@ -159,7 +159,7 @@ const {
         </div>
       </div>
       <div
-        class="border-default flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t px-4 py-2.5 text-xs"
+        class="border-default flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t-thin px-4 py-2.5 text-xs"
       >
         <USwitch
           v-model="useSession"
@@ -188,7 +188,7 @@ const {
           {{ blocker }}
         </span>
         <UTooltip v-if="writes" :text="t('api.tester.writes_hint')">
-          <span class="inline-flex rounded-full" tabindex="0">
+          <span class="inline-flex rounded-pill" tabindex="0">
             <DmsStatusPill
               tone="warning"
               icon="i-ph-warning"
@@ -198,7 +198,7 @@ const {
           </span>
         </UTooltip>
       </div>
-      <div v-if="replayInfo" class="border-default border-t px-4 py-2.5">
+      <div v-if="replayInfo" class="border-default border-t-thin px-4 py-2.5">
         <DmsNoticeBanner
           tone="info"
           size="sm"
@@ -244,7 +244,7 @@ const {
       <p v-if="history.length === 0" class="text-dimmed px-4 py-4 text-sm">
         {{ t('api.tester.history_empty') }}
       </p>
-      <ul v-else class="divide-default divide-y">
+      <ul v-else class="divide-default divide-y-thin">
         <li v-for="entry in history" :key="entry.at">
           <DmsRowButton class="px-4 py-2 text-xs" @click="restore(entry)">
             <ApiMethodBadge :method="entry.method" size="sm" />
@@ -264,7 +264,7 @@ const {
                   : t('api.tester.failed')
               "
             />
-            <span class="text-default min-w-0 grow truncate font-mono">
+            <span class="text-default min-w-0 grow truncate font-label">
               {{ readable(entry.path) }}
             </span>
             <span
@@ -281,14 +281,14 @@ const {
             </span>
             <span
               v-if="entry.result.bodySize"
-              class="text-dimmed text-2xs font-mono"
+              class="text-dimmed text-2xs font-label"
             >
               {{ formatBytes(entry.result.bodySize, locale) }}
             </span>
-            <span class="text-muted text-2xs font-mono">
+            <span class="text-muted text-2xs font-label">
               {{ formatMs(entry.result.durationMs, locale) }}
             </span>
-            <span class="text-dimmed text-2xs font-mono">
+            <span class="text-dimmed text-2xs font-label">
               {{ formatClock(entry.at, dateFormat) }}
             </span>
           </DmsRowButton>
