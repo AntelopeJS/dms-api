@@ -22,7 +22,7 @@ const rest = computed(() => pathSegments(props.path.slice(dimmed.value.length)))
 </script>
 
 <template>
-  <span class="min-w-0 truncate font-label" :title="path">
+  <span class="font-label min-w-0 truncate" :title="path">
     <span v-if="dimmed" class="text-dimmed">{{ dimmed }}</span>
     <template v-for="(segment, index) in rest" :key="index">
       <span v-if="segment.param" class="text-primary">{{ segment.text }}</span>

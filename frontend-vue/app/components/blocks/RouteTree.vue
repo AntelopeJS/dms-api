@@ -370,10 +370,10 @@ const count = (value: number) =>
 
     <div
       id="api-route-list"
-      class="border-default flex min-h-0 flex-1 flex-col @max-5xl:border-t-thin"
+      class="border-default @max-5xl:border-t-thin flex min-h-0 flex-1 flex-col"
       :class="!listOpen && '@max-5xl:hidden'"
     >
-      <div class="border-default flex flex-col gap-2.5 border-b-thin p-3">
+      <div class="border-default border-b-thin flex flex-col gap-2.5 p-3">
         <UInput
           ref="searchInput"
           v-model="search"
@@ -426,7 +426,7 @@ const count = (value: number) =>
       >
         <p
           v-if="healthWindow && routes.length"
-          class="text-dimmed text-2xs px-3 pt-0.5 pb-1.5 font-label"
+          class="text-dimmed text-2xs font-label px-3 pt-0.5 pb-1.5"
         >
           {{ t('api.routes.tree.window', { window: healthWindow }) }}
         </p>
@@ -471,7 +471,7 @@ const count = (value: number) =>
             <UButton
               color="primary"
               variant="link"
-              class="hover:text-primary p-0 align-baseline font-label text-sm font-normal hover:underline"
+              class="hover:text-primary font-label p-0 align-baseline text-sm font-normal hover:underline"
               :label="suggestion"
               @click="search = suggestion"
             />
@@ -501,7 +501,7 @@ const count = (value: number) =>
           >
             <div
               v-if="section.path"
-              class="text-muted hover:text-default flex w-full cursor-pointer items-center gap-1.5 px-3 py-1.5 font-label text-xs select-none"
+              class="text-muted hover:text-default font-label flex w-full cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs select-none"
               @click="toggleFolder(section.path)"
             >
               <UIcon
@@ -543,7 +543,7 @@ const count = (value: number) =>
                 :aria-level="section.path ? 2 : 1"
                 :aria-selected="route.ref === active"
                 :data-route="route.ref"
-                class="group mx-1.5 flex cursor-pointer items-center gap-2 rounded-md border-thin px-2 py-1.5 text-xs transition-colors"
+                class="group border-thin mx-1.5 flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-xs transition-colors"
                 :class="
                   route.ref === active
                     ? 'border-primary/60 bg-primary/10 text-highlighted'
@@ -573,7 +573,7 @@ const count = (value: number) =>
                 />
                 <span
                   v-else
-                  class="mx-1 size-1.5 shrink-0 rounded-pill"
+                  class="rounded-pill mx-1 size-1.5 shrink-0"
                   :class="STATE_DOT[route.state]"
                   role="img"
                   :aria-label="stateLabel(route.state)"

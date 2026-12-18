@@ -32,7 +32,7 @@ const { t } = useI18n()
         </span>
       </div>
       <div
-        class="bg-elevated relative my-1 h-2 rounded-pill"
+        class="bg-elevated rounded-pill relative my-1 h-2"
         role="meter"
         :aria-label="t('api.request.meter_label')"
         aria-valuemin="0"
@@ -41,12 +41,12 @@ const { t } = useI18n()
         :aria-valuetext="ms(log.responseTimeMs ?? 0)"
       >
         <div
-          class="h-full rounded-pill"
+          class="rounded-pill h-full"
           :class="timing.slow ? 'bg-warning' : 'bg-primary'"
           :style="{ width: `${timing.share}%` }"
         />
         <div
-          class="bg-inverted/60 absolute -inset-y-1 w-0.5 rounded-pill"
+          class="bg-inverted/60 rounded-pill absolute -inset-y-1 w-0.5"
           :style="{ left: `${timing.threshold}%` }"
           aria-hidden="true"
         />

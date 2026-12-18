@@ -294,10 +294,13 @@ const dateFormat = useDateFormat()
   <section class="flex flex-col" :aria-busy="pending">
     <header
       v-if="log"
-      class="border-default bg-default sticky top-0 z-10 flex flex-col gap-2.5 border-b-thin"
+      class="border-default bg-default border-b-thin sticky top-0 z-10 flex flex-col gap-2.5"
     >
       <div class="flex min-w-0 items-center gap-1">
-        <bdi class="text-muted min-w-0 truncate font-label text-xs" :title="url">
+        <bdi
+          class="text-muted font-label min-w-0 truncate text-xs"
+          :title="url"
+        >
           {{ url }}
         </bdi>
         <DmsCopyButton :value="url" :aria-label="t('api.request.copy_url')" />
@@ -397,7 +400,9 @@ const dateFormat = useDateFormat()
       <div v-else-if="tab === 'overview'" class="flex flex-col gap-5">
         <section v-if="log.error" class="flex flex-col gap-2">
           <DmsEyebrowLabel :label="t('api.request.error')" />
-          <div class="border-error/40 bg-error/5 rounded-md border-thin px-3 py-2.5">
+          <div
+            class="border-error/40 bg-error/5 border-thin rounded-md px-3 py-2.5"
+          >
             <div class="flex items-start gap-2">
               <p
                 ref="message"
