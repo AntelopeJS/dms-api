@@ -25,6 +25,7 @@ it('registers the blocks the backend pages name, and nothing else', async () => 
   await frontendModule.setup({
     options: { public: {} },
     registerComponent,
+    registerAppWrapper: vi.fn(),
     registerPage: vi.fn(),
     registerDynamicPage: vi.fn(),
     registerLayout: vi.fn(),
