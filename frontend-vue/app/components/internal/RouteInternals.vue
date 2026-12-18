@@ -120,7 +120,7 @@ const PIPELINE_TONE = {
 
   <UCollapsible
     v-if="internalRows.length"
-    class="dms-card overflow-hidden rounded-lg"
+    class="dms-card overflow-hidden rounded-(--dms-radius-card)"
   >
     <template #default="{ open }">
       <UButton
