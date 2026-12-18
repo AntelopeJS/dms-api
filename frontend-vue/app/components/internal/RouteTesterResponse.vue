@@ -59,7 +59,7 @@ const {
     </div>
     <template v-else>
       <div
-        class="border-default flex flex-wrap items-center gap-x-3 gap-y-1 border-b-thin px-4 py-2.5"
+        class="border-default border-b-thin flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5"
       >
         <ApiStatusBadge v-if="result.status" :status="result.status" text />
         <DmsStatusPill
@@ -178,7 +178,7 @@ const {
           </p>
           <div v-else-if="capturedLog" class="flex flex-col gap-3">
             <div
-              class="text-muted flex flex-wrap items-center gap-3 font-label text-xs"
+              class="text-muted font-label flex flex-wrap items-center gap-3 text-xs"
             >
               <ApiStatusBadge :status="capturedLog.statusCode" text size="sm" />
               <span

@@ -209,7 +209,7 @@ function exampleOf(value: string | number | boolean | null | undefined) {
         />
         <div
           v-else
-          class="border-default text-muted flex items-start gap-2.5 rounded-lg border-thin px-3.5 py-2.5 text-sm"
+          class="border-default text-muted border-thin flex items-start gap-2.5 rounded-lg px-3.5 py-2.5 text-sm"
         >
           <UIcon
             name="i-ph-question"
@@ -267,7 +267,7 @@ function exampleOf(value: string | number | boolean | null | undefined) {
               <span class="grow" />
               <span
                 v-if="field.example !== undefined"
-                class="text-dimmed max-w-56 truncate font-label text-xs"
+                class="text-dimmed font-label max-w-56 truncate text-xs"
                 :title="exampleOf(field.example)"
               >
                 {{
@@ -294,7 +294,7 @@ function exampleOf(value: string | number | boolean | null | undefined) {
               >
                 {{ t(`api.routes.docs.in_${group.where}`) }}
               </dt>
-              <dd class="divide-default mt-1 divide-y-thin">
+              <dd class="divide-default divide-y-thin mt-1">
                 <div
                   v-for="parameter in group.parameters"
                   :key="parameter.name"
@@ -325,7 +325,7 @@ function exampleOf(value: string | number | boolean | null | undefined) {
                   </span>
                   <span class="grow" />
                   <span
-                    class="text-dimmed max-w-64 truncate font-label text-xs"
+                    class="text-dimmed font-label max-w-64 truncate text-xs"
                     :title="parameter.example ?? undefined"
                   >
                     {{
@@ -411,7 +411,7 @@ function exampleOf(value: string | number | boolean | null | undefined) {
         >
           <ul
             v-if="route.contract.responseFields.length"
-            class="divide-default mb-3 divide-y-thin"
+            class="divide-default divide-y-thin mb-3"
           >
             <li
               v-for="field in route.contract.responseFields"

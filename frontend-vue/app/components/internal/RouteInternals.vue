@@ -85,12 +85,12 @@ const PIPELINE_TONE = {
         :key="`${step.kind}-${step.name}-${index}`"
         class="flex items-center gap-3 py-1.5"
       >
-        <span class="text-dimmed text-2xs w-5 text-right font-label">
+        <span class="text-dimmed text-2xs font-label w-5 text-right">
           {{ index + 1 }}
         </span>
         <span class="min-w-0 grow">
           <span
-            class="text-highlighted block truncate font-label text-xs"
+            class="text-highlighted font-label block truncate text-xs"
             :class="step.kind === 'handler' && 'text-primary font-semibold'"
           >
             {{ step.name }}

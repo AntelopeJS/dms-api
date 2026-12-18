@@ -32,7 +32,7 @@ const {
 <template>
   <DmsCardPanel :padded="false" class="@container min-w-0">
     <div
-      class="border-default flex flex-wrap items-center gap-x-2 border-b-thin px-3"
+      class="border-default border-b-thin flex flex-wrap items-center gap-x-2 px-3"
     >
       <UTabs
         v-model="tab"
@@ -44,7 +44,7 @@ const {
       />
       <template v-if="modified">
         <span class="text-dimmed inline-flex items-center gap-1.5 text-xs">
-          <span class="bg-warning size-1.5 rounded-pill" aria-hidden="true" />
+          <span class="bg-warning rounded-pill size-1.5" aria-hidden="true" />
           {{ t('api.tester.draft_modified') }}
         </span>
         <UButton
@@ -106,7 +106,7 @@ const {
       >
         <div
           v-if="tab === 'headers' && shownImpliedHeaders.length"
-          class="text-dimmed flex flex-col gap-1 font-label text-xs"
+          class="text-dimmed font-label flex flex-col gap-1 text-xs"
         >
           <span v-for="[name, value] in shownImpliedHeaders" :key="name">
             {{ name }}: {{ value }}
@@ -134,14 +134,14 @@ const {
             <UInput
               v-model="entry.name"
               size="sm"
-              class="w-full font-label @sm:w-2/5"
+              class="font-label w-full @sm:w-2/5"
               :placeholder="t('dms.form.key_value.key')"
               :aria-label="t('dms.form.key_value.key')"
             />
             <UInput
               v-model="entry.value"
               size="sm"
-              class="min-w-0 flex-1 font-label"
+              class="font-label min-w-0 flex-1"
               :placeholder="t('dms.form.key_value.value')"
               :aria-label="t('dms.form.key_value.value')"
               :color="hasRedacted(entry.value) ? 'warning' : undefined"
