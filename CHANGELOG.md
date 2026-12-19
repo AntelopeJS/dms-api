@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.13.1
+
+[compare changes](https://github.com/AntelopeJS/dms-api/compare/v0.13.0...v0.13.1)
+
+### 🏡 Chore
+
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.11.9 ([#242](https://github.com/AntelopeJS/dms-api/pull/242))
+- Design systems that restyle shape, type, shell and charts, with… ([#245](https://github.com/AntelopeJS/dms-api/pull/245))
+- **deps:** Update antelopejs packages (ANT-4121) ([#246](https://github.com/AntelopeJS/dms-api/pull/246))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.13.0
 
 [compare changes](https://github.com/AntelopeJS/dms-api/compare/v0.12.0...v0.13.0)
