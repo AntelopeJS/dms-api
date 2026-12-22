@@ -7,13 +7,15 @@ import {
 import { isString } from "../../guards";
 import { REQUEST_LOG_LIST_MAX_ROWS } from "../../types/constants";
 import {
+  type DeletedMember,
   logsPerPage,
+  mentionsMember,
+  pathWithoutMember,
   PSEUDONYMISED,
   PSEUDONYMISED_PATH,
 } from "./request_log.erasure";
 import {
   ID_PREFIX_END,
-  mentions,
   pathEncoded,
   requestIdPrefix,
 } from "./request_log.search";
@@ -21,9 +23,10 @@ import {
   type RequestLogStatusClass,
   STATUS_CLASS_RANGES,
 } from "./request_log.status";
-import { RequestLog, unmatchedUri } from "../tables/request_log.table";
+import { RequestLog } from "../tables/request_log.table";
 import { normalizeRoutePath } from "../tables/routes_statistics.table";
 
+export { type DeletedMember } from "./request_log.erasure";
 export { pathEncoded, requestIdPrefix } from "./request_log.search";
 export { type RequestLogStatusClass } from "./request_log.status";
 
@@ -585,21 +588,18 @@ export class RequestLogModel {
   }
 
   /**
-   * Keeps the requests that mention a deleted member (`userId` or `email`
-   * anywhere in what is stored, percent-encoded or not) and replaces what
-   * identifies them: the client address and agent, the request id, the
-   * headers, the query, the path parameters, the raw path (back to its route;
-   * a path no route matched is replaced as is its `uri`) and the bodies and
-   * error. The store cannot search inside headers and queries, so the requests
-   * are read here, from `since` when given. Returns the requests changed.
+   * Keeps the requests that mention a deleted member (see
+   * {@link mentionsMember}) and replaces what identifies them: the client
+   * address and agent, the request id, the headers, the query, the path
+   * parameters, the raw path (back to its route; a path no route matched is
+   * replaced as is its `uri`) and the bodies and error. The store cannot search
+   * inside headers and queries, so the requests are read here, from `since`
+   * when given. Returns the requests changed.
    */
   async pseudonymiseMember(
-    userId: string,
-    email: string,
+    member: DeletedMember,
     since?: Date,
   ): Promise<number> {
-    const names = [userId, email].filter((value) => value !== "");
-    if (names.length === 0) return 0;
     const idsByPath = new Map<string | null, string[]>();
     let found = 0;
     const pages = this.events.export({
@@ -608,13 +608,9 @@ export class RequestLogModel {
     });
     for await (const events of pages) {
       for (const event of events) {
-        if (!mentions(JSON.stringify(event), names)) continue;
+        if (!mentionsMember(event, member)) continue;
         found += 1;
-        const { uri, rawPath } = event;
-        const route = uri === unmatchedUri(rawPath) ? null : uri;
-        const path = mentions(route ?? rawPath, names)
-          ? PSEUDONYMISED_PATH
-          : route;
+        const path = pathWithoutMember(event, member);
         const ids = idsByPath.get(path) ?? [];
         ids.push(event._id);
         idsByPath.set(path, ids);

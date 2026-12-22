@@ -40,11 +40,19 @@ import { configErrors } from "./services/settings-form";
 import { SCHEMA_NAME } from "./types/constants";
 import { frontendModule } from "./frontend-module";
 
-/** Pseudonymises the request logs of a deleted member, keeping the rows. */
-export async function onUserDeleted(
-  payload: UserDeletedHookPayload,
-): Promise<void> {
-  await eraseMember(payload.userId, payload.email);
+/** `deletedAt` is absent when the installed DMS is older than the field. */
+type UserDeletion = UserDeletedHookPayload & { deletedAt?: Date };
+
+/**
+ * Pseudonymises the request logs of a deleted member, keeping the rows. The
+ * DMS may run it several times for one member, long after the deletion.
+ */
+export async function onUserDeleted({
+  userId,
+  email,
+  deletedAt = new Date(),
+}: UserDeletion): Promise<void> {
+  await eraseMember({ _id: userId, email, deletedAt });
 }
 
 /**

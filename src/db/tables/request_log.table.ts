@@ -91,6 +91,7 @@ async function savedDays(
   storedIn: { schema: SCHEMA_NAME },
 })
 export class RequestLog extends ProjectEvent {
+  /** When the request was answered: it started `responseTimeMs` earlier. */
   @TimeField()
   declare timestamp: Date;
 
