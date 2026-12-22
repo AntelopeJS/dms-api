@@ -9,7 +9,7 @@ import { GetModel } from "@antelopejs/interface-database-decorators";
 import type { User } from "@antelopejs/interface-dms/auth/db";
 import { AuthUserWithPermission } from "@antelopejs/interface-dms/guards";
 import { getConfig } from "@/config";
-import { RequestLogModel, RouteModel, RouteStatisticsModel } from "@/db";
+import { requestLogs, RouteModel, RouteStatisticsModel } from "@/db";
 import { normalizeRoutePath } from "@/db/tables/routes_statistics.table";
 import { RoutesPage } from "@/pages/routes";
 import { apiOrigin } from "@/services/api-origin";
@@ -49,7 +49,7 @@ import {
 
 function models(): CatalogModels {
   return {
-    logs: GetModel(RequestLogModel),
+    logs: requestLogs,
     stats: GetModel(RouteStatisticsModel),
     routes: GetModel(RouteModel),
   };
@@ -86,7 +86,7 @@ function trafficOf(context: RequestContext): Promise<RouteTraffic> {
  * aside. By the route's method: a HEAD its GET handler served counts.
  */
 async function lastCallBefore(method: string, path: string) {
-  const { results } = await GetModel(RequestLogModel).query({
+  const { results } = await requestLogs.query({
     routeMethod: method,
     uri: normalizeRoutePath(path),
     apiTrafficOnly: true,

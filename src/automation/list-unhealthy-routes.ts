@@ -1,6 +1,5 @@
-import { GetModel } from "@antelopejs/interface-database-decorators";
 import type { ActionType } from "@antelopejs/interface-dms-automation";
-import { RequestLogModel } from "@/db";
+import { requestLogs } from "@/db";
 import { routeLink, routeRef } from "@/services/links";
 import { inScopeRoutes, loadRouteHealth } from "@/services/overview";
 import {
@@ -167,10 +166,7 @@ export const listUnhealthyRoutesAction: ActionType<
   async execute(input) {
     const keys = await activeScopeKeys();
     const checkedAt = new Date();
-    const { routes } = await loadRouteHealth(
-      { logs: GetModel(RequestLogModel) },
-      checkedAt,
-    );
+    const { routes } = await loadRouteHealth({ logs: requestLogs }, checkedAt);
     const listed = unhealthyRoutes(inScopeRoutes(routes, keys), input);
     return {
       routes: listed.slice(0, input.limit ?? DEFAULT_LIMIT),

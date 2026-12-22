@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { once } from "node:events";
 import type { IncomingHttpHeaders } from "node:http";
 import {
   Context,
@@ -12,7 +14,7 @@ import {
 import { Logging } from "@antelopejs/interface-core/logging";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { type DmsApiConfig, getConfig } from "@/config";
-import { RequestLogModel, RouteStatisticsModel } from "@/db";
+import { requestLogs, RouteStatisticsModel, unmatchedUri } from "@/db";
 import type {
   RequestLogError,
   RequestLogSource,
@@ -87,11 +89,25 @@ export class RequestLogCapture extends Controller("/") {
 
   @Monitor("any", "/", HandlerPriority.LOWEST)
   capture(@Context() context: CaptureContext) {
-    void logRejection(
+    const capture = logRejection(
       persistLog(context),
       "[dms-api] request log capture failed:",
-    );
+    ).finally(() => captures.delete(capture));
+    captures.add(capture);
   }
+}
+
+const captures = new Set<Promise<void>>();
+
+const DRAIN_TIMEOUT_MS = 5_000;
+
+/**
+ * Waits for the logs still being stored, 5 seconds at most, so stopping the
+ * project does not lose the last requests it answered.
+ */
+export async function drainCaptures(): Promise<void> {
+  const deadline = AbortSignal.timeout(DRAIN_TIMEOUT_MS);
+  await Promise.race([Promise.all(captures), once(deadline, "abort")]);
 }
 
 /**
@@ -256,7 +272,7 @@ export interface RequestRoute {
   method: string;
   /** Method of the matched route, when it differs from the request's. */
   routeMethod: string | undefined;
-  /** Canonical pattern of the matched route, or the raw path. */
+  /** Canonical pattern of the matched route, or {@link unmatchedUri}. */
   uri: string;
   rawPath: string;
 }
@@ -299,15 +315,19 @@ export function describeThrown(err: RequestContext["error"]): RequestLogError {
 }
 
 /**
- * The stored record. Small fields first: a search reads the path and the
- * error message of every row, and the database walks a document's fields in
- * order to reach them, so they come before the headers and bodies.
+ * The stored record. Its id is random: the request table shows the first
+ * digits of an id and finds the request by them, and the ids the event store
+ * gives share theirs with every request of the same minute. Small fields
+ * first: a search reads the path and the error message of every row, and a
+ * document database walks the fields in order to reach them, so they come
+ * before the headers and bodies.
  */
 function assembleLogRecord(input: LogInputs) {
   const { context, route, request, response } = input;
   const headers = context.rawRequest.headers;
   const thrown = context.error ? describeThrown(context.error) : undefined;
   return {
+    _id: randomUUID(),
     timestamp: new Date(),
     method: route.method,
     uri: route.uri,
@@ -364,7 +384,7 @@ export function resolveRequestRoute(
     method,
     routeMethod:
       handlerMethod && handlerMethod !== method ? handlerMethod : undefined,
-    uri: normalizeRoutePath(matched?.location ?? rawPath),
+    uri: matched ? normalizeRoutePath(matched.location) : unmatchedUri(rawPath),
     rawPath,
   };
 }
@@ -373,7 +393,7 @@ export function resolveRequestRoute(
  * Logs a request the API answered. A matched request always has a start: the
  * capture prefix runs first on every path a handler answers. The Tester's
  * requests are logged, not counted, or each test would weigh in the health
- * and the incidents. Live pages hear of it once stored, to read it back.
+ * and the incidents.
  */
 async function persistLog(context: CaptureContext): Promise<void> {
   const config = getConfig();
@@ -410,23 +430,23 @@ async function persistLog(context: CaptureContext): Promise<void> {
     query: queryToRecord(context.url),
     droppedHeaders,
   });
-  const [id] = await GetModel(RequestLogModel).insert(log);
-  if (id)
-    notifyCaptured(() => ({
-      _id: id,
-      timestamp: log.timestamp,
-      method: log.method,
-      uri: log.uri,
-      statusCode: log.statusCode,
-      responseTimeMs: log.responseTimeMs,
-      errorMessage: log.error?.message ?? null,
-      routeId: log.routeId,
-      routeMethod: log.routeMethod,
-      source: log.source,
-      requestId: log.requestId,
-      responseBodySize: log.responseBodySize,
-    }));
+  await requestLogs.append(log);
+  notifyCaptured(() => ({
+    _id: log._id,
+    timestamp: log.timestamp,
+    method: log.method,
+    uri: log.uri,
+    statusCode: log.statusCode,
+    responseTimeMs: log.responseTimeMs,
+    errorMessage: log.error?.message ?? null,
+    routeId: log.routeId,
+    routeMethod: log.routeMethod,
+    source: log.source,
+    requestId: log.requestId,
+    responseBodySize: log.responseBodySize,
+  }));
   recordLiveRequest({
+    id: log._id,
     timestamp: log.timestamp,
     statusCode,
     tester: source === "tester",

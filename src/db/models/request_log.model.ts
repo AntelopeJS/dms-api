@@ -1,33 +1,25 @@
-import { ValueProxy } from "@antelopejs/interface-database";
-import { BasicDataModel } from "@antelopejs/interface-database-decorators";
 import {
-  MS_PER_MINUTE,
-  REQUEST_LOG_LIST_MAX_ROWS,
-} from "../../types/constants";
+  type EventCondition,
+  type EventMatch,
+  type EventPath,
+  GetEventStream,
+} from "@antelopejs/interface-event-store";
+import { REQUEST_LOG_LIST_MAX_ROWS } from "../../types/constants";
 import {
-  escapeRegex,
   ID_PREFIX_END,
+  mentions,
+  pathEncoded,
   requestIdPrefix,
-  searchPattern,
 } from "./request_log.search";
-
 import {
   type RequestLogStatusClass,
   STATUS_CLASS_RANGES,
 } from "./request_log.status";
-
-export {
-  pathEncoded,
-  requestIdPrefix,
-  searchPattern,
-} from "./request_log.search";
-export { type RequestLogStatusClass } from "./request_log.status";
-import {
-  RequestLog,
-  REQUEST_LOG_ORDER_INDEX,
-  requestLogTableName,
-} from "../tables/request_log.table";
+import { RequestLog, unmatchedUri } from "../tables/request_log.table";
 import { normalizeRoutePath } from "../tables/routes_statistics.table";
+
+export { pathEncoded, requestIdPrefix } from "./request_log.search";
+export { type RequestLogStatusClass } from "./request_log.status";
 
 export interface RequestLogFilters {
   routeId?: string;
@@ -97,12 +89,11 @@ export type RequestLogListItem = Pick<
   | "uri"
   | "rawPath"
   | "statusCode"
-  | "responseTimeMs"
   | "ip"
   | "routeMethod"
   | "source"
   | "requestId"
-> & { errorMessage?: string | null };
+> & { responseTimeMs: number | null; errorMessage?: string | null };
 
 /**
  * A request as the automation nodes hand it on: who called which route, how
@@ -116,13 +107,12 @@ export type RequestLogSummaryRow = Pick<
   | "method"
   | "uri"
   | "statusCode"
-  | "responseTimeMs"
   | "routeId"
   | "routeMethod"
   | "source"
   | "requestId"
   | "responseBodySize"
-> & { errorMessage?: string | null };
+> & { responseTimeMs: number | null; errorMessage?: string | null };
 
 /** One page of summaries, newest first. */
 export interface RequestLogSummaryPage {
@@ -172,126 +162,336 @@ export interface RequestLogStatusCount {
   requests: number;
 }
 
-const SECONDS_PER_MINUTE = MS_PER_MINUTE / 1000;
-
 const DEFAULT_LIMIT = 50;
 /** `source` of a request the console's Tester sent. */
 const TESTER_SOURCE = "tester";
 const CURSOR_SEPARATOR = "|";
 const PSEUDONYMISED_PATH = "[pseudonymised]";
 
-const anyOf = (any: ValueProxy<boolean>, next: ValueProxy<boolean>) =>
-  any.or(next);
+const SAMPLES_PER_PAGE = 5000;
+const LOGS_WITH_BODIES_PER_PAGE = 200;
+const REWRITE_BATCH = 500;
 
-interface LogCursor {
-  timestamp: Date;
-  id: string;
+/** Requests sent in one append, and whether the store took them. */
+interface LogBatch {
+  logs: RequestLog[];
+  stored: Promise<boolean>;
 }
 
-/** A cursor {@link logCursor} wrote, or undefined. */
-function decodeCursor(raw?: string): LogCursor | undefined {
-  if (!raw) return undefined;
-  const separator = raw.indexOf(CURSOR_SEPARATOR);
-  if (separator < 0) return undefined;
-  const timestamp = new Date(raw.slice(0, separator));
-  const id = raw.slice(separator + 1);
-  if (Number.isNaN(+timestamp) || id === "") return undefined;
-  return { timestamp, id };
-}
+type LogMatch = EventMatch<RequestLog>;
+type LogCondition = EventCondition<EventPath<RequestLog>>;
+
+const SUMMARY_FIELDS = [
+  "timestamp",
+  "method",
+  "uri",
+  "statusCode",
+  "responseTimeMs",
+  "error.message",
+  "routeId",
+  "routeMethod",
+  "source",
+  "requestId",
+  "responseBodySize",
+] as const;
+
+const LIST_FIELDS = [
+  "timestamp",
+  "method",
+  "uri",
+  "rawPath",
+  "statusCode",
+  "responseTimeMs",
+  "error.message",
+  "ip",
+  "routeMethod",
+  "source",
+  "requestId",
+] as const;
+
+const SAMPLE_FIELDS = [
+  "timestamp",
+  "routeMethod",
+  "method",
+  "uri",
+  "statusCode",
+  "responseTimeMs",
+  "error.message",
+] as const;
 
 /** Largest page {@link RequestLogModel.query} will return, scoped or not. */
 export const REQUEST_LOG_MAX_LIMIT = 200;
 
-/** The cursor of a log: listings resume past it, newest first. */
-function logCursor(log: Pick<RequestLog, "_id" | "timestamp">): string {
-  return `${log.timestamp.toISOString()}${CURSOR_SEPARATOR}${log._id}`;
+/** A cursor {@link cursorText} wrote, or undefined. */
+function decodeCursor(raw?: string) {
+  if (!raw) return undefined;
+  const separator = raw.indexOf(CURSOR_SEPARATOR);
+  if (separator < 0) return undefined;
+  const time = new Date(raw.slice(0, separator));
+  const id = raw.slice(separator + 1);
+  if (Number.isNaN(+time) || id === "") return undefined;
+  return { time, id };
 }
 
-function paginate<Row extends Pick<RequestLog, "_id" | "timestamp">>(
-  results: Row[],
-  limit: number,
-) {
-  if (results.length > limit) {
-    const trimmed = results.slice(0, limit);
-    return {
-      results: trimmed,
-      nextCursor: logCursor(trimmed[trimmed.length - 1]),
-    };
+function cursorText(next: { time: Date; id: string } | undefined) {
+  return next
+    ? `${next.time.toISOString()}${CURSOR_SEPARATOR}${next.id}`
+    : null;
+}
+
+function asRow<
+  Event extends {
+    responseTimeMs?: number | null;
+    error?: { message: string };
+  },
+>({ error, ...event }: Event) {
+  return {
+    ...event,
+    responseTimeMs: event.responseTimeMs ?? null,
+    errorMessage: error?.message ?? null,
+  };
+}
+
+function reachesMethod(method: string): LogCondition {
+  return {
+    any: [
+      { field: "routeMethod", op: "eq", value: method },
+      {
+        all: [
+          { field: "routeMethod", op: "eq", value: null },
+          { field: "method", op: "eq", value: method },
+        ],
+      },
+    ],
+  };
+}
+
+/**
+ * The route is one of the `METHOD:uri` keys. A condition of the read, not a
+ * filter after it: pages then count scoped rows, and one can never come back
+ * short, or empty with a cursor, because other traffic crowded it out.
+ */
+function reachesRoute(routeKeys: readonly string[]): LogCondition {
+  const uris = new Map<string, string[]>();
+  for (const key of routeKeys) {
+    const separator = key.indexOf(":");
+    const method = key.slice(0, separator);
+    const known = uris.get(method) ?? [];
+    known.push(key.slice(separator + 1));
+    uris.set(method, known);
   }
-  return { results, nextCursor: null };
+  return {
+    any: [...uris].map(([method, value]) => ({
+      all: [reachesMethod(method), { field: "uri", op: "in", value }],
+    })),
+  };
 }
 
-export class RequestLogModel extends BasicDataModel(
-  RequestLog,
-  requestLogTableName,
-) {
+/**
+ * A request id, or its first digits, is looked up as a range of ids. Any
+ * other search reads the path, as typed or as stored percent-encoded, and the
+ * error message of every request of the period.
+ */
+function* searchConditions(search: string): Generator<LogCondition> {
+  const prefix = requestIdPrefix(search);
+  if (prefix) {
+    yield { field: "_id", op: "gte", value: prefix };
+    yield { field: "_id", op: "lt", value: `${prefix}${ID_PREFIX_END}` };
+    return;
+  }
+  yield {
+    any: [...new Set([search, pathEncoded(search)])].flatMap(
+      (value): LogCondition[] => [
+        { field: "rawPath", op: "contains", value },
+        { field: "error.message", op: "contains", value },
+      ],
+    ),
+  };
+}
+
+function* statusConditions(
+  filters: RequestLogFilters,
+): Generator<LogCondition> {
+  const { statusClass, statusMin, statusMax, slowThresholdMs } = filters;
+  if (statusClass) {
+    const { min, max } = STATUS_CLASS_RANGES[statusClass];
+    yield { field: "statusCode", op: "gte", value: min };
+    if (max !== undefined) yield { field: "statusCode", op: "lt", value: max };
+  }
+  if (statusMin !== undefined) {
+    yield { field: "statusCode", op: "gte", value: statusMin };
+  }
+  if (statusMax !== undefined) {
+    yield { field: "statusCode", op: "lte", value: statusMax };
+  }
+  if (slowThresholdMs !== undefined) {
+    yield { field: "responseTimeMs", op: "gte", value: slowThresholdMs };
+  }
+}
+
+function* conditionsOf(filters: RequestLogFilters): Generator<LogCondition> {
+  const { routeId, uri, method, methods, routeMethod, rawPath } = filters;
+  if (filters.apiTrafficOnly) yield { field: "source", op: "eq", value: null };
+  if (filters.testerOnly) {
+    yield { field: "source", op: "eq", value: TESTER_SOURCE };
+  }
+  if (routeId) yield { field: "routeId", op: "eq", value: routeId };
+  if (uri) yield { field: "uri", op: "eq", value: normalizeRoutePath(uri) };
+  if (method) yield { field: "method", op: "eq", value: method.toUpperCase() };
+  if (methods) {
+    const value = methods.map((each) => each.toUpperCase());
+    yield { field: "method", op: "in", value };
+  }
+  if (routeMethod) yield reachesMethod(routeMethod.toUpperCase());
+  if (rawPath) yield { field: "rawPath", op: "eq", value: rawPath };
+  if (filters.requestId) {
+    yield { field: "requestId", op: "eq", value: filters.requestId };
+  }
+  if (filters.errorMessage) {
+    const value = filters.errorMessage;
+    yield { field: "error.message", op: "contains", value };
+  }
+  if (filters.routeKeys) yield reachesRoute(filters.routeKeys);
+  if (filters.search) yield* searchConditions(filters.search);
+  yield* statusConditions(filters);
+}
+
+function matchOf(filters: RequestLogFilters): LogMatch {
+  return {
+    from: filters.since,
+    to: filters.until,
+    filter: [...conditionsOf(filters)],
+  };
+}
+
+function pageOf(filters: RequestLogFilters) {
+  return {
+    ...matchOf(filters),
+    after: decodeCursor(filters.cursor),
+    limit: Math.min(filters.limit ?? DEFAULT_LIMIT, REQUEST_LOG_MAX_LIMIT),
+  };
+}
+
+const PSEUDONYMISED = {
+  ip: "",
+  userAgent: "",
+  requestId: "",
+  requestHeaders: {},
+  query: {},
+  pathParams: {},
+  requestBody: "",
+  requestBodyOmitted: "pseudonymised",
+  responseHeaders: {},
+  responseBody: "",
+  responseBodyOmitted: "pseudonymised",
+  error: { message: "" },
+} as const;
+
+/** The logged requests, read and written through the project's event store. */
+export class RequestLogModel {
+  private get events() {
+    return GetEventStream(RequestLog);
+  }
+
+  /** The last append sent, which the next one waits for. */
+  private lastAppend: Promise<unknown> = Promise.resolve();
+  private nextBatch?: LogBatch;
+
+  /**
+   * Stores one request, with the others that came while the last append ran: a
+   * store may take 200 ms per append, whatever it holds. A store may refuse a
+   * whole batch for one of its requests, so each is then sent again alone. The
+   * request is readable within a few seconds, not at once: what must be told
+   * about it is told from `log` itself.
+   */
+  async append(log: RequestLog): Promise<void> {
+    this.nextBatch ??= this.openBatch();
+    const { logs, stored } = this.nextBatch;
+    logs.push(log);
+    if (!(await stored)) await this.events.append([log]);
+  }
+
+  private openBatch(): LogBatch {
+    const logs: RequestLog[] = [];
+    const stored = this.lastAppend
+      .then(() => {
+        this.nextBatch = undefined;
+        return this.events.append(logs);
+      })
+      .then(
+        () => true,
+        () => false,
+      );
+    this.lastAppend = stored;
+    return { logs, stored };
+  }
+
+  /** One request in full. */
+  async get(id: string): Promise<RequestLog | undefined> {
+    const { events } = await this.events.read({
+      filter: [{ field: "_id", op: "eq", value: id }],
+      limit: 1,
+    });
+    return events[0];
+  }
+
   async query(filters: RequestLogFilters): Promise<RequestLogPage> {
-    const limit = Math.min(
-      filters.limit ?? DEFAULT_LIMIT,
-      REQUEST_LOG_MAX_LIMIT,
-    );
-    const q = this.applyFilters(
-      this.table.orderBy(REQUEST_LOG_ORDER_INDEX, "desc"),
-      filters,
-    );
-    const results = await q.slice(0, limit + 1).run();
-    return paginate(results, limit);
+    const { events, next } = await this.events.read(pageOf(filters));
+    return { results: events, nextCursor: cursorText(next) };
   }
 
   /**
-   * The page {@link query} returns, as summaries: the projection runs in the
-   * database, so headers and bodies never leave it.
+   * The page {@link query} returns, as summaries: read without the headers and
+   * the bodies.
    */
   async querySummary(
     filters: RequestLogFilters,
   ): Promise<RequestLogSummaryPage> {
-    const limit = Math.min(
-      filters.limit ?? DEFAULT_LIMIT,
-      REQUEST_LOG_MAX_LIMIT,
-    );
-    const ordered = this.applyFilters(
-      this.table.orderBy(REQUEST_LOG_ORDER_INDEX, "desc"),
-      filters,
-    );
-    const results = await this.summaryItems(ordered.slice(0, limit + 1));
-    return paginate(results, limit);
+    const { events, next } = await this.events.read({
+      ...pageOf(filters),
+      fields: SUMMARY_FIELDS,
+    });
+    return { results: events.map(asRow), nextCursor: cursorText(next) };
   }
 
   /** One request by its id, as a summary. */
   async summaryById(id: string): Promise<RequestLogSummaryRow | undefined> {
-    const [row] = await this.summaryItems(
-      this.table.filter((doc) => doc.key("_id").eq(id)).slice(0, 1),
-    );
-    return row;
+    const { events } = await this.events.read({
+      filter: [{ field: "_id", op: "eq", value: id }],
+      limit: 1,
+      fields: SUMMARY_FIELDS,
+    });
+    return events.map(asRow)[0];
   }
 
   /**
    * One page of the rows matching `filters`, by offset, with their total:
    * what a table view over the logs pages through, and counts its tabs with. The DMS table loads more rows by asking for a larger page from
    * the first row, so the page goes up to `REQUEST_LOG_LIST_MAX_ROWS`. A
-   * limit of 0 asks for the total alone: a slice of 0 rows would read as "no
-   * limit" to the database.
+   * limit of 0 asks for the total alone.
    */
   async list(
     filters: RequestLogFilters,
     options: RequestLogListOptions,
   ): Promise<RequestLogListPage> {
+    const match = matchOf(filters);
     const limit = Math.min(
       options.limit ?? DEFAULT_LIMIT,
       REQUEST_LOG_LIST_MAX_ROWS,
     );
-    const offset = Math.max(0, options.offset ?? 0);
-    const sortKey = options.sortKey ?? "timestamp";
-    const index = sortKey === "timestamp" ? REQUEST_LOG_ORDER_INDEX : sortKey;
-    const ordered = this.applyFilters(
-      this.table.orderBy(index, options.sortDirection ?? "desc"),
-      filters,
-    );
-    const [results, total] = await Promise.all([
-      limit > 0 ? this.listItems(ordered.slice(offset, offset + limit)) : [],
-      this.applyFilters(this.table, filters).count().run(),
+    const [page, total] = await Promise.all([
+      limit > 0
+        ? this.events.read({
+            ...match,
+            sort: { field: options.sortKey, direction: options.sortDirection },
+            offset: Math.max(0, options.offset ?? 0),
+            limit,
+            fields: LIST_FIELDS,
+          })
+        : undefined,
+      this.events.count(match),
     ]);
-    return { results, total };
+    return { results: page?.events.map(asRow) ?? [], total };
   }
 
   /**
@@ -300,333 +500,116 @@ export class RequestLogModel extends BasicDataModel(
    * RequestLogSource).
    */
   async samples(filters: RequestLogFilters): Promise<RequestLogSample[]> {
-    return this.applyFilters(this.table, { ...filters, apiTrafficOnly: true })
-      .map((doc) => ({
-        timestamp: doc.key("timestamp"),
-        method: doc.key("routeMethod").default(doc.key("method")),
-        uri: doc.key("uri"),
-        statusCode: doc.key("statusCode"),
-        responseTimeMs: doc.key("responseTimeMs"),
-        errorMessage: doc.key("error").default(null).key("message"),
-      }))
-      .run();
+    const samples: RequestLogSample[] = [];
+    const pages = this.events.export({
+      ...matchOf({ ...filters, apiTrafficOnly: true }),
+      fields: SAMPLE_FIELDS,
+      pageSize: SAMPLES_PER_PAGE,
+    });
+    for await (const events of pages) {
+      for (const event of events) {
+        samples.push({
+          timestamp: event.timestamp,
+          method: event.routeMethod ?? event.method,
+          uri: event.uri,
+          statusCode: event.statusCode,
+          responseTimeMs: event.responseTimeMs ?? null,
+          errorMessage: event.error?.message,
+        });
+      }
+    }
+    return samples;
   }
 
   /**
-   * The rows matching `filters`, counted by the database per route, minute
-   * and status code: what a count over days reads instead of every row. The
+   * The rows matching `filters`, counted by the store per route, minute and
+   * status code: what a count over days reads instead of every row. The
    * Tester's requests are left out, as in `samples`.
    */
   async statusCounts(
     filters: RequestLogFilters,
   ): Promise<RequestLogStatusCount[]> {
-    const groups = await this.applyFilters(this.table, {
-      ...filters,
-      apiTrafficOnly: true,
-    })
-      .map((doc) => ({
-        call: {
-          method: doc.key("routeMethod").default(doc.key("method")),
-          uri: doc.key("uri"),
-          minute: doc.key("timestamp").epoch().div(SECONDS_PER_MINUTE).floor(),
-          statusCode: doc.key("statusCode"),
-        },
-      }))
-      .group("call", (calls, call) => ({ call, requests: calls.count() }))
-      .run();
-    return groups.map(({ call, requests }) => ({
-      ...call,
-      minute: call.minute * MS_PER_MINUTE,
-      requests,
-    }));
-  }
-
-  private summaryItems(rows: this["table"]): Promise<RequestLogSummaryRow[]> {
-    return rows
-      .map((doc) => ({
-        _id: doc.key("_id"),
-        timestamp: doc.key("timestamp"),
-        method: doc.key("method"),
-        uri: doc.key("uri"),
-        statusCode: doc.key("statusCode"),
-        responseTimeMs: doc.key("responseTimeMs"),
-        errorMessage: doc.key("error").default(null).key("message"),
-        routeId: doc.key("routeId"),
-        routeMethod: doc.key("routeMethod"),
-        source: doc.key("source"),
-        requestId: doc.key("requestId"),
-        responseBodySize: doc.key("responseBodySize"),
-      }))
-      .run();
-  }
-
-  private listItems(rows: this["table"]): Promise<RequestLogListItem[]> {
-    return rows
-      .map((doc) => ({
-        _id: doc.key("_id"),
-        timestamp: doc.key("timestamp"),
-        method: doc.key("method"),
-        uri: doc.key("uri"),
-        rawPath: doc.key("rawPath"),
-        statusCode: doc.key("statusCode"),
-        responseTimeMs: doc.key("responseTimeMs"),
-        errorMessage: doc.key("error").default(null).key("message"),
-        ip: doc.key("ip"),
-        routeMethod: doc.key("routeMethod"),
-        source: doc.key("source"),
-        requestId: doc.key("requestId"),
-      }))
-      .run();
-  }
-
-  private applyFilters(
-    q: this["table"],
-    filters: RequestLogFilters,
-  ): this["table"] {
-    return this.applyStatusFilters(
-      this.applySearch(this.applyScalarFilters(q, filters), filters),
-      filters,
-    );
+    const groups = await this.events.aggregate({
+      ...matchOf({ ...filters, apiTrafficOnly: true }),
+      groupBy: {
+        routeMethod: "routeMethod",
+        method: "method",
+        uri: "uri",
+        minute: { every: "minute" },
+        statusCode: "statusCode",
+      },
+      measures: { requests: "count" },
+    });
+    const counts = new Map<string, RequestLogStatusCount>();
+    for (const group of groups) {
+      const method = group.routeMethod ?? group.method ?? "";
+      const uri = group.uri ?? "";
+      const minute = group.minute.getTime();
+      const statusCode = group.statusCode ?? 0;
+      const key = `${method} ${minute} ${statusCode} ${uri}`;
+      const known = counts.get(key);
+      if (known) known.requests += group.requests;
+      else {
+        const { requests } = group;
+        counts.set(key, { method, uri, minute, statusCode, requests });
+      }
+    }
+    return [...counts.values()];
   }
 
   /**
-   * `filters` other than the search and the status, as query predicates. The
-   * scope rebuilds the `METHOD:uri` key inside the query so the scope is a
-   * database predicate, not a post-filter: pagination then counts scoped rows,
-   * and a page can never come back short (or empty with a cursor) because
-   * unscoped traffic crowded the raw window out. The method is the route's: a
-   * HEAD served by the GET handler is in the GET route's scope.
+   * Keeps the requests that mention a deleted member (`userId` or `email`
+   * anywhere in what is stored, percent-encoded or not) and replaces what
+   * identifies them: the client address and agent, the request id, the
+   * headers, the query, the path parameters, the raw path (back to its route;
+   * a path no route matched is replaced as is its `uri`) and the bodies and
+   * error. The store cannot search inside headers and queries, so the requests
+   * are read here, from `since` when given. Returns the requests changed.
    */
-  private applyScalarFilters(
-    q: this["table"],
-    filters: RequestLogFilters,
-  ): this["table"] {
-    const cursor = decodeCursor(filters.cursor);
-    if (cursor) {
-      q = q.filter((doc) =>
-        doc
-          .key("timestamp")
-          .lt(cursor.timestamp)
-          .or(
-            doc
-              .key("timestamp")
-              .eq(cursor.timestamp)
-              .and(doc.key("_id").lt(cursor.id)),
-          ),
-      );
+  async pseudonymiseMember(
+    userId: string,
+    email: string,
+    since?: Date,
+  ): Promise<number> {
+    const names = [userId, email].filter((value) => value !== "");
+    if (names.length === 0) return 0;
+    const idsByPath = new Map<string | null, string[]>();
+    let found = 0;
+    const pages = this.events.export({
+      from: since,
+      pageSize: LOGS_WITH_BODIES_PER_PAGE,
+    });
+    for await (const events of pages) {
+      for (const event of events) {
+        if (!mentions(JSON.stringify(event), names)) continue;
+        found += 1;
+        const { uri, rawPath } = event;
+        const route = uri === unmatchedUri(rawPath) ? null : uri;
+        const path = mentions(route ?? rawPath, names)
+          ? PSEUDONYMISED_PATH
+          : route;
+        const ids = idsByPath.get(path) ?? [];
+        ids.push(event._id);
+        idsByPath.set(path, ids);
+      }
     }
-    const since = filters.since;
-    if (since) {
-      q = q.filter((doc) => doc.key("timestamp").ge(since));
+    for (const [path, ids] of idsByPath) {
+      const set = {
+        ...PSEUDONYMISED,
+        ...(path !== null && { rawPath: path }),
+        ...(path === PSEUDONYMISED_PATH && { uri: path }),
+      };
+      for (let start = 0; start < ids.length; start += REWRITE_BATCH) {
+        const value = ids.slice(start, start + REWRITE_BATCH);
+        await this.events.rewrite({
+          filter: [{ field: "_id", op: "in", value }],
+          set,
+        });
+      }
     }
-    const until = filters.until;
-    if (until) {
-      q = q.filter((doc) => doc.key("timestamp").lt(until));
-    }
-    if (filters.apiTrafficOnly) {
-      q = q.filter((doc) => doc.key("source").default("").eq(""));
-    }
-    if (filters.testerOnly) {
-      q = q.filter((doc) => doc.key("source").default("").eq(TESTER_SOURCE));
-    }
-    const routeId = filters.routeId;
-    if (routeId) {
-      q = q.filter((doc) => doc.key("routeId").eq(routeId));
-    }
-    if (filters.uri) {
-      const uri = normalizeRoutePath(filters.uri);
-      q = q.filter((doc) => doc.key("uri").eq(uri));
-    }
-    if (filters.method) {
-      const method = filters.method.toUpperCase();
-      q = q.filter((doc) => doc.key("method").eq(method));
-    }
-    if (filters.methods) {
-      const methods = filters.methods.map((method) => method.toUpperCase());
-      q = q.filter((doc) =>
-        ValueProxy.constant(methods).includes(doc.key("method").cast<string>()),
-      );
-    }
-    if (filters.routeMethod) {
-      const method = filters.routeMethod.toUpperCase();
-      q = q.filter((doc) =>
-        doc.key("routeMethod").default(doc.key("method")).eq(method),
-      );
-    }
-    const rawPath = filters.rawPath;
-    if (rawPath) {
-      q = q.filter((doc) => doc.key("rawPath").eq(rawPath));
-    }
-    const requestId = filters.requestId;
-    if (requestId) {
-      q = q.filter((doc) => doc.key("requestId").eq(requestId));
-    }
-    if (filters.errorMessage) {
-      const pattern = `(?i)${escapeRegex(filters.errorMessage)}`;
-      q = q.filter((doc) =>
-        doc
-          .key("error")
-          .default(null)
-          .key("message")
-          .default("")
-          .match(pattern),
-      );
-    }
-    const routeKeys = filters.routeKeys;
-    if (routeKeys) {
-      q = q.filter((doc) =>
-        ValueProxy.constant(routeKeys).includes(
-          doc
-            .key("routeMethod")
-            .default(doc.key("method"))
-            .cast<string>()
-            .concat(":")
-            .concat(doc.key("uri")),
-        ),
-      );
-    }
-    return q;
-  }
-
-  /**
-   * A request id, or its first digits, is looked up on the `_id` index. Any
-   * other search scans the rows for the path (as typed or as stored,
-   * percent-encoded) and the error message: the database cannot use an
-   * index for a substring, so the period filter is what keeps it short.
-   */
-  private applySearch(
-    q: this["table"],
-    filters: RequestLogFilters,
-  ): this["table"] {
-    if (!filters.search) return q;
-    const prefix = requestIdPrefix(filters.search);
-    if (prefix) {
-      return q.filter((doc) =>
-        doc
-          .key("_id")
-          .ge(prefix)
-          .and(doc.key("_id").lt(`${prefix}${ID_PREFIX_END}`)),
-      );
-    }
-    const pattern = searchPattern(filters.search);
-    return q.filter((doc) =>
-      doc
-        .key("rawPath")
-        .match(pattern)
-        .or(
-          doc
-            .key("error")
-            .default(null)
-            .key("message")
-            .default("")
-            .match(pattern),
-        ),
-    );
-  }
-
-  private applyStatusFilters(
-    q: this["table"],
-    filters: RequestLogFilters,
-  ): this["table"] {
-    if (filters.statusClass) {
-      const { min, max } = STATUS_CLASS_RANGES[filters.statusClass];
-      q = q.filter((doc) => {
-        const lower = doc.key("statusCode").ge(min);
-        return max === undefined
-          ? lower
-          : lower.and(doc.key("statusCode").lt(max));
-      });
-    }
-    const statusMin = filters.statusMin;
-    if (statusMin !== undefined) {
-      q = q.filter((doc) => doc.key("statusCode").ge(statusMin));
-    }
-    const statusMax = filters.statusMax;
-    if (statusMax !== undefined) {
-      q = q.filter((doc) => doc.key("statusCode").le(statusMax));
-    }
-    const slowThresholdMs = filters.slowThresholdMs;
-    if (slowThresholdMs !== undefined) {
-      q = q.filter((doc) => doc.key("responseTimeMs").ge(slowThresholdMs));
-    }
-    return q;
-  }
-
-  async deleteOlderThan(cutoff: Date): Promise<number> {
-    return this.table
-      .filter((doc) => doc.key("timestamp").lt(cutoff))
-      .delete()
-      .run();
-  }
-
-  /**
-   * Keeps the rows that mention a deleted member (`userId` or `email` in the
-   * path, the request id, the agent, a header or query key or value, a body
-   * or the error) and replaces what identifies them: the client address and
-   * agent, the request id, the headers, the query, the path parameters, the
-   * raw path (back to its route; a path no route matched is replaced as is
-   * its `uri`) and the bodies and error. A query parameter repeated in the
-   * URL is stored as a list, and each of its values is searched. Returns the
-   * rows kept.
-   */
-  async pseudonymiseMember(userId: string, email: string): Promise<number> {
-    const patterns = [userId, email]
-      .filter((value) => value !== "")
-      .map((value) => searchPattern(value));
-    if (patterns.length === 0) return 0;
-    const names = (text: ValueProxy<string>) =>
-      patterns.map((pattern) => text.match(pattern)).reduce(anyOf);
-    const namesInList = (list: ValueProxy<string[]>) =>
-      list
-        .filter((item) => names(item))
-        .isempty()
-        .not();
-    const isList = (value: ValueProxy<string | string[]>) =>
-      value.match("^").not();
-    const namesInValue = (value: ValueProxy<string | string[]>) =>
-      names(value.cast()).or(isList(value).and(namesInList(value.cast())));
-    const namesInMap = (map: ValueProxy<Record<string, string | string[]>>) =>
-      namesInList(map.keys<Record<string, string>>().cast<string[]>()).or(
-        map.values().filter(namesInValue).isempty().not(),
-      );
-    const mentions = (doc: ValueProxy<RequestLog>) =>
-      [
-        names(doc.key("rawPath")),
-        names(doc.key("uri")),
-        names(doc.key("requestId").default("")),
-        names(doc.key("userAgent").default("")),
-        names(doc.key("requestBody").default("")),
-        names(doc.key("responseBody").default("")),
-        names(doc.key("error").default(null).key("message").default("")),
-        namesInMap(doc.key("query").default({})),
-        namesInMap(doc.key("requestHeaders").default({})),
-        namesInMap(doc.key("responseHeaders").default({})),
-      ].reduce(anyOf);
-    const pseudonymised = await this.table
-      .filter(mentions)
-      .update((doc) => ({
-        rawPath: doc.key("uri"),
-        ip: "",
-        userAgent: "",
-        requestId: "",
-        requestHeaders: {},
-        query: {},
-        pathParams: {},
-        requestBody: "",
-        requestBodyOmitted: "pseudonymised" as const,
-        responseHeaders: {},
-        responseBody: "",
-        responseBodyOmitted: "pseudonymised" as const,
-        error: { message: "" },
-      }))
-      .run();
-    await this.table
-      .filter((doc) => names(doc.key("uri")))
-      .update({
-        uri: PSEUDONYMISED_PATH,
-        rawPath: PSEUDONYMISED_PATH,
-      })
-      .run();
-    return pseudonymised;
+    return found;
   }
 }
+
+/** The one {@link RequestLogModel}: caches tell their source by identity. */
+export const requestLogs = new RequestLogModel();

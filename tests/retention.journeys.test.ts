@@ -87,7 +87,20 @@ async function assertLoweringARetentionTellsWhatTheNextPruneDeletes(
   expect.soft(over.status, "367 days is refused").toBe(400);
 }
 
-async function assertTheHourlyPruneDeletesWhatTheRetentionPassed(
+/** The days `GET /fx/ok` has statistics of, oldest first. */
+async function statisticsDays(dms: Dms): Promise<number[]> {
+  const stats = await readDocuments(
+    dms,
+    "dms-api__routes_statistics",
+    statisticsSchema,
+    { _id: "GET:/fx/ok" },
+  );
+  return (stats[0]?.statistics ?? [])
+    .map((entry) => entry.day)
+    .toSorted((left, right) => left - right);
+}
+
+async function assertThePrunesDeleteWhatTheRetentionPassed(
   dms: Dms,
 ): Promise<void> {
   await dms.saveSettings({
@@ -130,15 +143,13 @@ async function assertTheHourlyPruneDeletesWhatTheRetentionPassed(
     ...previous,
     NODE_OPTIONS: `--require ${CLOCK}`,
     VERIFY_API_CLOCK_OFFSET_MS: String(offset),
+    VERIFY_API_APPLY_RETENTIONS: "1",
   };
   try {
     await dms.restart();
     const deadline = Date.now() + PRUNE_DEADLINE_MS;
-    let after = before;
-    while (Date.now() < deadline && after > 5) {
+    while (Date.now() < deadline && (await statisticsDays(dms)).length > 1)
       await sleep(PRUNE_POLL_MS);
-      after = (await seeded()).length;
-    }
     await sleep(PRUNE_SETTLE_MS);
   } finally {
     dms.backend.extraEnv = previous;
@@ -148,15 +159,7 @@ async function assertTheHourlyPruneDeletesWhatTheRetentionPassed(
       Math.round((Date.now() - row.timestamp.getTime()) / MS_PER_DAY),
     )
     .toSorted((left, right) => left - right);
-  const stats = await readDocuments(
-    dms,
-    "dms-api__routes_statistics",
-    statisticsSchema,
-    { _id: "GET:/fx/ok" },
-  );
-  const days = (stats[0]?.statistics ?? [])
-    .map((entry) => entry.day)
-    .toSorted((left, right) => left - right);
+  const days = await statisticsDays(dms);
   expect
     .soft(
       figures(impact),
@@ -178,6 +181,6 @@ async function assertTheHourlyPruneDeletesWhatTheRetentionPassed(
 describe("retention", () => {
   test("lowering-a-retention-tells-what-the-next-prune-deletes", ({ dms }) =>
     assertLoweringARetentionTellsWhatTheNextPruneDeletes(dms));
-  test("the-hourly-prune-deletes-what-the-retention-passed", ({ dms }) =>
-    assertTheHourlyPruneDeletesWhatTheRetentionPassed(dms));
+  test("the-prunes-delete-what-the-retention-passed", ({ dms }) =>
+    assertThePrunesDeleteWhatTheRetentionPassed(dms));
 });

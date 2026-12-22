@@ -3,7 +3,7 @@ import type {
   RequestLogFilters,
   RequestLogSample,
 } from "@/db/models/request_log.model";
-import { MS_PER_DAY } from "@/types";
+import { LATE_LOG_MS, MS_PER_DAY } from "@/types";
 import { aggregateMemo } from "./aggregate-cache";
 import { scopeRouteKey } from "./scope";
 import { CACHE_QUANTUM_MS, pinnedNow, type TimeRange } from "./window";
@@ -84,13 +84,6 @@ export function rangeKey(range: TimeRange): string {
   return `${range.from.getTime()}:${range.to.getTime()}`;
 }
 
-/**
- * The end of the last day scanned is read again on the next scan: a request
- * is stored a moment after its timestamp, so the rows just before the end of
- * a scan may land after it.
- */
-const RESCAN_TAIL_MS = 30_000;
-
 /** A rolling range last scanned, what the next scan of it extends. */
 interface RollingScan {
   model: SampleSource;
@@ -104,7 +97,8 @@ interface RollingScan {
  * rolling range when it holds its start: its clock moves every few seconds
  * and a page in live mode asks again as often, so rather than reading the
  * whole range again, the previous one is kept, its start trimmed, and only
- * its last {@link RESCAN_TAIL_MS} and what came after are read.
+ * its last {@link LATE_LOG_MS}, where late rows may have appeared since, and
+ * what came after are read.
  */
 async function extendScan(
   previous: RollingScan | undefined,
@@ -118,11 +112,11 @@ async function extendScan(
     previous.model !== model ||
     previous.from > from ||
     previous.to > range.to.getTime() ||
-    previous.to - RESCAN_TAIL_MS <= from
+    previous.to - LATE_LOG_MS <= from
   ) {
     return scanSamples(model, range, filters);
   }
-  const tail = previous.to - RESCAN_TAIL_MS;
+  const tail = previous.to - LATE_LOG_MS;
   const kept = slice(previous.set, { from: range.from, to: new Date(tail) });
   const fresh = await scanSamples(
     model,

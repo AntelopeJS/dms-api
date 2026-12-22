@@ -12,7 +12,7 @@ import type { User } from "@antelopejs/interface-dms/auth/db";
 import { AuthUserWithPermission } from "@antelopejs/interface-dms/guards";
 import {
   ApiSettingsModel,
-  RequestLogModel,
+  requestLogs,
   RouteModel,
   RouteStatisticsModel,
 } from "@/db";
@@ -100,7 +100,7 @@ export class SettingsController extends Controller("/api/monitoring/settings") {
   }
 
   /**
-   * What the next hourly prune deletes once a retention field is set to
+   * What the next prune deletes once a retention field is set to
    * `days`: the days of data older than that, and the requests they hold.
    * The retention fields show it under a lowered value, and in the
    * confirmation asked before saving it.
@@ -130,7 +130,7 @@ export class SettingsController extends Controller("/api/monitoring/settings") {
     );
     return field === SETTINGS_FIELDS.statsRetention
       ? statisticsRetentionImpact(GetModel(RouteStatisticsModel), days)
-      : logRetentionImpact(GetModel(RequestLogModel), days);
+      : logRetentionImpact(requestLogs, days);
   }
 
   /**

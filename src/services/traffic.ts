@@ -6,8 +6,8 @@ import type {
 import type { RouteStatistics } from "@/db/tables/routes_statistics.table";
 import { createMemo } from "@/memo";
 import { isNumber } from "@/guards";
-import type { DayStatistics } from "@/types";
-import { aggregateMemo } from "./aggregate-cache";
+import { type DayStatistics, LATE_LOG_MS } from "@/types";
+import { aggregateMemo, CACHE_TTL_MS } from "./aggregate-cache";
 import { scopeRouteKey } from "./scope";
 import {
   emptyHistogram,
@@ -266,8 +266,8 @@ const dayProfiles = aggregateMemo<DayProfile | null>();
 const rollups = aggregateMemo<RouteStatistics[]>();
 const windowTraffics = aggregateMemo<WindowTraffic>();
 
-/** A past day does not change: its profile is kept for hours. */
-const PROFILE_TTL_MS = 6 * 60 * 60 * 1000;
+/** A past day does not change: what is read of it is kept for hours. */
+const PAST_DAY_TTL_MS = 6 * 60 * 60 * 1000;
 
 function startOfDay(timestamp: number): number {
   const date = new Date(timestamp);
@@ -279,6 +279,15 @@ function nextDay(dayStart: number): number {
   const date = new Date(dayStart);
   date.setDate(date.getDate() + 1);
   return date.getTime();
+}
+
+/**
+ * How long what is read of the day starting at `dayStart` is kept. A day that
+ * just ended may still get its last requests, so it is read again soon.
+ */
+function pastDayTtl(dayStart: number): number {
+  const settledAt = nextDay(dayStart) + LATE_LOG_MS;
+  return Date.now() < settledAt ? CACHE_TTL_MS : PAST_DAY_TTL_MS;
 }
 
 /**
@@ -315,7 +324,7 @@ function dayProfile(
       }
       return profile;
     },
-    PROFILE_TTL_MS,
+    pastDayTtl(dayStart),
   );
 }
 
@@ -336,7 +345,7 @@ type DayCounts = Map<string, MinuteCount[]>;
  * Bounded by the longest log retention the histogram reads.
  */
 const MAX_COUNTED_DAYS = 400;
-const countedDays = createMemo<DayCounts>(MAX_COUNTED_DAYS, PROFILE_TTL_MS);
+const countedDays = createMemo<DayCounts>(MAX_COUNTED_DAYS, PAST_DAY_TTL_MS);
 
 /** Forget the counted days: for tests, with the aggregate cache. */
 export function forgetDayCounts(): void {
@@ -394,13 +403,16 @@ function countStatuses(rows: RequestLogStatusCount[]): DayCounts {
  * is left of it.
  */
 function dayCounts(model: CountSource, dayStart: number): Promise<DayCounts> {
-  return countedDays.cached(`${dayStart}`, async () =>
-    countStatuses(
-      await model.statusCounts({
-        since: new Date(dayStart),
-        until: new Date(nextDay(dayStart)),
-      }),
-    ),
+  return countedDays.cached(
+    `${dayStart}`,
+    async () =>
+      countStatuses(
+        await model.statusCounts({
+          since: new Date(dayStart),
+          until: new Date(nextDay(dayStart)),
+        }),
+      ),
+    pastDayTtl(dayStart),
   );
 }
 

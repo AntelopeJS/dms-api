@@ -16,9 +16,9 @@ export const journeys = guarded([
       await openPage(tab, "/modules/api/settings");
       await tab.fill({ role: "spinbutton", name: "Request logs (days)" }, "7");
       await tab.press("Tab");
-      await ctx.verify("the field", [tab.shows(/The next hourly prune deletes 13 days of request logs \(3 requests\)\./), tab.shows(/Unsaved changes · Retention/)]);
+      await ctx.verify("the field", [tab.shows(/The next nightly prune deletes 13 days of request logs \(3 requests\)\./), tab.shows(/Unsaved changes · Retention/)]);
       await tab.click({ role: "button", name: "Save changes" });
-      await ctx.verify("the confirmation", [tab.shows(/Delete stored data\?/), tab.shows(/A lower retention deletes the data older than it at the next hourly prune\. This cannot be undone\./), tab.shows(/Request logs: 30 → 7 days\s+≈ 3 requests/)]);
+      await ctx.verify("the confirmation", [tab.shows(/Delete stored data\?/), tab.shows(/A lower retention deletes the data older than it at the next prune, every hour for statistics and every night for request logs\. This cannot be undone\./), tab.shows(/Request logs: 30 → 7 days\s+≈ 3 requests/)]);
       await tab.click({ role: "button", name: "Cancel" });
       const kept = await mon(ctx, "after Cancel", "/settings");
       await tab.click({ role: "button", name: "Save changes" });

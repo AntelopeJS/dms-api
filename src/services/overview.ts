@@ -2,7 +2,12 @@ import type { ActivityFeedItem } from "@antelopejs/interface-dms/base/activity-f
 import type { TopListItem } from "@antelopejs/interface-dms/base/top-list-card";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { getConfig } from "@/config";
-import { RequestLogModel, RouteModel, RouteStatisticsModel } from "@/db";
+import {
+  type RequestLogModel,
+  requestLogs,
+  RouteModel,
+  RouteStatisticsModel,
+} from "@/db";
 import type { RequestLogSample } from "@/db/models/request_log.model";
 import { MS_PER_MINUTE } from "@/types";
 import { aggregateMemo } from "./aggregate-cache";
@@ -368,7 +373,7 @@ export async function getHealth(
 /** The models the Overview reads, as the module bound them. */
 export function overviewModels(): OverviewModels {
   return {
-    logs: GetModel(RequestLogModel),
+    logs: requestLogs,
     stats: GetModel(RouteStatisticsModel),
     routes: GetModel(RouteModel),
   };

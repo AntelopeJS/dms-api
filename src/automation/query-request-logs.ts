@@ -1,13 +1,12 @@
-import { GetModel } from "@antelopejs/interface-database-decorators";
 import type { ActionType } from "@antelopejs/interface-dms-automation";
-import { RequestLogModel } from "@/db";
+import { requestLogs } from "@/db";
 import {
   REQUEST_LOG_MAX_LIMIT,
   type RequestLogFilters,
   type RequestLogStatusClass,
 } from "@/db/models/request_log.model";
 import { queryRequestSummariesScoped } from "@/services/request-log/read";
-import { REQUEST_ID_MAX_LENGTH } from "@/types";
+import { REQUEST_ID_MAX_LENGTH, UNMATCHED_URI_MAX_LENGTH } from "@/types";
 import { fieldHint, nodeText, titledProperties } from "./i18n";
 import {
   DATE_TIME,
@@ -93,7 +92,7 @@ export const queryRequestLogsAction: ActionType<
       route: routeRefInput(fieldHint(NODE, "route")),
       uri: {
         type: "string",
-        maxLength: 2048,
+        maxLength: UNMATCHED_URI_MAX_LENGTH,
         description: fieldHint(NODE, "uri"),
       },
       method: { type: "string", enum: [...HTTP_METHODS] },
@@ -139,11 +138,7 @@ export const queryRequestLogsAction: ActionType<
   async execute(input) {
     const filters = requestLogFilters(input);
     const keys = await activeScopeKeys();
-    const page = await queryRequestSummariesScoped(
-      GetModel(RequestLogModel),
-      filters,
-      keys,
-    );
+    const page = await queryRequestSummariesScoped(requestLogs, filters, keys);
     return {
       results: page.results.map(requestSummary),
       nextCursor: page.nextCursor,

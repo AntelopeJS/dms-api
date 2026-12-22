@@ -1,7 +1,6 @@
 import { Logging } from "@antelopejs/interface-core/logging";
-import { GetModel } from "@antelopejs/interface-database-decorators";
 import type { TriggerType } from "@antelopejs/interface-dms-automation";
-import { RequestLogModel } from "@/db";
+import { requestLogs } from "@/db";
 import { routeLink, routeRef } from "@/services/links";
 import { loadRouteHealth } from "@/services/overview";
 import type { RouteHealthState } from "@/services/route-health";
@@ -111,7 +110,7 @@ export interface RouteHealthSnapshot {
 /** The routes' health over the last 24 h under the saved scope. */
 async function readRouteHealth(): Promise<RouteHealthSnapshot> {
   const keys = await activeScopeKeys();
-  const { routes } = await loadRouteHealth({ logs: GetModel(RequestLogModel) });
+  const { routes } = await loadRouteHealth({ logs: requestLogs });
   return { keys, routes };
 }
 
