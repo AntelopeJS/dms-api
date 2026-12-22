@@ -104,7 +104,7 @@ export function getRouteLatency(
     );
     const firstDay = new Date(since).setHours(0, 0, 0, 0);
     const [rollup, slow] = await Promise.all([
-      sources.stats.getByRoute(route.method, route.uri),
+      sources.stats.getByRoute(route.method, route.uri, firstDay),
       sources.logs.list(
         {
           routeMethod: route.method,

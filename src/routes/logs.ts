@@ -9,7 +9,7 @@ import { GetModel } from "@antelopejs/interface-database-decorators";
 import type { User } from "@antelopejs/interface-dms/auth/db";
 import { AuthUserWithPermission } from "@antelopejs/interface-dms/guards";
 import { getConfig } from "@/config";
-import { requestLogs, RouteModel, RouteStatisticsModel } from "@/db";
+import { requestLogs, RouteModel, routeStatistics } from "@/db";
 import { type RequestLog, unmatchedUri } from "@/db/tables/request_log.table";
 import { LogsPage } from "@/pages/logs";
 import { OverviewPage } from "@/pages/overview";
@@ -139,7 +139,7 @@ async function logDetail(id: string, table: LogTable) {
     /** What the duration compares to: the route's usual, over its last days. */
     routeLatency: route
       ? await getRouteLatency(
-          { stats: GetModel(RouteStatisticsModel), logs: requestLogs },
+          { stats: routeStatistics, logs: requestLogs },
           { method, uri: log.uri },
           slowThresholdMs,
         )

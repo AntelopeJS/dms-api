@@ -3,10 +3,9 @@ import type {
   RequestLogSample,
   RequestLogStatusCount,
 } from "@/db/models/request_log.model";
-import type { RouteStatistics } from "@/db/tables/routes_statistics.table";
 import { createMemo } from "@/memo";
 import { isNumber } from "@/guards";
-import { type DayStatistics, LATE_LOG_MS } from "@/types";
+import { type DayStatistics, LATE_LOG_MS, type RouteStatistics } from "@/types";
 import { aggregateMemo, CACHE_TTL_MS } from "./aggregate-cache";
 import { scopeRouteKey } from "./scope";
 import {

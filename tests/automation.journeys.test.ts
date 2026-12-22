@@ -21,7 +21,7 @@ import {
   verdictSchema,
 } from "./helpers/automation";
 import { type Dms, FIXTURE_ROUTES, test } from "./helpers/dms";
-import { seedLogs, seedStatistics } from "./helpers/seed";
+import { seedLogs, seedStatistics, statisticsCopied } from "./helpers/seed";
 
 async function assertWithoutTheAutomationModuleTheRegistrationIsASilentNoOp(
   dms: Dms,
@@ -210,7 +210,9 @@ async function assertGetApiHealthRestrictsItsBreakdownToTheLastDays(
     daysAgo: 0,
     requests: 6,
   });
+  const from = dms.backend.logSize();
   await dms.withEnv(WITH_NODES, async () => {
+    await statisticsCopied(dms, from);
     const health = async (input: { days?: number }) =>
       healthSchema.parse((await dms.runAction(HEALTH, input)).body);
     const everything = await health({});

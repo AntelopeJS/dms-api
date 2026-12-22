@@ -2,6 +2,7 @@ import {
   EventField,
   Filterable,
   ProjectEvent,
+  RegisterEventRollup,
   RegisterEventStream,
   TimeField,
 } from "@antelopejs/interface-event-store";
@@ -69,15 +70,15 @@ export function unmatchedUri(rawPath: string): string {
 }
 
 /**
- * How long a request is kept: the saved setting, else the module's
- * configuration. Read from the database each time, since the instance that
- * applies the retention may not be the one the setting was saved on.
+ * A retention in days: the saved setting, else the module's configuration.
+ * Read from the database each time, since the instance that applies the
+ * retention may not be the one the setting was saved on.
  */
-async function readRetention() {
+async function savedDays(
+  setting: "requestLogRetention" | "statisticsLifetime",
+): Promise<number> {
   const saved = await GetModel(ApiSettingsModel).getSingleton();
-  const kept =
-    saved?.requestLogRetention ?? getBaseConfig().requestLogRetention;
-  return { days: kept / MS_PER_DAY };
+  return (saved?.[setting] ?? getBaseConfig()[setting]) / MS_PER_DAY;
 }
 
 /**
@@ -86,7 +87,7 @@ async function readRetention() {
  * the event store, so a store built on the database reads that table's rows.
  */
 @RegisterEventStream("request_log", {
-  retention: readRetention,
+  retention: async () => ({ days: await savedDays("requestLogRetention") }),
   storedIn: { schema: SCHEMA_NAME },
 })
 export class RequestLog extends ProjectEvent {
@@ -132,6 +133,19 @@ export class RequestLog extends ProjectEvent {
   @Filterable()
   @EventField("string")
   declare requestId?: string;
+
+  /**
+   * The route the statistics count the request on, as `getRouteStatsKey`
+   * writes it. Absent when they leave it out: no route matched, its duration
+   * was not measured, or it has a `source`. Absent too on a request logged by a
+   * version that counted it in the `routes_statistics` table.
+   */
+  @EventField("string")
+  declare countedRoute?: string;
+
+  /** The local midnight that starts the day of `timestamp`, with `countedRoute`. */
+  @EventField("date")
+  declare countedDay?: Date;
 
   @EventField("json")
   declare pathParams: Record<string, string>;
@@ -200,3 +214,65 @@ export class RequestLog extends ProjectEvent {
   @EventField("string")
   declare userAgent?: string;
 }
+
+/** Counts the requests that took at least `from` and less than `under` ms. */
+function took(from: number, under: number) {
+  return {
+    count: [
+      { field: "responseTimeMs", op: "gte", value: from },
+      { field: "responseTimeMs", op: "lt", value: under },
+    ],
+  } as const;
+}
+
+/**
+ * How many days a statistics day may be stored before its own start. Its local
+ * midnight is up to a day from the midnight UTC its row is stored under, and a
+ * restored day is stored one day earlier still.
+ */
+const STORED_AHEAD_DAYS = 3;
+
+/**
+ * The statistics of each route per local day, which outlive the requests. The
+ * event store refuses a changed or removed figure: declare another rollup
+ * instead.
+ */
+export const RouteDays = RegisterEventRollup(RequestLog, "route_days", {
+  every: "day",
+  groupBy: { route: "countedRoute", day: "countedDay" },
+  figures: {
+    calls: "count",
+    clientErrors: {
+      count: [
+        { field: "statusCode", op: "gte", value: 400 },
+        { field: "statusCode", op: "lt", value: 500 },
+      ],
+    },
+    serverErrors: { count: [{ field: "statusCode", op: "gte", value: 500 }] },
+    timed: { count: [{ field: "responseTimeMs", op: "ne", value: null }] },
+    totalMs: { sum: "responseTimeMs" },
+    minMs: { min: "responseTimeMs" },
+    maxMs: { max: "responseTimeMs" },
+    under5: took(0, 5),
+    under10: took(5, 10),
+    under25: took(10, 25),
+    under50: took(25, 50),
+    under75: took(50, 75),
+    under100: took(75, 100),
+    under150: took(100, 150),
+    under200: took(150, 200),
+    under300: took(200, 300),
+    under500: took(300, 500),
+    under750: took(500, 750),
+    under1000: took(750, 1000),
+    under1500: took(1000, 1500),
+    under2000: took(1500, 2000),
+    under3000: took(2000, 3000),
+    under5000: took(3000, 5000),
+    under10000: took(5000, 10000),
+    slowest: { count: [{ field: "responseTimeMs", op: "gte", value: 10000 }] },
+  },
+  retention: async () => ({
+    days: (await savedDays("statisticsLifetime")) + STORED_AHEAD_DAYS,
+  }),
+});

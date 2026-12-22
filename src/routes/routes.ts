@@ -9,7 +9,7 @@ import { GetModel } from "@antelopejs/interface-database-decorators";
 import type { User } from "@antelopejs/interface-dms/auth/db";
 import { AuthUserWithPermission } from "@antelopejs/interface-dms/guards";
 import { getConfig } from "@/config";
-import { requestLogs, RouteModel, RouteStatisticsModel } from "@/db";
+import { requestLogs, RouteModel, routeStatistics } from "@/db";
 import { normalizeRoutePath } from "@/db/tables/routes_statistics.table";
 import { RoutesPage } from "@/pages/routes";
 import { apiOrigin } from "@/services/api-origin";
@@ -50,7 +50,7 @@ import {
 function models(): CatalogModels {
   return {
     logs: requestLogs,
-    stats: GetModel(RouteStatisticsModel),
+    stats: routeStatistics,
     routes: GetModel(RouteModel),
   };
 }

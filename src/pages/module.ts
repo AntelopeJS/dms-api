@@ -8,7 +8,7 @@ import {
   type ModuleStatus,
   RegisterModule,
 } from "@antelopejs/interface-dms/page";
-import { requestLogs, RouteModel, RouteStatisticsModel } from "@/db";
+import { requestLogs, RouteModel, routeStatistics } from "@/db";
 import { getHealth } from "@/services/overview";
 import { countRoutes } from "@/services/route-catalog";
 import { getScopedRouteKeys } from "@/services/scope";
@@ -50,7 +50,7 @@ async function currentHealth() {
   return getHealth(
     {
       logs: requestLogs,
-      stats: GetModel(RouteStatisticsModel),
+      stats: routeStatistics,
       routes,
     },
     keys,

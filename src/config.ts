@@ -9,7 +9,7 @@ import {
 /**
  * The statistics retentions the Settings page offers, in days. 30 keeps the
  * 30D preset but not the period before it, so its comparison is empty; 60
- * keeps both; 90 leaves room for the hour-by-hour prune and is the default.
+ * keeps both; 90 is the default.
  */
 export const STATISTICS_LIFETIME_DAY_CHOICES = [30, 60, 90] as const;
 

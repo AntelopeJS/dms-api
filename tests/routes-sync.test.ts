@@ -5,22 +5,11 @@ import {
   ListModules,
   type ModuleInfo,
 } from "@antelopejs/interface-core/modules";
-import {
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DeepPartial } from "@antelopejs/interface-database-decorators";
 import type { Route } from "@/db/tables/routes.table";
 import {
-  getRouteStatsKey,
-  routesStatisticsTableName,
-} from "@/db/tables/routes_statistics.table";
-import {
+  backdateRoutes,
   ensureRoutesSynced,
   type RoutesStore,
   type StatisticsSource,
@@ -29,7 +18,6 @@ import {
 import { isString } from "@/guards";
 import { emptyHistogram } from "@/services/statistics-utils";
 import type { DayStatistics } from "@/types";
-import { serveTable } from "./helpers/database";
 import {
   registerRoutes,
   routeHandler,
@@ -53,8 +41,6 @@ ImplementInterface(
     GetModuleInfo: () => Promise.resolve(SHOP_MODULE),
   },
 );
-
-beforeAll(() => serveTable(routesStatisticsTableName, []));
 
 afterEach(unregisterRoutes);
 
@@ -168,11 +154,9 @@ function stats(
     getAll: () =>
       Promise.resolve(
         rows.map((row) => ({
-          _id: getRouteStatsKey(row.method, row.uri),
           method: row.method,
           uri: row.uri,
           statistics: row.days.map(oneCall),
-          revision: "r1",
         })),
       ),
   };
@@ -189,7 +173,7 @@ beforeEach(() => {
 
 describe("syncRoutes", () => {
   it("stores routes under their canonical path", async () => {
-    await syncRoutes(store, SHOP_ROUTES, stats([]));
+    await syncRoutes(store, SHOP_ROUTES);
     expect(
       [...routes.rows.values()].map((r) => `${r.method} ${r.uri}`),
     ).toEqual(["GET /api/orders", "POST /api/orders"]);
@@ -197,8 +181,8 @@ describe("syncRoutes", () => {
 
   it("writes one row per route when two replicas sync on an empty table", async () => {
     await Promise.all([
-      syncRoutes(store, SHOP_ROUTES, stats([])),
-      syncRoutes(store, SHOP_ROUTES, stats([])),
+      syncRoutes(store, SHOP_ROUTES),
+      syncRoutes(store, SHOP_ROUTES),
     ]);
     expect(
       [...routes.rows.values()].map((r) => `${r.method} ${r.uri}`),
@@ -207,16 +191,18 @@ describe("syncRoutes", () => {
 
   it("still reports an insert that failed for another reason", async () => {
     routes.insert = () => Promise.reject(new Error("storage failed"));
-    await expect(syncRoutes(store, SHOP_ROUTES, stats([]))).rejects.toThrow(
+    await expect(syncRoutes(store, SHOP_ROUTES)).rejects.toThrow(
       "storage failed",
     );
   });
+});
 
+describe("backdateRoutes", () => {
   it("dates a route from its first recorded call", async () => {
     const firstCall = NOW - 60 * DAY;
-    await syncRoutes(
+    await syncRoutes(store, SHOP_ROUTES);
+    await backdateRoutes(
       store,
-      SHOP_ROUTES,
       stats([
         { method: "GET", uri: "/api/orders/", days: [NOW - DAY, firstCall] },
       ]),
@@ -234,7 +220,7 @@ describe("ensureRoutesSynced", () => {
       routeHandler("get", "/api/orders/"),
       routeHandler("post", "/api/orders/"),
     );
-    await syncRoutes(store, getRegisteredRoutes(), stats([]));
+    await syncRoutes(store, getRegisteredRoutes());
     const getAll = vi.spyOn(routes, "getAll");
     await ensureRoutesSynced(store);
     expect(getAll).not.toHaveBeenCalled();

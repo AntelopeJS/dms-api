@@ -1,6 +1,11 @@
 import { describe, expect } from "vitest";
 import { z } from "zod";
-import { TRIGGER_PATH, WITH_NODES } from "./helpers/automation";
+import {
+  HEALTH,
+  healthSchema,
+  TRIGGER_PATH,
+  WITH_NODES,
+} from "./helpers/automation";
 import { type Dms, type Fields, test } from "./helpers/dms";
 import { readDocuments, seedRouteWatch } from "./helpers/seed";
 
@@ -31,24 +36,14 @@ const loggedSchema = z.object({
   uri: z.string(),
 });
 const watchSchema = z.object({ revision: z.string() });
-const statisticsSchema = z.object({
-  statistics: z.array(z.object({ requestsCount: z.number() })),
-});
 
-/** Calls of GET /fx/ok in its day statistics, once the capture wrote at least one, for 15 seconds at most. */
+/** The calls today's statistics count, once they count at least one, for 15 seconds at most. */
 async function countedCalls(dms: Dms): Promise<number> {
   const deadline = Date.now() + 15_000;
   for (;;) {
-    const rows = await readDocuments(
-      dms,
-      "dms-api__routes_statistics",
-      statisticsSchema,
-      { _id: "GET:/fx/ok" },
-    );
-    const total = rows
-      .flatMap((row) => row.statistics)
-      .reduce((sum, day) => sum + day.requestsCount, 0);
-    if (total > 0 || Date.now() > deadline) return total;
+    const answer = await dms.runAction(HEALTH, {});
+    const { callsToday } = healthSchema.parse(answer.body);
+    if (callsToday > 0 || Date.now() > deadline) return callsToday;
     await new Promise((done) => setTimeout(done, 500));
   }
 }

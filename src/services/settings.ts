@@ -15,7 +15,7 @@ import { isRouteScope, type RouteScope } from "./scope";
  * the route scope plus numeric overrides of the code-level config. On load
  * (module start) and on every save, the numeric overrides are pushed into
  * the config layer (`applyConfigOverrides`) so every existing `getConfig()`
- * call site — capture middleware, prune crons, aggregations — picks them up
+ * call site — capture middleware, aggregations — picks them up
  * without knowing about the DB. The scope is cached here for synchronous
  * access from the read endpoints.
  *

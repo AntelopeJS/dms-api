@@ -1,6 +1,5 @@
 import type { RequestLogModel, RouteStatisticsModel } from "@/db";
-import type { RouteStatistics } from "@/db/tables/routes_statistics.table";
-import type { DayStatistics } from "@/types";
+import type { DayStatistics, RouteStatistics } from "@/types";
 import { MS_PER_DAY } from "@/types";
 import { loadRouteHealth } from "./overview";
 import type { RouteState } from "./route-health";

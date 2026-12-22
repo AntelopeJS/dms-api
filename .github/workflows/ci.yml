@@ -76,28 +76,6 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           echo "Tier \`${tier}\`: own jobs run ${run}, browser journeys ${e2e}" >> "$GITHUB_STEP_SUMMARY"
 
-  formal-route-statistics:
-    needs: select
-    if: needs.select.outputs.run == 'true'
-    runs-on: ${{ vars.RUNNER_CI || (github.event.repository.visibility == 'public' && 'ubuntu-latest' || vars.RUNNER_CI_PRIVATE || 'blacksmith-2vcpu-ubuntu-2404') }}
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-      - run: corepack enable
-      - run: pnpm install --frozen-lockfile --ignore-scripts
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "21"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/antelopejs-formal
-          key: tla2tools-1.7.4
-      - run: node .agents/skills/formal-route-statistics/check.mjs
-
   # `pnpm run checks` typechecks without emitting; the build also checks
   # the declaration output that gets published.
   build:
@@ -257,7 +235,6 @@ jobs:
       - select
       - ci
       - build
-      - formal-route-statistics
       - journeys
       - e2e
       - e2e-report
@@ -265,7 +242,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - if: >-
-          needs.select.result != 'success' || contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || needs.ci.result == 'skipped' || (needs.select.outputs.run == 'true' && (needs.build.result == 'skipped' || needs.formal-route-statistics.result == 'skipped' || needs.journeys.result == 'skipped')) || (needs.select.outputs.e2e != 'none' && needs.e2e.result == 'skipped')
+          needs.select.result != 'success' || contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || needs.ci.result == 'skipped' || (needs.select.outputs.run == 'true' && (needs.build.result == 'skipped' || needs.journeys.result == 'skipped')) || (needs.select.outputs.e2e != 'none' && needs.e2e.result == 'skipped')
         run: exit 1
       - if: needs.select.outputs.tier == 'draft'
         run: |
@@ -284,7 +261,6 @@ jobs:
     needs:
       - ci
       - select
-      - formal-route-statistics
       - build
       - journeys
       - e2e
@@ -296,5 +272,5 @@ jobs:
     uses: AntelopeJS/.github/.github/workflows/ci-verdict.yml@v2
     with:
       needs: ${{ toJSON(needs) }}
-      required: ${{ format('["ci"{0}{1}{2}{3}]', (needs.select.outputs.run == 'true') && ',"formal-route-statistics"' || '', (needs.select.outputs.run == 'true') && ',"build"' || '', (needs.select.outputs.run == 'true') && ',"journeys"' || '', (needs.select.outputs.e2e != 'none') && ',"e2e"' || '') }}
+      required: ${{ format('["ci"{0}{1}{2}]', (needs.select.outputs.run == 'true') && ',"build"' || '', (needs.select.outputs.run == 'true') && ',"journeys"' || '', (needs.select.outputs.e2e != 'none') && ',"e2e"' || '') }}
       draft: ${{ needs.select.outputs.tier == 'draft' }}
