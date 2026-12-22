@@ -1,9 +1,13 @@
+import { ImplementInterface } from "@antelopejs/interface-core";
 import type { UserDeletedHookPayload } from "@antelopejs/interface-dms/hooks";
+import { internal } from "@antelopejs/interface-event-store";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { requestLogs } from "@/db";
 import type { RequestLog } from "@/db/tables/request_log.table";
 import { onUserDeleted } from "@/index";
 import { resolveRequestRoute } from "@/services/request-log/capture";
+import { resumeErasures } from "@/services/request-log/erasure";
+import { serveTable } from "./helpers/database";
 import { serveEvents } from "./helpers/events";
 
 const MEMBER: UserDeletedHookPayload = {
@@ -64,8 +68,11 @@ const LOGS = {
   },
 } satisfies Record<string, Partial<RequestLog>>;
 
-beforeEach(() => {
+let recorded: ReadonlyMap<string, object>;
+
+beforeEach(async () => {
   vi.useFakeTimers({ now: new Date("2026-12-22T10:00:00.000Z") });
+  recorded = await serveTable("member_erasures");
 });
 
 afterEach(() => {
@@ -89,4 +96,20 @@ it("leaves no trace of a deleted member in the stored logs, those readable 5 sec
   expect(text).not.toContain("jane.doe");
   expect(stored.map(({ _id }) => _id)).toEqual(Object.keys(LOGS));
   expect(stored.at(-1)).toEqual(untouched);
+  expect(recorded.size).toBe(0);
+});
+
+it("finishes later the erasure of a deleted member that the event store cut", async () => {
+  const logs = [logged("url", LOGS.url)];
+  ImplementInterface(
+    { read: internal.read },
+    { read: () => Promise.reject(new Error("the store stopped")) },
+  );
+  await expect(onUserDeleted(MEMBER)).rejects.toThrow("the store stopped");
+
+  const stored = serveEvents(logs);
+  await resumeErasures();
+
+  expect(JSON.stringify(stored)).not.toContain(MEMBER.userId);
+  expect(recorded.size).toBe(0);
 });

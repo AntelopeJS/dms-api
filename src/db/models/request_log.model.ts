@@ -7,6 +7,11 @@ import {
 import { isString } from "../../guards";
 import { REQUEST_LOG_LIST_MAX_ROWS } from "../../types/constants";
 import {
+  logsPerPage,
+  PSEUDONYMISED,
+  PSEUDONYMISED_PATH,
+} from "./request_log.erasure";
+import {
   ID_PREFIX_END,
   mentions,
   pathEncoded,
@@ -176,10 +181,8 @@ const DEFAULT_LIMIT = 50;
 /** `source` of a request the console's Tester sent. */
 const TESTER_SOURCE = "tester";
 const CURSOR_SEPARATOR = "|";
-const PSEUDONYMISED_PATH = "[pseudonymised]";
 
 const SAMPLES_PER_PAGE = 5000;
-const LOGS_WITH_BODIES_PER_PAGE = 200;
 const REWRITE_BATCH = 500;
 
 /** Requests sent in one append, and whether the store took them. */
@@ -381,21 +384,6 @@ function pageOf(filters: RequestLogFilters) {
     limit: Math.min(filters.limit ?? DEFAULT_LIMIT, REQUEST_LOG_MAX_LIMIT),
   };
 }
-
-const PSEUDONYMISED = {
-  ip: "",
-  userAgent: "",
-  requestId: "",
-  requestHeaders: {},
-  query: {},
-  pathParams: {},
-  requestBody: "",
-  requestBodyOmitted: "pseudonymised",
-  responseHeaders: {},
-  responseBody: "",
-  responseBodyOmitted: "pseudonymised",
-  error: { message: "" },
-} as const;
 
 /** The logged requests, read and written through the project's event store. */
 export class RequestLogModel {
@@ -616,7 +604,7 @@ export class RequestLogModel {
     let found = 0;
     const pages = this.events.export({
       from: since,
-      pageSize: LOGS_WITH_BODIES_PER_PAGE,
+      pageSize: logsPerPage(),
     });
     for await (const events of pages) {
       for (const event of events) {

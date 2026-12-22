@@ -29,7 +29,11 @@ import {
   stopStatisticsCopy,
   syncRoutes,
 } from "./services";
-import { eraseMember, finishErasures } from "./services/request-log/erasure";
+import {
+  eraseMember,
+  finishErasures,
+  resumeErasures,
+} from "./services/request-log/erasure";
 import { isSensitiveHeader } from "./services/request-log/redaction";
 import { automationConfigErrors } from "./services/route-call";
 import { configErrors } from "./services/settings-form";
@@ -62,9 +66,9 @@ export async function construct(config?: Partial<DmsApiConfig>): Promise<void> {
 
 /**
  * Binds the schema, loads the settings, syncs the routes table, starts the copy
- * of the old statistics, registers the automation nodes, and has the live mode
- * of the monitoring pages hear of new requests. The event store applies the
- * retentions.
+ * of the old statistics, finishes the erasures a stop cut, registers the
+ * automation nodes, and has the live mode of the monitoring pages hear of new
+ * requests. The event store applies the retentions.
  */
 export async function start(): Promise<void> {
   await RegisterSchema(SCHEMA_NAME);
@@ -73,6 +77,7 @@ export async function start(): Promise<void> {
   await syncRoutes(routesModel, getRegisteredRoutes());
 
   startStatisticsCopy(routesModel);
+  void resumeErasures();
 
   void GetClientBaseUrl()
     .then(setDashboardOrigin)
