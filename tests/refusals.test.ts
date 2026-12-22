@@ -6,12 +6,11 @@ import { Socket } from "node:net";
 import { HTTPResult } from "@antelopejs/interface-api";
 import { z } from "zod";
 import { beforeAll, describe, expect, it } from "vitest";
-import { requestLogTableName } from "@/db/tables/request_log.table";
 import { LogsController } from "@/routes/logs";
 import { SettingsController } from "@/routes/settings";
 import { REFUSALS } from "@/services/refusals";
 import { isHttpResult } from "./helpers/http-result";
-import { serveTable } from "./helpers/database";
+import { serveEvents } from "./helpers/events";
 import en from "../frontend-vue/i18n/locales/api-en-GB.json";
 import fr from "../frontend-vue/i18n/locales/api-fr-FR.json";
 
@@ -20,7 +19,7 @@ ImplementInterface(
   { GetApiBaseUrl: () => Promise.resolve("http://localhost") },
 );
 
-beforeAll(() => serveTable(requestLogTableName, []));
+beforeAll(() => serveEvents());
 
 const refusalBody = z.object({
   message: z.string(),

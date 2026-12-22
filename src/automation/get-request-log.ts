@@ -1,6 +1,5 @@
-import { GetModel } from "@antelopejs/interface-database-decorators";
 import type { ActionType } from "@antelopejs/interface-dms-automation";
-import { RequestLogModel } from "@/db";
+import { type RequestLogModel, requestLogs } from "@/db";
 import type { RequestLogSummaryRow } from "@/db/models/request_log.model";
 import { isRegisteredRoute } from "@/services/route-catalog";
 import { REQUEST_ID_MAX_LENGTH } from "@/types";
@@ -61,7 +60,7 @@ export type RequestLogReader = Pick<
   "summaryById" | "querySummary"
 >;
 
-const SOURCES = (): RequestLogReader => GetModel(RequestLogModel);
+const SOURCES = (): RequestLogReader => requestLogs;
 
 /** The action, reading through `sources`. */
 export function getRequestLogActionOf(

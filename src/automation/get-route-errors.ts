@@ -1,6 +1,5 @@
-import { GetModel } from "@antelopejs/interface-database-decorators";
 import type { ActionType } from "@antelopejs/interface-dms-automation";
-import { RequestLogModel } from "@/db";
+import { requestLogs } from "@/db";
 import { logsLink } from "@/services/links";
 import type { ErrorGroup } from "@/services/route-health";
 import { type RouteKey, routeErrorGroups } from "@/services/route-statistics";
@@ -86,7 +85,7 @@ export interface RouteErrorsSources {
 const SOURCES: RouteErrorsSources = {
   refresh: refreshSettings,
   groups: (route, window) =>
-    routeErrorGroups({ logs: GetModel(RequestLogModel) }, route, window),
+    routeErrorGroups({ logs: requestLogs }, route, window),
 };
 
 const NODE = "getRouteErrors";

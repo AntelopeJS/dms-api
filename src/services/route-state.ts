@@ -1,5 +1,5 @@
 import { GetModel } from "@antelopejs/interface-database-decorators";
-import { RequestLogModel, RouteStatisticsModel } from "@/db";
+import { requestLogs, RouteStatisticsModel } from "@/db";
 import { HEALTH_THRESHOLDS } from "./health-rules";
 import { loadRouteHealth } from "./overview";
 import { scopeRouteKey } from "./scope";
@@ -32,7 +32,7 @@ async function firstCalls(): Promise<Map<string, string>> {
  */
 export async function routeStates() {
   const [{ lookback, routes }, first] = await Promise.all([
-    loadRouteHealth({ logs: GetModel(RequestLogModel) }),
+    loadRouteHealth({ logs: requestLogs }),
     firstCalls(),
   ]);
   const healthWindow = {

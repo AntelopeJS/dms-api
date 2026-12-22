@@ -1,13 +1,14 @@
 import {
-  Field,
-  Index,
-  RegisterTable,
-  Table,
-} from "@antelopejs/interface-database-decorators";
-import { SCHEMA_NAME } from "../../types/constants";
-
-export const requestLogTableName = "request_log";
-export const REQUEST_LOG_ORDER_INDEX = "timestamp_id";
+  EventField,
+  Filterable,
+  ProjectEvent,
+  RegisterEventStream,
+  TimeField,
+} from "@antelopejs/interface-event-store";
+import { GetModel } from "@antelopejs/interface-database-decorators";
+import { getBaseConfig } from "../../config";
+import { MS_PER_DAY, SCHEMA_NAME } from "../../types/constants";
+import { ApiSettingsModel } from "../models/api_settings.model";
 
 export type RequestLogError = {
   message: string;
@@ -57,38 +58,49 @@ export type RequestLogRedactions = {
   headers: string[];
 };
 
-@RegisterTable(requestLogTableName, SCHEMA_NAME)
-export class RequestLog extends Table {
-  /**
-   * Leading field of the `timestamp_id` index, which also serves the plain
-   * `timestamp` range filters (since/until, retention prune): no separate
-   * single-field index.
-   */
-  @Index({ group: REQUEST_LOG_ORDER_INDEX })
-  @Field("date")
+/**
+ * How long a request is kept: the saved setting, else the module's
+ * configuration. Read from the database each time, since the instance that
+ * applies the retention may not be the one the setting was saved on.
+ */
+async function readRetention() {
+  const saved = await GetModel(ApiSettingsModel).getSingleton();
+  const kept =
+    saved?.requestLogRetention ?? getBaseConfig().requestLogRetention;
+  return { days: kept / MS_PER_DAY };
+}
+
+/**
+ * The requests the API answered, one event each. The stream has the name, the
+ * schema, the fields and the types of the table the module kept them in before
+ * the event store, so a store built on the database reads that table's rows.
+ */
+@RegisterEventStream("request_log", {
+  retention: readRetention,
+  storedIn: { schema: SCHEMA_NAME },
+})
+export class RequestLog extends ProjectEvent {
+  @TimeField()
   declare timestamp: Date;
 
-  @Index({ group: REQUEST_LOG_ORDER_INDEX })
-  @Field("string")
-  declare _id: string;
-
-  @Index()
-  @Field("string")
+  @Filterable()
+  @EventField("string")
   declare method: string;
 
   /** Registered pattern of the matched handler (e.g. /api/users/:id);
    * falls back to the raw path when no route matched (404 etc.). */
-  @Index()
-  @Field("string")
+  @Filterable()
+  @EventField("string")
   declare uri: string;
 
   /** Raw URL path as received. */
-  @Field("string")
+  @Filterable()
+  @EventField("string")
   declare rawPath: string;
 
   /** Route id from getRegisteredRoutes; null when no route matched (404 etc.). */
-  @Index()
-  @Field("string")
+  @Filterable()
+  @EventField("string")
   declare routeId?: string;
 
   /**
@@ -97,43 +109,45 @@ export class RequestLog extends Table {
    * handler registered on every method. The route of a log is
    * `routeMethod ?? method` with `uri`.
    */
-  @Field("string")
+  @Filterable()
+  @EventField("string")
   declare routeMethod?: string;
 
   /** Who sent the request when it is not API traffic (see RequestLogSource). */
-  @Field("string")
+  @Filterable()
+  @EventField("string")
   declare source?: RequestLogSource;
 
   /** The request's `x-request-id` header, to find a request its sender knows. */
-  @Index()
-  @Field("string")
+  @Filterable()
+  @EventField("string")
   declare requestId?: string;
 
-  @Field("any")
+  @EventField("json")
   declare pathParams: Record<string, string>;
 
-  @Field("any")
+  @EventField("json")
   declare query: Record<string, string | string[]>;
 
-  @Field("any")
+  @EventField("json")
   declare requestHeaders: Record<string, string>;
 
-  @Field("string")
+  @EventField("string")
   declare requestBody?: string;
 
-  @Field("boolean")
+  @EventField("boolean")
   declare requestBodyTruncated: boolean;
 
   /** Why the request body was not stored; absent when it was. */
-  @Field("string")
+  @EventField("string")
   declare requestBodyOmitted?: RequestLogBodyOmission;
 
   /** Bytes of the whole request body, when only its start is stored. */
-  @Field("number")
+  @EventField("number")
   declare requestBodySize?: number;
 
-  @Index()
-  @Field("number")
+  @Filterable()
+  @EventField("number")
   declare statusCode: number;
 
   /**
@@ -141,37 +155,38 @@ export class RequestLog extends Table {
    * Null when it could not be measured: the request never reached a route
    * (unknown path), so no middleware stamped its start.
    */
-  @Index()
-  @Field("number")
-  declare responseTimeMs: number | null;
+  @Filterable()
+  @EventField("number")
+  declare responseTimeMs?: number | null;
 
-  @Field("any")
+  @EventField("json")
   declare responseHeaders: Record<string, string>;
 
-  @Field("string")
+  @EventField("string")
   declare responseBody?: string;
 
-  @Field("boolean")
+  @EventField("boolean")
   declare responseBodyTruncated: boolean;
 
   /** Why the response body was not stored; absent when it was. */
-  @Field("string")
+  @EventField("string")
   declare responseBodyOmitted?: RequestLogBodyOmission;
 
   /** Bytes of the whole response body, when only its start is stored. */
-  @Field("number")
+  @EventField("number")
   declare responseBodySize?: number;
 
   /** What the capture redacted. */
-  @Field("any")
+  @EventField("json")
   declare redactions: RequestLogRedactions;
 
-  @Field("any")
+  @Filterable()
+  @EventField("json")
   declare error?: RequestLogError;
 
-  @Field("string")
+  @EventField("string")
   declare ip?: string;
 
-  @Field("string")
+  @EventField("string")
   declare userAgent?: string;
 }

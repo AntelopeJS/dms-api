@@ -1,5 +1,4 @@
 export * from "./introspection";
-export { pruneRequestLogs } from "./request-log/prune";
 export * from "./routes-sync";
 export * from "./scope";
 export * from "./settings";

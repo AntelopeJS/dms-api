@@ -2,9 +2,8 @@ import { ImplementInterface } from "@antelopejs/interface-core";
 import { GetApiBaseUrl } from "@antelopejs/interface-dms/api-base-url";
 import { User } from "@antelopejs/interface-dms/auth/db";
 import { beforeAll, describe, expect, it } from "vitest";
-import { requestLogTableName } from "@/db/tables/request_log.table";
 import { LogsController } from "@/routes/logs";
-import { serveTable } from "./helpers/database";
+import { serveEvents } from "./helpers/events";
 
 ImplementInterface(
   { GetApiBaseUrl },
@@ -12,7 +11,7 @@ ImplementInterface(
 );
 
 beforeAll(() =>
-  serveTable(requestLogTableName, [
+  serveEvents([
     {
       _id: "r1",
       timestamp: new Date("2026-10-19T10:00:00Z"),

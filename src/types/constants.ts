@@ -20,10 +20,18 @@ export const ELEVATED_ERROR_RATE = 0.05;
 export const CRITICAL_ERROR_RATE = 0.2;
 
 /**
- * Default retention of the request logs in milliseconds (30 days): logs older
- * than this are pruned every hour. The statistics have their own retention.
+ * Default retention of the request logs in milliseconds (30 days): the event
+ * store deletes the older ones once a night. The statistics have their own
+ * retention.
  */
 export const REQUEST_LOG_RETENTION_MS = 2_592_000_000;
+
+/**
+ * How long after its timestamp a request may still be missing from what the
+ * event store returns: an appended event is readable within a few seconds, and
+ * nothing read in the meantime is final.
+ */
+export const LATE_LOG_MS = 30_000;
 
 /** Threshold in milliseconds to consider a request as slow (1 second) */
 export const SLOW_REQUEST_THRESHOLD_MS = 1000;

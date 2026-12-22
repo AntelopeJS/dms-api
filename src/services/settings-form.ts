@@ -293,7 +293,7 @@ export function toSettingsUpdate(body: SettingsBody): ApiSettingsUpdate {
   };
 }
 
-/** What the next hourly prune deletes once a retention is set to `days`. */
+/** What the next prune deletes once a retention is set to `days`. */
 export interface RetentionImpact {
   /** Days of stored data older than the new retention. */
   days: number;

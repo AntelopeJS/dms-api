@@ -1,11 +1,6 @@
-import {
-  ApiSettingsModel,
-  RequestLogModel,
-  RouteModel,
-  RouteStatisticsModel,
-} from "./db";
+import { ApiSettingsModel, RouteModel, RouteStatisticsModel } from "./db";
 import "./routes";
-import "./services/request-log/capture";
+import { drainCaptures } from "./services/request-log/capture";
 import "./pages";
 
 import { getRegisteredRoutes } from "@antelopejs/interface-api";
@@ -29,12 +24,8 @@ import {
 import { setDashboardOrigin } from "./automation/console-link";
 import { type DmsApiConfig, getBaseConfig, setConfig } from "./config";
 import { registerLiveTopics } from "./realtime";
-import {
-  loadSettings,
-  pruneAllStatistics,
-  pruneRequestLogs,
-  syncRoutes,
-} from "./services";
+import { loadSettings, pruneAllStatistics, syncRoutes } from "./services";
+import { eraseMember, finishErasures } from "./services/request-log/erasure";
 import { isSensitiveHeader } from "./services/request-log/redaction";
 import { automationConfigErrors } from "./services/route-call";
 import { configErrors } from "./services/settings-form";
@@ -47,10 +38,7 @@ let pruneTask: ScheduledTask | null = null;
 export async function onUserDeleted(
   payload: UserDeletedHookPayload,
 ): Promise<void> {
-  await GetModel(RequestLogModel).pseudonymiseMember(
-    payload.userId,
-    payload.email,
-  );
+  await eraseMember(payload.userId, payload.email);
 }
 
 /**
@@ -72,8 +60,8 @@ export async function construct(config?: Partial<DmsApiConfig>): Promise<void> {
 
 /**
  * Binds the schema, loads the settings, syncs the routes table, schedules the
- * hourly retention pass (it prunes both the aggregated statistics and the
- * per-request logs), registers the automation nodes, and has the live mode of
+ * hourly retention pass of the statistics (the event store applies the one of
+ * the request logs), registers the automation nodes, and has the live mode of
  * the monitoring pages hear of new requests.
  */
 export async function start(): Promise<void> {
@@ -83,11 +71,9 @@ export async function start(): Promise<void> {
   await syncRoutes(routesModel, getRegisteredRoutes());
 
   const statsModel = GetModel(RouteStatisticsModel);
-  const logModel = GetModel(RequestLogModel);
 
   pruneTask = cron.schedule("0 * * * *", () => {
     void pruneAllStatistics(statsModel);
-    void pruneRequestLogs(logModel);
   });
 
   void GetClientBaseUrl()
@@ -107,4 +93,6 @@ export async function stop(): Promise<void> {
     await pruneTask.stop();
     pruneTask = null;
   }
+  await drainCaptures();
+  await finishErasures();
 }

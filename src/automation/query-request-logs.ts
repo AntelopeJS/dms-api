@@ -1,6 +1,5 @@
-import { GetModel } from "@antelopejs/interface-database-decorators";
 import type { ActionType } from "@antelopejs/interface-dms-automation";
-import { RequestLogModel } from "@/db";
+import { requestLogs } from "@/db";
 import {
   REQUEST_LOG_MAX_LIMIT,
   type RequestLogFilters,
@@ -139,11 +138,7 @@ export const queryRequestLogsAction: ActionType<
   async execute(input) {
     const filters = requestLogFilters(input);
     const keys = await activeScopeKeys();
-    const page = await queryRequestSummariesScoped(
-      GetModel(RequestLogModel),
-      filters,
-      keys,
-    );
+    const page = await queryRequestSummariesScoped(requestLogs, filters, keys);
     return {
       results: page.results.map(requestSummary),
       nextCursor: page.nextCursor,

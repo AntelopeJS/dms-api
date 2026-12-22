@@ -1,6 +1,6 @@
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import type { ActionType } from "@antelopejs/interface-dms-automation";
-import { RequestLogModel, RouteStatisticsModel } from "@/db";
+import { requestLogs, RouteStatisticsModel } from "@/db";
 import { currentHealth } from "@/services/overview";
 import { countRoutes } from "@/services/route-catalog";
 import { getActiveScope } from "@/services/settings";
@@ -84,7 +84,7 @@ export const getApiHealthAction: ActionType<
     const statsModel = GetModel(RouteStatisticsModel);
     const [kpis, statusBreakdown, health] = await Promise.all([
       getSummaryKpis(
-        { logs: GetModel(RequestLogModel), stats: statsModel },
+        { logs: requestLogs, stats: statsModel },
         countRoutes(keys),
         keys,
       ),

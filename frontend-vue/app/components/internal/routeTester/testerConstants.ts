@@ -26,8 +26,11 @@ const LOGS_PAGE = '/modules/api/logs'
  */
 const ROUTE_CHANGED = 'route-changed'
 
-/** The capture is written once the answer is sent: looked for twice. */
-const CAPTURE_DELAYS_MS = [400, 1500]
+/**
+ * The capture is written once the answer is sent, and readable a few seconds
+ * later: looked for again until 6 seconds have passed.
+ */
+const CAPTURE_DELAYS_MS = [400, 1500, 4000]
 
 /** A captured call older than this is not the one just sent. */
 const CAPTURE_MATCH_MS = 60_000

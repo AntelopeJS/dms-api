@@ -1,12 +1,3 @@
-/**
- * How a search of the request logs reads: as the start of a request id,
- * looked up on the `_id` index, or as text matched in paths and error
- * messages. Pure, apart from the model that runs the queries.
- */
-export function escapeRegex(input: string): string {
-  return input.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
 /** Shape of a request id (a UUID), hex digit by hex digit. */
 const UUID_LAYOUT = "hhhhhhhh-hhhh-hhhh-hhhh-hhhhhhhhhhhh";
 /** Shortest id prefix searched as an id: the 8 digits the table shows. */
@@ -14,8 +5,8 @@ const MIN_ID_PREFIX = 8;
 
 /**
  * The search, lower-cased, when it reads as a request id or the start of one
- * (`60035cef`, `60035cef-4a`): looked up on the `_id` index, not by scanning
- * every path and message for it.
+ * (`60035cef`, `60035cef-4a`): looked up among the ids, not by reading every
+ * path and message for it.
  */
 export function requestIdPrefix(search: string): string | undefined {
   const value = search.trim().toLowerCase();
@@ -32,10 +23,11 @@ export function requestIdPrefix(search: string): string | undefined {
 }
 
 /**
- * Upper bound of the ids starting with `prefix`: ids are lower-case hex and
- * dashes, all of which sort below `~`.
+ * What ends the range of the ids starting with a prefix: the first letter past
+ * the hex digits. Stores agree on the order of digits and lower-case letters
+ * only.
  */
-export const ID_PREFIX_END = "~";
+export const ID_PREFIX_END = "g";
 
 /**
  * How a typed character appears in a stored path: the URL parser stores a
@@ -48,12 +40,29 @@ export function pathEncoded(search: string): string {
   );
 }
 
+const PERCENT_ENCODED = /(?:%[0-9a-f]{2})+/gi;
+
+function percentDecoded(text: string): string {
+  return text.replace(PERCENT_ENCODED, (run) => {
+    try {
+      return decodeURIComponent(run);
+    } catch {
+      return run;
+    }
+  });
+}
+
 /**
- * The pattern a text search matches paths and error messages with: the
- * search as typed, or as it is stored in an encoded path, case-insensitive.
+ * Whether `text` holds one of `names`, in any case, percent-encoded or not. The
+ * text may be JSON, with JSON texts inside: the backslashes that escape their
+ * quotes are left out.
  */
-export function searchPattern(search: string): string {
-  const typed = escapeRegex(search);
-  const encoded = escapeRegex(pathEncoded(search));
-  return encoded === typed ? `(?i)${typed}` : `(?i)(?:${typed}|${encoded})`;
+export function mentions(text: string, names: readonly string[]): boolean {
+  const plain = text.replaceAll("\\", "");
+  const texts = [plain, percentDecoded(plain)].map((each) =>
+    each.toLowerCase(),
+  );
+  return names.some((name) =>
+    texts.some((each) => each.includes(name.toLowerCase())),
+  );
 }
