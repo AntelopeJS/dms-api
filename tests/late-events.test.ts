@@ -1,21 +1,14 @@
-import { IncomingMessage, ServerResponse } from "node:http";
-import { Socket } from "node:net";
-import { HTTPResult } from "@antelopejs/interface-api";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { requestCapturedTriggerOf } from "@/automation/request-captured";
 import { routeRecoveredTriggerOf } from "@/automation/route-recovered";
 import { requestLogs } from "@/db";
 import { loadRouteHealth } from "@/services/overview";
-import { RequestLogCapture } from "@/services/request-log/capture";
 import { MS_PER_MINUTE } from "@/types";
+import { answered } from "./helpers/capture";
 import { serveEvents } from "./helpers/events";
 import { recorder } from "./helpers/triggers";
 
-/**
- * How late each request in turn becomes readable: an older one often after
- * the ones that follow it.
- */
-const DELAYS_MS = [5_000, 0, 3_000, 1_000, 4_500, 200];
+const OUT_OF_ORDER_DELAYS_MS = [5_000, 0, 3_000, 1_000, 4_500, 200];
 
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date("2026-12-22T10:00:00.000Z") });
@@ -24,19 +17,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
 });
-
-/** The end of a request to `path` answered with `status`, as the API hands it to the capture. */
-function answered(path: string, status: number) {
-  const request = new IncomingMessage(new Socket());
-  request.method = "GET";
-  new RequestLogCapture().capture({
-    rawRequest: request,
-    rawResponse: new ServerResponse(request),
-    url: new URL(path, "http://localhost"),
-    routeParameters: {},
-    response: new HTTPResult(status),
-  });
-}
 
 type CaptureEmission = Parameters<
   Parameters<ReturnType<typeof requestCapturedTriggerOf>["activate"]>[1]
@@ -48,7 +28,7 @@ type RecoveryEmission = Parameters<
 
 describe("requests readable up to 5 seconds late, and out of order", () => {
   it("each fire api.request-captured once", async () => {
-    const stored = serveEvents([], DELAYS_MS);
+    const stored = serveEvents([], OUT_OF_ORDER_DELAYS_MS);
     const { emitted, emit } = recorder<CaptureEmission>();
     const trigger = requestCapturedTriggerOf();
     const handle = await trigger.activate(

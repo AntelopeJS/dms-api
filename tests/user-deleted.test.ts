@@ -31,7 +31,6 @@ function logged(_id: string, fields: Partial<RequestLog>): RequestLog {
   };
 }
 
-/** One request per place the capture stores what names a member, and one naming nobody. */
 const LOGS = {
   url: {
     rawPath: `/api/members/${MEMBER.userId}`,

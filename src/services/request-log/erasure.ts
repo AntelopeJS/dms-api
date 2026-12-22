@@ -2,7 +2,6 @@ import { Logging } from "@antelopejs/interface-core/logging";
 import { requestLogs } from "@/db";
 import { LATE_LOG_MS } from "@/types";
 
-/** The second passes still to run, each run early by {@link finishErasures}. */
 const latePasses = new Map<NodeJS.Timeout, () => Promise<void>>();
 
 /**

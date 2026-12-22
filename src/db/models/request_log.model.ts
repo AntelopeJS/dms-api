@@ -168,12 +168,15 @@ const TESTER_SOURCE = "tester";
 const CURSOR_SEPARATOR = "|";
 const PSEUDONYMISED_PATH = "[pseudonymised]";
 
-/** Requests read at once when every one of a window is, without their bodies. */
-const SAMPLE_PAGE = 5000;
-/** Requests read at once with their bodies, up to 128 KB each by default. */
-const WHOLE_PAGE = 200;
-/** Requests one rewrite names. */
+const SAMPLES_PER_PAGE = 5000;
+const LOGS_WITH_BODIES_PER_PAGE = 200;
 const REWRITE_BATCH = 500;
+
+/** Requests sent in one append, and whether the store took them. */
+interface LogBatch {
+  logs: RequestLog[];
+  stored: Promise<boolean>;
+}
 
 type LogMatch = EventMatch<RequestLog>;
 type LogCondition = EventCondition<EventPath<RequestLog>>;
@@ -230,14 +233,12 @@ function decodeCursor(raw?: string) {
   return { time, id };
 }
 
-/** The cursor a page hands out: the next one resumes past it, newest first. */
 function cursorText(next: { time: Date; id: string } | undefined) {
   return next
     ? `${next.time.toISOString()}${CURSOR_SEPARATOR}${next.id}`
     : null;
 }
 
-/** A read event with what a row of a listing names for its empty fields. */
 function asRow<
   Event extends {
     responseTimeMs?: number | null;
@@ -251,7 +252,6 @@ function asRow<
   };
 }
 
-/** The route's method is `method`: `routeMethod ?? method`, as a condition. */
 function reachesMethod(method: string): LogCondition {
   return {
     any: [
@@ -372,7 +372,6 @@ function pageOf(filters: RequestLogFilters) {
   };
 }
 
-/** What replaces the fields of a request that can name a member. */
 const PSEUDONYMISED = {
   ip: "",
   userAgent: "",
@@ -394,12 +393,37 @@ export class RequestLogModel {
     return GetEventStream(RequestLog);
   }
 
+  /** The last append sent, which the next one waits for. */
+  private lastAppend: Promise<unknown> = Promise.resolve();
+  private nextBatch?: LogBatch;
+
   /**
-   * Stores one request. It is readable within a few seconds, not at once: what
-   * must be told about it is told from `log` itself.
+   * Stores one request, with the others that came while the last append ran: a
+   * store may take 200 ms per append, whatever it holds. A store may refuse a
+   * whole batch for one of its requests, so each is then sent again alone. The
+   * request is readable within a few seconds, not at once: what must be told
+   * about it is told from `log` itself.
    */
   async append(log: RequestLog): Promise<void> {
-    await this.events.append([log]);
+    this.nextBatch ??= this.openBatch();
+    const { logs, stored } = this.nextBatch;
+    logs.push(log);
+    if (!(await stored)) await this.events.append([log]);
+  }
+
+  private openBatch(): LogBatch {
+    const logs: RequestLog[] = [];
+    const stored = this.lastAppend
+      .then(() => {
+        this.nextBatch = undefined;
+        return this.events.append(logs);
+      })
+      .then(
+        () => true,
+        () => false,
+      );
+    this.lastAppend = stored;
+    return { logs, stored };
   }
 
   /** One request in full. */
@@ -480,7 +504,7 @@ export class RequestLogModel {
     const pages = this.events.export({
       ...matchOf({ ...filters, apiTrafficOnly: true }),
       fields: SAMPLE_FIELDS,
-      pageSize: SAMPLE_PAGE,
+      pageSize: SAMPLES_PER_PAGE,
     });
     for await (const events of pages) {
       for (const event of events) {
@@ -500,8 +524,7 @@ export class RequestLogModel {
   /**
    * The rows matching `filters`, counted by the store per route, minute and
    * status code: what a count over days reads instead of every row. The
-   * Tester's requests are left out, as in `samples`. The store groups by both
-   * methods of a request, and the groups of one route are summed here.
+   * Tester's requests are left out, as in `samples`.
    */
   async statusCounts(
     filters: RequestLogFilters,
@@ -552,7 +575,10 @@ export class RequestLogModel {
     if (names.length === 0) return 0;
     const idsByPath = new Map<string | null, string[]>();
     let found = 0;
-    const pages = this.events.export({ from: since, pageSize: WHOLE_PAGE });
+    const pages = this.events.export({
+      from: since,
+      pageSize: LOGS_WITH_BODIES_PER_PAGE,
+    });
     for await (const events of pages) {
       for (const event of events) {
         if (!mentions(JSON.stringify(event), names)) continue;

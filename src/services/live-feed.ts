@@ -27,7 +27,6 @@ export interface LiveEntry {
   tester: boolean;
 }
 
-/** How long an appended request may take to be readable, for a live page. */
 const READABLE_MS = 5_000;
 
 let catchUp: NodeJS.Timeout | undefined;

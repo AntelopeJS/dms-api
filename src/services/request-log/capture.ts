@@ -97,7 +97,6 @@ export class RequestLogCapture extends Controller("/") {
   }
 }
 
-/** The requests answered whose log is still being stored. */
 const captures = new Set<Promise<void>>();
 
 const DRAIN_TIMEOUT_MS = 5_000;
@@ -394,8 +393,7 @@ export function resolveRequestRoute(
  * Logs a request the API answered. A matched request always has a start: the
  * capture prefix runs first on every path a handler answers. The Tester's
  * requests are logged, not counted, or each test would weigh in the health
- * and the incidents. The triggers and the live pages are told from the record
- * itself, once stored: a stored request is not readable at once.
+ * and the incidents.
  */
 async function persistLog(context: CaptureContext): Promise<void> {
   const config = getConfig();

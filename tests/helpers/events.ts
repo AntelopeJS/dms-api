@@ -8,14 +8,12 @@ import {
   internal,
 } from "@antelopejs/interface-event-store";
 
-/** The time field of the module's stream. */
 const TIME_FIELD = "timestamp";
 
 function timeOf(event: StoredEvent): number {
   return Number(event[TIME_FIELD]);
 }
 
-/** Whether `event` meets `condition`: one value, or one of a list. */
 function meets(event: StoredEvent, condition: EventCondition): boolean {
   if ("op" in condition) {
     const { field } = condition;
@@ -42,7 +40,6 @@ function byTime(left: StoredEvent, right: StoredEvent): number {
   return timeOf(left) - timeOf(right) || (left._id < right._id ? -1 : 1);
 }
 
-/** Whether `event` comes after `cursor`, oldest first. */
 function isPast(event: StoredEvent, cursor: EventCursor | undefined): boolean {
   if (!cursor) return true;
   const time = cursor.time.getTime();

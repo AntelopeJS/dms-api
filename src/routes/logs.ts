@@ -77,7 +77,6 @@ const routesTable = RoutesPage.explorer.targetChild(
   "table",
 );
 
-/** The headers and bodies stored of a request, null for a field left empty. */
 function capturedOf(log: RequestLog) {
   return {
     requestHeaders: log.requestHeaders,
