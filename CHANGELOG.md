@@ -1,5 +1,23 @@
 # Changelog
 
+### ⚠️ Breaking changes
+
+The request logs moved to the project's event store. A project without one stops at start with `dms-api requires @antelopejs/interface-event-store`. Before you upgrade, run `ajs project modules add @antelopejs/event-store-database`, or add its entry to the `modules` map of `antelope.config.ts`:
+
+```ts
+"event-store-database": {
+  source: {
+    type: "package",
+    package: "@antelopejs/event-store-database",
+    version: "~0.1.0",
+  },
+},
+```
+
+- The logs already captured stay in their `request_log` table, and the console reads them as before. No row moves.
+- Logs past their retention are deleted once a night instead of every hour.
+- A request can take a few seconds to show in the console.
+
 ## v0.13.1
 
 [compare changes](https://github.com/AntelopeJS/dms-api/compare/v0.13.0...v0.13.1)
