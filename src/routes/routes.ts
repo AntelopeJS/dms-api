@@ -22,6 +22,7 @@ import {
   listRoutes,
 } from "@/services/route-catalog";
 import { HEALTH_THRESHOLDS } from "@/services/health-rules";
+import { routeTopErrors } from "@/services/route-errors";
 import {
   errorRateChart,
   type EmptyChartPayload,
@@ -34,7 +35,6 @@ import {
   type RouteChartPayload,
   type RouteSummaryPayload,
   type RouteTraffic,
-  routeTopErrors,
 } from "@/services/route-statistics";
 import { getScopedRouteKeys, scopeRouteKey } from "@/services/scope";
 import { routeStates } from "@/services/route-state";

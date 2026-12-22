@@ -1,7 +1,6 @@
 import type { GuardFallback } from "@antelopejs/interface-dms/base/guard";
 import type { StatGroupItem } from "@antelopejs/interface-dms/base/stat-group";
 import type {
-  BlockText,
   ComposedText,
   ComposedTextParam,
 } from "@antelopejs/interface-dms/base/types/composed-text";
@@ -15,27 +14,19 @@ import {
   withVersus,
 } from "./comparison";
 import { count, percent, text } from "./composed-text";
-import { logsLink, testerLink } from "./links";
-import { computeRouteHealth, type ErrorGroup } from "./route-health";
+import { testerLink } from "./links";
 import { scopeRouteKey } from "./scope";
 import {
   averageLatency,
   emptyBucket,
   errorShare,
-  loadErrorSamples,
   p95Latency,
   sumBuckets,
   type TrafficBucket,
   type TrafficModels,
   windowTraffic,
 } from "./traffic";
-import {
-  describeWindow,
-  horizonOf,
-  type TimeRange,
-  type TimeWindow,
-  type WindowInfo,
-} from "./window";
+import { describeWindow, type TimeWindow, type WindowInfo } from "./window";
 
 /** The method and path of a route, as `findRoute` resolves them. */
 export interface RouteKey {
@@ -89,26 +80,8 @@ export interface LatencyChartPayload extends RouteChartPayload {
   yMax: number;
 }
 
-/** One row of a DMS `TopListCard`. */
-export interface RouteErrorItem {
-  id: string;
-  title: string;
-  description: BlockText;
-  value: number;
-  icon: string;
-  to: string;
-  status: number;
-  message: string | null;
-  first: string;
-  last: string;
-  /** Its count over the period compared with; absent without one. */
-  previous?: number;
-}
-
 const PERCENT = 100;
 const ONE_DECIMAL = 10;
-const TOP_ERRORS_LIMIT = 5;
-const SERVER_ERROR = 500;
 
 /**
  * A route's traffic over the window, and over the period it is compared
@@ -522,109 +495,5 @@ export function latencyChart(
     yMin: 0,
     yMax: Math.ceil((highest * Y_HEADROOM) / Y_STEP_MS) * Y_STEP_MS,
     window: windowOf(traffic),
-  };
-}
-
-/**
- * The route's errors over the period compared with, by group; null without
- * a comparison or when the logs of that period are already pruned (an error
- * count of a pruned period would read "none").
- */
-async function previousErrorCounts(
-  models: TrafficModels,
-  window: TimeWindow,
-  key: string,
-): Promise<Map<string, number> | null> {
-  if (!shownComparison(window) || !window.previous) return null;
-  if (window.previous.from < horizonOf("minute", new Date())) return null;
-  const errors = await loadErrorSamples(
-    models.logs,
-    window.previous,
-    new Set([key]),
-    400,
-  );
-  const groups = computeRouteHealth(errors).get(key)?.errors ?? [];
-  return new Map(groups.map((group) => [errorId(group), group.count]));
-}
-
-function errorId(group: { status: number; message: string | null }): string {
-  return `${group.status}:${group.message ?? ""}`;
-}
-
-/**
- * A route's 4xx and 5xx over `range`, grouped by status and message, most
- * frequent first (then the latest first).
- */
-export async function routeErrorGroups(
-  models: Pick<TrafficModels, "logs">,
-  route: RouteKey,
-  range: TimeRange,
-): Promise<ErrorGroup[]> {
-  const key = scopeRouteKey(route.method, route.path);
-  const errors = await loadErrorSamples(
-    models.logs,
-    range,
-    new Set([key]),
-    400,
-  );
-  return computeRouteHealth(errors).get(key)?.errors ?? [];
-}
-
-/**
- * Why the route fails over the window: its errors grouped by status and
- * message, most frequent first, each linking to its requests in the logs
- * over the same window, and under a comparison its count then ("+200 % vs.
- * 4 previous period").
- */
-export async function routeTopErrors(
-  models: TrafficModels,
-  route: RouteKey | undefined,
-  window: TimeWindow,
-  ref: string,
-): Promise<{ items: RouteErrorItem[]; window: WindowInfo }> {
-  const info = describeWindow(window);
-  if (!route) return { items: [], window: info };
-  const key = scopeRouteKey(route.method, route.path);
-  const groups = await routeErrorGroups(models, route, window);
-  const before = await previousErrorCounts(models, window, key);
-  const comparison = shownComparison(window);
-  return {
-    items: groups.slice(0, TOP_ERRORS_LIMIT).map((group) => {
-      const isServer = group.status >= SERVER_ERROR;
-      const id = errorId(group);
-      const previous = before ? (before.get(id) ?? 0) : undefined;
-      return {
-        id,
-        title: group.message
-          ? `${group.status} · ${group.message}`
-          : String(group.status),
-        description: withVersus(
-          text(
-            isServer
-              ? "routes.statistics.server_error"
-              : "routes.statistics.client_error",
-            { at: { type: "relative", value: group.last.toISOString() } },
-          ),
-          comparison && previous !== undefined
-            ? versusText(comparison, group.count, previous, count)
-            : undefined,
-        ),
-        value: group.count,
-        icon: isServer ? "i-ph-x-circle" : "i-ph-warning",
-        to: logsLink({
-          route: ref,
-          error: group.message ?? undefined,
-          tab: isServer ? "5xx" : "4xx",
-          period: window.preset,
-          from: "routes",
-        }),
-        status: group.status,
-        message: group.message,
-        first: group.first.toISOString(),
-        last: group.last.toISOString(),
-        ...(previous !== undefined && { previous }),
-      };
-    }),
-    window: info,
   };
 }

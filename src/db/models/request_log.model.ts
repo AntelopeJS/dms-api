@@ -4,6 +4,7 @@ import {
   type EventPath,
   GetEventStream,
 } from "@antelopejs/interface-event-store";
+import { isString } from "../../guards";
 import { REQUEST_LOG_LIST_MAX_ROWS } from "../../types/constants";
 import {
   ID_PREFIX_END,
@@ -160,6 +161,15 @@ export interface RequestLogStatusCount {
   minute: number;
   statusCode: number;
   requests: number;
+}
+
+/** One error message and how often it was answered. */
+export interface RequestLogErrorGroup {
+  status: number;
+  message: string | null;
+  count: number;
+  first: Date;
+  last: Date;
 }
 
 const DEFAULT_LIMIT = 50;
@@ -555,6 +565,35 @@ export class RequestLogModel {
       }
     }
     return [...counts.values()];
+  }
+
+  /**
+   * The rows matching `filters`, grouped by the store on their status and error
+   * message. The Tester's requests are left out, as in `samples`.
+   */
+  async errorGroups(
+    filters: RequestLogFilters,
+  ): Promise<RequestLogErrorGroup[]> {
+    const rows = await this.events.aggregate({
+      ...matchOf({ ...filters, apiTrafficOnly: true }),
+      groupBy: { status: "statusCode", message: "error.message" },
+      measures: {
+        count: "count",
+        first: { min: "timestamp" },
+        last: { max: "timestamp" },
+      },
+    });
+    return rows.flatMap(({ status, message, count, first, last }) =>
+      status === null || !first || !last
+        ? []
+        : {
+            status,
+            message: isString(message) ? message : null,
+            count,
+            first,
+            last,
+          },
+    );
   }
 
   /**
