@@ -14,7 +14,7 @@ import {
 import { Logging } from "@antelopejs/interface-core/logging";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { type DmsApiConfig, getConfig } from "@/config";
-import { requestLogs, RouteStatisticsModel } from "@/db";
+import { requestLogs, RouteStatisticsModel, unmatchedUri } from "@/db";
 import type {
   RequestLogError,
   RequestLogSource,
@@ -272,7 +272,7 @@ export interface RequestRoute {
   method: string;
   /** Method of the matched route, when it differs from the request's. */
   routeMethod: string | undefined;
-  /** Canonical pattern of the matched route, or the raw path. */
+  /** Canonical pattern of the matched route, or {@link unmatchedUri}. */
   uri: string;
   rawPath: string;
 }
@@ -384,7 +384,7 @@ export function resolveRequestRoute(
     method,
     routeMethod:
       handlerMethod && handlerMethod !== method ? handlerMethod : undefined,
-    uri: normalizeRoutePath(matched?.location ?? rawPath),
+    uri: matched ? normalizeRoutePath(matched.location) : unmatchedUri(rawPath),
     rawPath,
   };
 }

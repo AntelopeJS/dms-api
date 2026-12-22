@@ -15,7 +15,7 @@ import {
   type RequestLogStatusClass,
   STATUS_CLASS_RANGES,
 } from "./request_log.status";
-import { RequestLog } from "../tables/request_log.table";
+import { RequestLog, unmatchedUri } from "../tables/request_log.table";
 import { normalizeRoutePath } from "../tables/routes_statistics.table";
 
 export { pathEncoded, requestIdPrefix } from "./request_log.search";
@@ -584,8 +584,10 @@ export class RequestLogModel {
         if (!mentions(JSON.stringify(event), names)) continue;
         found += 1;
         const { uri, rawPath } = event;
-        const known = rawPath === uri ? null : uri;
-        const path = mentions(uri, names) ? PSEUDONYMISED_PATH : known;
+        const route = uri === unmatchedUri(rawPath) ? null : uri;
+        const path = mentions(route ?? rawPath, names)
+          ? PSEUDONYMISED_PATH
+          : route;
         const ids = idsByPath.get(path) ?? [];
         ids.push(event._id);
         idsByPath.set(path, ids);

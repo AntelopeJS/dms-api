@@ -7,8 +7,13 @@ import {
 } from "@antelopejs/interface-event-store";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { getBaseConfig } from "../../config";
-import { MS_PER_DAY, SCHEMA_NAME } from "../../types/constants";
+import {
+  MS_PER_DAY,
+  SCHEMA_NAME,
+  UNMATCHED_URI_MAX_LENGTH,
+} from "../../types/constants";
 import { ApiSettingsModel } from "../models/api_settings.model";
+import { normalizeRoutePath } from "./routes_statistics.table";
 
 export type RequestLogError = {
   message: string;
@@ -58,6 +63,11 @@ export type RequestLogRedactions = {
   headers: string[];
 };
 
+/** The `uri` of a request no route matched: the start of its raw path. */
+export function unmatchedUri(rawPath: string): string {
+  return normalizeRoutePath(rawPath.slice(0, UNMATCHED_URI_MAX_LENGTH));
+}
+
 /**
  * How long a request is kept: the saved setting, else the module's
  * configuration. Read from the database each time, since the instance that
@@ -88,7 +98,7 @@ export class RequestLog extends ProjectEvent {
   declare method: string;
 
   /** Registered pattern of the matched handler (e.g. /api/users/:id);
-   * falls back to the raw path when no route matched (404 etc.). */
+   * {@link unmatchedUri} when no route matched (404 etc.). */
   @Filterable()
   @EventField("string")
   declare uri: string;

@@ -6,7 +6,7 @@ import {
   type RequestLogStatusClass,
 } from "@/db/models/request_log.model";
 import { queryRequestSummariesScoped } from "@/services/request-log/read";
-import { REQUEST_ID_MAX_LENGTH } from "@/types";
+import { REQUEST_ID_MAX_LENGTH, UNMATCHED_URI_MAX_LENGTH } from "@/types";
 import { fieldHint, nodeText, titledProperties } from "./i18n";
 import {
   DATE_TIME,
@@ -92,7 +92,7 @@ export const queryRequestLogsAction: ActionType<
       route: routeRefInput(fieldHint(NODE, "route")),
       uri: {
         type: "string",
-        maxLength: 2048,
+        maxLength: UNMATCHED_URI_MAX_LENGTH,
         description: fieldHint(NODE, "uri"),
       },
       method: { type: "string", enum: [...HTTP_METHODS] },

@@ -10,6 +10,8 @@ import { drainCaptures } from "@/services/request-log/capture";
 import { answered } from "./helpers/capture";
 
 const APPEND_MS = 20;
+/** What a PostgreSQL index entry leaves to a text, about. */
+const INDEXED_TEXT_MAX = 2_600;
 
 /** Provides a store that takes 20 ms per append, and returns the appends it took. */
 function serveAppends(
@@ -39,6 +41,17 @@ it("sends the requests answered during an append together, each once", async () 
 
   expect(pathsOf(appends)).toEqual(paths);
   expect(appends.length).toBeLessThan(10);
+});
+
+it("stores a request to no route whose path is too long to index, path whole", async () => {
+  const appends = serveAppends(
+    ({ uri }) => JSON.stringify(uri).length > INDEXED_TEXT_MAX,
+  );
+  const path = `/nope/${"x".repeat(6_000)}`;
+  answered(path, 404);
+  await drainCaptures();
+
+  expect(pathsOf(appends)).toEqual([path]);
 });
 
 it("loses only the request the store refuses, not those sent with it", async () => {

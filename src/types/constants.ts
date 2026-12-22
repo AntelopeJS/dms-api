@@ -92,6 +92,9 @@ export const REQUEST_ID_HEADER = "x-request-id";
 /** Longest `x-request-id` value stored; longer ones are not ids. */
 export const REQUEST_ID_MAX_LENGTH = 128;
 
+/** Longest `uri` of an unmatched request: a database may index no longer one. */
+export const UNMATCHED_URI_MAX_LENGTH = 2048;
+
 /**
  * Largest page of the request table's route. The DMS table loads more rows
  * by asking again from the first row with a larger limit, so this bounds what

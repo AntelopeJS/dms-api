@@ -10,8 +10,7 @@ import type { User } from "@antelopejs/interface-dms/auth/db";
 import { AuthUserWithPermission } from "@antelopejs/interface-dms/guards";
 import { getConfig } from "@/config";
 import { requestLogs, RouteModel, RouteStatisticsModel } from "@/db";
-import type { RequestLog } from "@/db/tables/request_log.table";
-import { normalizeRoutePath } from "@/db/tables/routes_statistics.table";
+import { type RequestLog, unmatchedUri } from "@/db/tables/request_log.table";
 import { LogsPage } from "@/pages/logs";
 import { OverviewPage } from "@/pages/overview";
 import { RoutesPage } from "@/pages/routes";
@@ -160,7 +159,7 @@ async function logDetail(id: string, table: LogTable) {
        * route itself otherwise, which `sameRoute` already lists.
        */
       samePath:
-        normalizeRoutePath(log.rawPath) !== log.uri
+        unmatchedUri(log.rawPath) !== log.uri
           ? logsLink({ path: log.rawPath })
           : null,
     },
