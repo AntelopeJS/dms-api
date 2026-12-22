@@ -1,5 +1,5 @@
 import { realpathSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { defineConfig } from "@antelopejs/interface-core/config";
 import { z } from "zod";
 
@@ -84,6 +84,12 @@ export default defineConfig({
       },
       importOverrides: [],
       disabledExports: [],
+    },
+    "event-store-database": {
+      source: {
+        type: "local",
+        path: join(moduleRoot, "node_modules/@antelopejs/event-store-database"),
+      },
     },
     "auth-jwt": {
       source: {
