@@ -9,8 +9,9 @@ import { SCHEMA_NAME } from "../../types/constants";
 export const memberErasuresTableName = "member_erasures";
 
 /**
- * A deleted member the request logs may still name, under their user id: kept
- * until the logs are pseudonymised, so that a restart in between finishes it.
+ * A deleted member the request logs may still name, under their user id. The
+ * row goes once the logs are pseudonymised, 30 seconds after the deletion is
+ * answered: a restart before that takes the work up again.
  */
 @ExcludeFromAuditTrail()
 @RegisterTable(memberErasuresTableName, SCHEMA_NAME)

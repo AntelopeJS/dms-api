@@ -5,10 +5,12 @@ import { readDocuments, seedLogs, seedMemberErasure } from "./helpers/seed";
 
 /**
  * What happens to a deleted user's data, table by table: `erased` on
- * `Hook.USER_DELETED`, or `none` when the table never names a user.
+ * `Hook.USER_DELETED`, `recorded` when the table names the user until the last
+ * logs are searched again 30 seconds later, or `none` when it never does.
  */
 const USER_DATA = {
-  erased: ["request_log", "member_erasures"],
+  erased: ["request_log"],
+  recorded: ["member_erasures"],
   none: ["api_settings", "routes", "routes_statistics", "route_watch"],
 };
 
@@ -33,11 +35,12 @@ test("a start finishes the erasure of a deleted member that a stop cut", async (
   await dms.backend.start();
 
   const naming = async () => {
-    const tables = ["dms-api__request_log", "dms-api__member_erasures"];
-    const rows = await Promise.all(
-      tables.map((table) => readDocuments(dms, table, z.looseObject({}))),
+    const logs = await readDocuments(
+      dms,
+      "dms-api__request_log",
+      z.looseObject({}),
     );
-    return rows.flat().filter((row) => JSON.stringify(row).includes("gone-42"));
+    return logs.filter((log) => JSON.stringify(log).includes("gone-42"));
   };
   await expect.poll(naming, { timeout: 15_000 }).toEqual([]);
 });

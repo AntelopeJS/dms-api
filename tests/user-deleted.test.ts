@@ -6,7 +6,8 @@ import { requestLogs } from "@/db";
 import type { RequestLog } from "@/db/tables/request_log.table";
 import { onUserDeleted } from "@/index";
 import { resolveRequestRoute } from "@/services/request-log/capture";
-import { resumeErasures } from "@/services/request-log/erasure";
+import { startErasures, stopErasures } from "@/services/request-log/erasure";
+import { MS_PER_HOUR } from "@/types";
 import { serveTable } from "./helpers/database";
 import { serveEvents } from "./helpers/events";
 
@@ -76,6 +77,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  stopErasures();
   vi.useRealTimers();
 });
 
@@ -99,16 +101,31 @@ it("leaves no trace of a deleted member in the stored logs, those readable 5 sec
   expect(recorded.size).toBe(0);
 });
 
-it("finishes later the erasure of a deleted member that the event store cut", async () => {
-  const logs = [logged("url", LOGS.url)];
+it("searches again, after a restart, the logs of a member deleted seconds before a stop", async () => {
+  const stored = serveEvents([], [5_000]);
+  await requestLogs.append(logged("url", LOGS.url));
+  await onUserDeleted(MEMBER);
+
+  stopErasures();
+  await vi.advanceTimersByTimeAsync(60_000);
+  startErasures();
+  await vi.advanceTimersByTimeAsync(60_000);
+
+  expect(JSON.stringify(stored)).not.toContain(MEMBER.userId);
+  expect(recorded.size).toBe(0);
+});
+
+it("tries again within the hour, without a restart, an erasure the event store cut", async () => {
+  startErasures();
   ImplementInterface(
     { read: internal.read },
     { read: () => Promise.reject(new Error("the store stopped")) },
   );
   await expect(onUserDeleted(MEMBER)).rejects.toThrow("the store stopped");
 
-  const stored = serveEvents(logs);
-  await resumeErasures();
+  const stored = serveEvents([]);
+  await requestLogs.append(logged("url", LOGS.url));
+  await vi.advanceTimersByTimeAsync(MS_PER_HOUR + 60_000);
 
   expect(JSON.stringify(stored)).not.toContain(MEMBER.userId);
   expect(recorded.size).toBe(0);
