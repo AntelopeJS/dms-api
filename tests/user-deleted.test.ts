@@ -1,4 +1,5 @@
 import { ImplementInterface } from "@antelopejs/interface-core";
+import { RunQuery } from "@antelopejs/interface-database/query";
 import type { UserDeletedHookPayload } from "@antelopejs/interface-dms/hooks";
 import { internal } from "@antelopejs/interface-event-store";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -69,10 +70,21 @@ const LOGS = {
   },
 } satisfies Record<string, Partial<RequestLog>>;
 
+const DELETED_AT = new Date("2026-12-22T10:00:00.000Z");
+const FIVE_MINUTES = 300_000;
+
+/** Makes every read of the event store fail, until the next `serveEvents`. */
+function cutEvents(): void {
+  ImplementInterface(
+    { read: internal.read },
+    { read: () => Promise.reject(new Error("the store stopped")) },
+  );
+}
+
 let recorded: ReadonlyMap<string, object>;
 
 beforeEach(async () => {
-  vi.useFakeTimers({ now: new Date("2026-12-22T10:00:00.000Z") });
+  vi.useFakeTimers({ now: DELETED_AT });
   recorded = await serveTable("member_erasures");
 });
 
@@ -117,11 +129,8 @@ it("searches again, after a restart, the logs of a member deleted seconds before
 
 it("tries again within the hour, without a restart, an erasure the event store cut", async () => {
   startErasures();
-  ImplementInterface(
-    { read: internal.read },
-    { read: () => Promise.reject(new Error("the store stopped")) },
-  );
-  await expect(onUserDeleted(MEMBER)).rejects.toThrow("the store stopped");
+  cutEvents();
+  await onUserDeleted(MEMBER);
 
   const stored = serveEvents([]);
   await requestLogs.append(logged("url", LOGS.url));
@@ -130,3 +139,93 @@ it("tries again within the hour, without a restart, an erasure the event store c
   expect(JSON.stringify(stored)).not.toContain(MEMBER.userId);
   expect(recorded.size).toBe(0);
 });
+
+it("erases a member when the hook runs again after a run that recorded them, then failed, as of the first run", async () => {
+  cutEvents();
+  await Promise.allSettled([onUserDeleted(MEMBER)]);
+
+  await vi.advanceTimersByTimeAsync(FIVE_MINUTES);
+  const stored = serveEvents([]);
+  await requestLogs.append(logged("url", LOGS.url));
+  await requestLogs.append(logged("new-account", LOGS["encoded-url"]));
+  const newAccount = structuredClone(stored.at(-1));
+  await onUserDeleted(MEMBER);
+
+  expect(JSON.stringify(stored)).not.toContain(MEMBER.userId);
+  expect(stored.at(-1)).toEqual(newAccount);
+});
+
+it("fails when the database does not record the member, so that the DMS runs it again", async () => {
+  serveEvents([]);
+  ImplementInterface(
+    { RunQuery },
+    {
+      RunQuery: (stages: Parameters<typeof RunQuery>[0]) =>
+        stages.some(({ stage }) => stage === "insert")
+          ? Promise.reject(new Error("the database stopped"))
+          : Promise.resolve(undefined),
+    },
+  );
+
+  await expect(onUserDeleted(MEMBER)).rejects.toThrow("the database stopped");
+});
+
+it.each([
+  {
+    limit: "the deletion date the DMS gives",
+    payload: { ...MEMBER, deletedAt: DELETED_AT },
+    ranAt: DELETED_AT.getTime() + FIVE_MINUTES,
+  },
+  {
+    limit: "the first run, when an older DMS gives no date",
+    payload: MEMBER,
+    ranAt: DELETED_AT.getTime(),
+  },
+])(
+  "erases by email, in a late try, only the requests that started before $limit",
+  async ({ payload, ranAt }) => {
+    startErasures();
+    vi.setSystemTime(ranAt);
+    cutEvents();
+    await Promise.allSettled([onUserDeleted(payload)]);
+
+    const stored = serveEvents([]);
+    const naming = { requestBody: JSON.stringify({ email: MEMBER.email }) };
+    const answered = new Date(DELETED_AT.getTime() + 80_000);
+    const theirs = {
+      "before-the-deletion": {
+        ...naming,
+        timestamp: new Date(ranAt - MS_PER_HOUR),
+      },
+      "the-deletion-itself": {
+        ...naming,
+        timestamp: answered,
+        responseTimeMs: 80_020.5,
+      },
+      "their-id-later": { ...LOGS.url, timestamp: answered },
+    };
+    const newAccounts = {
+      signup: { ...naming, timestamp: answered, responseTimeMs: 79_990 },
+      "no-route": {
+        uri: LOGS["encoded-url"].uri,
+        rawPath: LOGS["encoded-url"].rawPath,
+        timestamp: answered,
+        responseTimeMs: null,
+      },
+    };
+    for (const [id, fields] of Object.entries({ ...theirs, ...newAccounts })) {
+      await requestLogs.append(logged(id, fields));
+    }
+    const before = structuredClone(stored);
+    await vi.advanceTimersByTimeAsync(MS_PER_HOUR + 60_000);
+
+    const changed = stored.filter(
+      (log, index) => JSON.stringify(log) !== JSON.stringify(before[index]),
+    );
+    expect(changed.map(({ _id }) => _id)).toEqual(Object.keys(theirs));
+    const text = JSON.stringify(changed).toLowerCase();
+    expect(text).not.toContain(MEMBER.email);
+    expect(text).not.toContain(MEMBER.userId);
+    expect(recorded.size).toBe(0);
+  },
+);

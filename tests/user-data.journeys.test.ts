@@ -25,22 +25,30 @@ test("no request log names a user once they are deleted, and no other table ever
   expect(answer).toEqual({ status: 200, body: { failure: null } });
 });
 
-test("a start finishes the erasure of a deleted member that a stop cut", async ({
+test("a start finishes the erasure of a deleted member that a stop cut, and keeps the logs of a new account with their email", async ({
   dms,
 }) => {
-  const member = { userId: "gone-42", email: "gone-42@example.test" };
+  const byId = '{"id":"user-42"}';
+  const byEmail = '{"email":"gone@example.test"}';
   await dms.stop();
-  await seedLogs(dms, { count: 1, requestBody: `{"id":"${member.userId}"}` });
-  await seedMemberErasure(dms, member);
+  await seedLogs(dms, { count: 1, minutesAgo: 120, requestBody: byEmail });
+  await seedLogs(dms, { count: 1, minutesAgo: 10, requestBody: byEmail });
+  await seedLogs(dms, { count: 1, minutesAgo: 9, requestBody: byId });
+  await seedMemberErasure(dms, {
+    userId: "user-42",
+    email: "gone@example.test",
+    deletedAt: new Date(Date.now() - 60 * 60_000),
+  });
   await dms.backend.start();
 
-  const naming = async () => {
-    const logs = await readDocuments(
+  const bodies = () =>
+    readDocuments(
       dms,
       "dms-api__request_log",
-      z.looseObject({}),
+      z
+        .object({ requestBody: z.string().nullish() })
+        .transform((log) => log.requestBody),
+      { userAgent: { $in: ["seed", ""] } },
     );
-    return logs.filter((log) => JSON.stringify(log).includes("gone-42"));
-  };
-  await expect.poll(naming, { timeout: 15_000 }).toEqual([]);
+  await expect.poll(bodies, { timeout: 15_000 }).toEqual(["", byEmail, ""]);
 });

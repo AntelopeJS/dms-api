@@ -200,13 +200,16 @@ export async function seedRouteWatch(dms: Dms, refs: string[]): Promise<void> {
 /** Records a deleted member whose request logs a stop left as they were. */
 export async function seedMemberErasure(
   dms: Dms,
-  member: { userId: string; email: string },
+  { userId, ...member }: { userId: string; email: string; deletedAt: Date },
 ): Promise<void> {
   await withDatabase(dms, (db) =>
     db
-      .collection<{ _id: string; email: string; _instance: null }>(
-        "dms-api__member_erasures",
-      )
-      .insertOne({ _id: member.userId, email: member.email, _instance: null }),
+      .collection<{
+        _id: string;
+        email: string;
+        deletedAt: Date;
+        _instance: null;
+      }>("dms-api__member_erasures")
+      .insertOne({ _id: userId, ...member, _instance: null }),
   );
 }
