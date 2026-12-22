@@ -94,7 +94,7 @@ export class RequestLog extends ProjectEvent {
   declare uri: string;
 
   /** Raw URL path as received. */
-  @Filterable()
+  @Filterable({ index: false })
   @EventField("string")
   declare rawPath: string;
 
@@ -109,12 +109,12 @@ export class RequestLog extends ProjectEvent {
    * handler registered on every method. The route of a log is
    * `routeMethod ?? method` with `uri`.
    */
-  @Filterable()
+  @Filterable({ index: false })
   @EventField("string")
   declare routeMethod?: string;
 
   /** Who sent the request when it is not API traffic (see RequestLogSource). */
-  @Filterable()
+  @Filterable({ index: false })
   @EventField("string")
   declare source?: RequestLogSource;
 
@@ -180,7 +180,7 @@ export class RequestLog extends ProjectEvent {
   @EventField("json")
   declare redactions: RequestLogRedactions;
 
-  @Filterable()
+  @Filterable({ index: false })
   @EventField("json")
   declare error?: RequestLogError;
 
