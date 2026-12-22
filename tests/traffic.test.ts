@@ -3,7 +3,6 @@ import type {
   RequestLogFilters,
   RequestLogSample,
 } from "@/db/models/request_log.model";
-import type { RouteStatistics } from "@/db/tables/routes_statistics.table";
 import { clearAggregateCache } from "@/services/aggregate-cache";
 import { evaluateRoutes } from "@/services/route-health";
 import {
@@ -22,7 +21,12 @@ import {
   type TrafficModels,
 } from "@/services/traffic";
 import { pinnedNow, presetRange } from "@/services/window";
-import { type DayStatistics, MS_PER_DAY, MS_PER_HOUR } from "@/types";
+import {
+  type DayStatistics,
+  MS_PER_DAY,
+  MS_PER_HOUR,
+  type RouteStatistics,
+} from "@/types";
 
 /** The logs table, in memory: what `samples` reads, and how often. */
 class FakeLogs {
@@ -79,15 +83,7 @@ function rollupsOf(rows: RequestLogSample[]): RouteStatistics[] {
     if (row.statusCode >= 500) stats.serverErrorsCount += 1;
     days.set(day, stats);
   }
-  return [
-    {
-      _id: "GET:/a",
-      method: "GET",
-      uri: "/a",
-      statistics: [...days.values()],
-      revision: "r1",
-    },
-  ];
+  return [{ method: "GET", uri: "/a", statistics: [...days.values()] }];
 }
 
 /** One call every 20 minutes over the last 20 days, ending now. */

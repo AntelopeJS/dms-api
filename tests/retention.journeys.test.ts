@@ -1,20 +1,16 @@
-import { resolve } from "node:path";
 import { describe, expect } from "vitest";
 import { z } from "zod";
 import { type Dms, type Answer, test } from "./helpers/dms";
+import { jsonSchema } from "./helpers/json";
 import {
   dayStart,
   readDocuments,
   seedLogs,
   seedStatistics,
+  statisticsCopied,
 } from "./helpers/seed";
 
 const MS_PER_DAY = 86_400_000;
-const MS_PER_HOUR = 3_600_000;
-const CLOCK = resolve(__dirname, "../e2e/clock.cjs");
-const PRUNE_DEADLINE_MS = 90_000;
-const PRUNE_POLL_MS = 1000;
-const PRUNE_SETTLE_MS = 3000;
 
 const impactSchema = z.object({ days: z.number(), requests: z.number() });
 const loggedSchema = z.object({ timestamp: z.date() });
@@ -22,8 +18,15 @@ const statisticsSchema = z.object({
   statistics: z.array(z.object({ day: z.number() })),
 });
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((done) => setTimeout(done, ms));
+const summarySchema = z.object({
+  items: z.array(z.object({ id: z.string(), value: jsonSchema })),
+});
+
+/** Restarts the backend and waits until it copied the seeded statistics. Returns how many days it copied. */
+async function copyStatistics(dms: Dms): Promise<number> {
+  const from = dms.backend.logSize();
+  await dms.restart();
+  return statisticsCopied(dms, from);
 }
 
 function figures(answer: Answer): number[] {
@@ -48,6 +51,7 @@ async function assertLoweringARetentionTellsWhatTheNextPruneDeletes(
     daysAgo: 70,
     requests: 6,
   });
+  await copyStatistics(dms);
   const read = (field: string, days: number) =>
     dms.mon(`/settings/retention-impact?field=${field}&days=${days}`);
   const logs30 = await read("requestLogRetentionDays", 30);
@@ -87,8 +91,8 @@ async function assertLoweringARetentionTellsWhatTheNextPruneDeletes(
   expect.soft(over.status, "367 days is refused").toBe(400);
 }
 
-/** The days `GET /fx/ok` has statistics of, oldest first. */
-async function statisticsDays(dms: Dms): Promise<number[]> {
+/** The days the old table has of `GET /fx/ok`, oldest first. */
+async function oldTableDays(dms: Dms): Promise<number[]> {
   const stats = await readDocuments(
     dms,
     "dms-api__routes_statistics",
@@ -103,10 +107,6 @@ async function statisticsDays(dms: Dms): Promise<number[]> {
 async function assertThePrunesDeleteWhatTheRetentionPassed(
   dms: Dms,
 ): Promise<void> {
-  await dms.saveSettings({
-    requestLogRetentionDays: 20,
-    statisticsLifetimeDays: 30,
-  });
   await seedLogs(dms, { daysAgo: 39.5, count: 3 });
   await seedLogs(dms, {
     daysAgo: 25,
@@ -127,6 +127,11 @@ async function assertThePrunesDeleteWhatTheRetentionPassed(
       daysAgo,
       requests,
     });
+  const copied = await copyStatistics(dms);
+  await dms.saveSettings({
+    requestLogRetentionDays: 20,
+    statisticsLifetimeDays: 30,
+  });
   const impact = await dms.mon(
     "/settings/retention-impact?field=requestLogRetentionDays&days=20",
   );
@@ -135,31 +140,23 @@ async function assertThePrunesDeleteWhatTheRetentionPassed(
       userAgent: "seed",
     });
   const before = (await seeded()).length;
-  const toNextHour = MS_PER_HOUR - (Date.now() % MS_PER_HOUR);
-  const offset =
-    (toNextHour > 20_000 ? toNextHour : toNextHour + MS_PER_HOUR) - 12_000;
-  const previous = { ...dms.backend.extraEnv };
-  dms.backend.extraEnv = {
-    ...previous,
-    NODE_OPTIONS: `--require ${CLOCK}`,
-    VERIFY_API_CLOCK_OFFSET_MS: String(offset),
-    VERIFY_API_APPLY_RETENTIONS: "1",
-  };
-  try {
-    await dms.restart();
-    const deadline = Date.now() + PRUNE_DEADLINE_MS;
-    while (Date.now() < deadline && (await statisticsDays(dms)).length > 1)
-      await sleep(PRUNE_POLL_MS);
-    await sleep(PRUNE_SETTLE_MS);
-  } finally {
-    dms.backend.extraEnv = previous;
-  }
+  dms.backend.extraEnv = { VERIFY_API_APPLY_RETENTIONS: "1" };
+  await dms.restart();
   const ages = (await seeded())
     .map((row) =>
       Math.round((Date.now() - row.timestamp.getTime()) / MS_PER_DAY),
     )
     .toSorted((left, right) => left - right);
-  const days = await statisticsDays(dms);
+  await dms.saveSettings({ statisticsLifetimeDays: 90 });
+  const older = await dms.mon(
+    "/settings/retention-impact?field=statisticsLifetimeDays&days=30",
+  );
+  const summary = await dms.mon(
+    `/routes/statistics/summary?route=${encodeURIComponent("GET /fx/ok")}&preset=last-30-days`,
+  );
+  const calls = summarySchema
+    .parse(summary.body)
+    .items.find((item) => item.id === "requests")?.value;
   expect
     .soft(
       figures(impact),
@@ -171,11 +168,17 @@ async function assertThePrunesDeleteWhatTheRetentionPassed(
     .soft(ages, "the logs left are the four 10 days old and the hour old one")
     .toEqual([0, 10, 10, 10, 10]);
   expect
+    .soft(copied, "the statistics past the retention are not copied")
+    .toBe(2);
+  expect
     .soft(
-      days,
-      "the statistics left are the 10 days old and the 40 days old are gone with the 100 days old",
+      [figures(older), calls],
+      "the statistics left are the 10 days old: the 40 days old stay gone under a longer retention",
     )
-    .toEqual([dayStart(10)]);
+    .toEqual([[0, 0], 8]);
+  expect
+    .soft(await oldTableDays(dms), "the old table keeps every day")
+    .toEqual([100, 40, 10].map(dayStart));
 }
 
 describe("retention", () => {

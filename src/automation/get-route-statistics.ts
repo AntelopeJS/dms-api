@@ -1,7 +1,6 @@
-import { GetModel } from "@antelopejs/interface-database-decorators";
 import type { ActionType } from "@antelopejs/interface-dms-automation";
 import { getConfig } from "@/config";
-import { requestLogs, RouteStatisticsModel } from "@/db";
+import { requestLogs, routeStatistics } from "@/db";
 import { normalizeRoutePath } from "@/db/tables/routes_statistics.table";
 import { routeLink, routeRef } from "@/services/links";
 import { findRouteHandler } from "@/services/route-catalog";
@@ -120,7 +119,7 @@ const SOURCES: RouteStatisticsSources = {
     loadRouteTraffic(
       {
         logs: requestLogs,
-        stats: GetModel(RouteStatisticsModel),
+        stats: routeStatistics,
       },
       route,
       window,

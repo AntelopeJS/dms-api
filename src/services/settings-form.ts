@@ -313,8 +313,8 @@ export interface RetentionImpactStores {
 }
 
 /**
- * The statistics a `days` retention prunes: the day rollups before the
- * cutoff `pruneAllStatistics` applies (today's midnight minus the retention).
+ * The statistics a `days` retention prunes: the day rollups before the cutoff
+ * their reads apply (today's midnight minus the retention).
  */
 export async function statisticsRetentionImpact(
   stats: RetentionImpactStores["stats"],

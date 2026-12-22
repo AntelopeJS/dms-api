@@ -6,7 +6,8 @@ import {
   type RequestLogModel,
   requestLogs,
   RouteModel,
-  RouteStatisticsModel,
+  type RouteStatisticsModel,
+  routeStatistics,
 } from "@/db";
 import type { RequestLogSample } from "@/db/models/request_log.model";
 import { MS_PER_MINUTE } from "@/types";
@@ -374,7 +375,7 @@ export async function getHealth(
 export function overviewModels(): OverviewModels {
   return {
     logs: requestLogs,
-    stats: GetModel(RouteStatisticsModel),
+    stats: routeStatistics,
     routes: GetModel(RouteModel),
   };
 }

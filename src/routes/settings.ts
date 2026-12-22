@@ -14,7 +14,7 @@ import {
   ApiSettingsModel,
   requestLogs,
   RouteModel,
-  RouteStatisticsModel,
+  routeStatistics,
 } from "@/db";
 import { SettingsPage } from "@/pages/settings";
 import {
@@ -129,7 +129,7 @@ export class SettingsController extends Controller("/api/monitoring/settings") {
       },
     );
     return field === SETTINGS_FIELDS.statsRetention
-      ? statisticsRetentionImpact(GetModel(RouteStatisticsModel), days)
+      ? statisticsRetentionImpact(routeStatistics, days)
       : logRetentionImpact(requestLogs, days);
   }
 

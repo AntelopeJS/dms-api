@@ -5,9 +5,15 @@ import {
   internal,
   type StoredEvent,
 } from "@antelopejs/interface-event-store";
-import { expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { drainCaptures } from "@/services/request-log/capture";
-import { answered } from "./helpers/capture";
+import { issueTesterSourceToken } from "@/services/tester-source";
+import { answered, handled } from "./helpers/capture";
+import {
+  registerRoutes,
+  routeHandler,
+  unregisterRoutes,
+} from "./helpers/routes";
 
 const APPEND_MS = 20;
 /** What a PostgreSQL index entry leaves to a text, about. */
@@ -28,6 +34,11 @@ function serveAppends(
   ImplementInterface({ append: internal.append }, store);
   return taken;
 }
+
+afterEach(() => {
+  vi.useRealTimers();
+  unregisterRoutes();
+});
 
 function pathsOf(appends: StoredEvent[][]): unknown[] {
   return appends.flat().map(({ rawPath }) => rawPath);
@@ -64,4 +75,42 @@ it("loses only the request the store refuses, not those sent with it", async () 
   expect(new Set(pathsOf(appends))).toEqual(
     new Set(["/a", "/b", "/c", "/later"]),
   );
+});
+
+it("counts a request that crosses midnight on the day of its stored date", async () => {
+  vi.useFakeTimers({
+    now: new Date(2026, 11, 22, 23, 59, 59),
+    toFake: ["Date", "setTimeout"],
+  });
+  registerRoutes(routeHandler("get", "/api/orders/:id"));
+  const appends = serveAppends();
+  handled("/api/orders/7", {
+    body: new Promise((read) => setTimeout(read, 2_000, Buffer.from("{}"))),
+  });
+  await vi.advanceTimersByTimeAsync(2_000);
+  await drainCaptures();
+
+  expect(appends.flat()).toMatchObject([
+    {
+      timestamp: new Date(2026, 11, 23, 0, 0, 1),
+      countedDay: new Date(2026, 11, 23),
+      countedRoute: "GET:/api/orders/:id",
+    },
+  ]);
+});
+
+it("counts neither the Tester's requests nor those no route matched", async () => {
+  registerRoutes(routeHandler("get", "/api/orders/:id"));
+  const appends = serveAppends();
+  const { header, value } = issueTesterSourceToken();
+  handled("/api/orders/7", { headers: { [header]: value } });
+  handled("/api/typo");
+  handled("/api/orders/7");
+  await drainCaptures();
+
+  expect(appends.flat().map(({ countedRoute }) => countedRoute)).toEqual([
+    undefined,
+    undefined,
+    "GET:/api/orders/:id",
+  ]);
 });

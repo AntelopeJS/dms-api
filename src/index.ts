@@ -1,4 +1,4 @@
-import { ApiSettingsModel, RouteModel, RouteStatisticsModel } from "./db";
+import { ApiSettingsModel, RouteModel } from "./db";
 import "./routes";
 import { drainCaptures } from "./services/request-log/capture";
 import "./pages";
@@ -16,7 +16,6 @@ import {
   type UserDeletedHookPayload,
 } from "@antelopejs/interface-dms/hooks";
 import { AddFrontendModule } from "@antelopejs/interface-dms/page";
-import cron, { type ScheduledTask } from "node-cron";
 import {
   registerAutomationNodes,
   unregisterAutomationNodes,
@@ -24,15 +23,22 @@ import {
 import { setDashboardOrigin } from "./automation/console-link";
 import { type DmsApiConfig, getBaseConfig, setConfig } from "./config";
 import { registerLiveTopics } from "./realtime";
-import { loadSettings, pruneAllStatistics, syncRoutes } from "./services";
-import { eraseMember, finishErasures } from "./services/request-log/erasure";
+import {
+  loadSettings,
+  startStatisticsCopy,
+  stopStatisticsCopy,
+  syncRoutes,
+} from "./services";
+import {
+  eraseMember,
+  startErasures,
+  stopErasures,
+} from "./services/request-log/erasure";
 import { isSensitiveHeader } from "./services/request-log/redaction";
 import { automationConfigErrors } from "./services/route-call";
 import { configErrors } from "./services/settings-form";
 import { SCHEMA_NAME } from "./types/constants";
 import { frontendModule } from "./frontend-module";
-
-let pruneTask: ScheduledTask | null = null;
 
 /** Pseudonymises the request logs of a deleted member, keeping the rows. */
 export async function onUserDeleted(
@@ -59,10 +65,10 @@ export async function construct(config?: Partial<DmsApiConfig>): Promise<void> {
 }
 
 /**
- * Binds the schema, loads the settings, syncs the routes table, schedules the
- * hourly retention pass of the statistics (the event store applies the one of
- * the request logs), registers the automation nodes, and has the live mode of
- * the monitoring pages hear of new requests.
+ * Binds the schema, loads the settings, syncs the routes table, starts the copy
+ * of the old statistics, takes up the erasures a stop cut, registers the
+ * automation nodes, and has the live mode of the monitoring pages hear of new
+ * requests. The event store applies the retentions.
  */
 export async function start(): Promise<void> {
   await RegisterSchema(SCHEMA_NAME);
@@ -70,11 +76,8 @@ export async function start(): Promise<void> {
   const routesModel = GetModel(RouteModel);
   await syncRoutes(routesModel, getRegisteredRoutes());
 
-  const statsModel = GetModel(RouteStatisticsModel);
-
-  pruneTask = cron.schedule("0 * * * *", () => {
-    void pruneAllStatistics(statsModel);
-  });
+  startStatisticsCopy(routesModel);
+  startErasures();
 
   void GetClientBaseUrl()
     .then(setDashboardOrigin)
@@ -89,10 +92,7 @@ export function destroy(): void {}
 export async function stop(): Promise<void> {
   UnregisterHook(Hook.USER_DELETED, onUserDeleted);
   await unregisterAutomationNodes();
-  if (pruneTask) {
-    await pruneTask.stop();
-    pruneTask = null;
-  }
+  stopStatisticsCopy();
   await drainCaptures();
-  await finishErasures();
+  stopErasures();
 }

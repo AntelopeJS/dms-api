@@ -1,7 +1,11 @@
 import { getRegisteredRoutes } from "@antelopejs/interface-api";
 import { GetModuleInfo, ListModules } from "@antelopejs/interface-core/modules";
-import { GetModel } from "@antelopejs/interface-database-decorators";
-import { RouteStatisticsModel, type RouteModel } from "@/db";
+import { Logging } from "@antelopejs/interface-core/logging";
+import {
+  type RouteModel,
+  routeStatistics,
+  type RouteStatisticsModel,
+} from "@/db";
 import type { Route } from "@/db/tables/routes.table";
 import {
   getRouteStatsKey,
@@ -18,7 +22,7 @@ export type RoutesStore = Pick<
   "get" | "getAll" | "insert" | "update" | "delete" | "setCreatedAt"
 >;
 
-/** The statistics a sync reads the first day a route was called from. */
+/** The statistics the first day a route was called is read from. */
 export type StatisticsSource = Pick<RouteStatisticsModel, "getAll">;
 
 /** `METHOD:path`, canonical: `/api/orders/` and `/api/orders` are one route. */
@@ -167,25 +171,30 @@ async function firstCalls(
  * deleted when it is no longer: a route that comes back (a module reloaded)
  * gets a new row, long after it was first called. Its creation date goes
  * back to its first recorded call, so it never reads "registered today" over
- * weeks of history.
+ * weeks of history. Nothing waits for it: the first read of the statistics may
+ * count every stored request.
  */
-async function backdateToFirstCall(
+export async function backdateRoutes(
   routesModel: RoutesStore,
-  stats: StatisticsSource,
+  stats: StatisticsSource = routeStatistics,
 ): Promise<void> {
-  const [routes, first] = await Promise.all([
-    routesModel.getAll(),
-    firstCalls(stats),
-  ]);
-  const later = routes.flatMap((route) => {
-    const day = first.get(getRouteKey(route.method, route.uri));
-    return day !== undefined && (route.createdAt?.getTime() ?? Infinity) > day
-      ? [{ id: route._id, day }]
-      : [];
-  });
-  await Promise.all(
-    later.map(({ id, day }) => routesModel.setCreatedAt(id, new Date(day))),
-  );
+  try {
+    const [routes, first] = await Promise.all([
+      routesModel.getAll(),
+      firstCalls(stats),
+    ]);
+    const later = routes.flatMap((route) => {
+      const day = first.get(getRouteKey(route.method, route.uri));
+      return day !== undefined && (route.createdAt?.getTime() ?? Infinity) > day
+        ? [{ id: route._id, day }]
+        : [];
+    });
+    await Promise.all(
+      later.map(({ id, day }) => routesModel.setCreatedAt(id, new Date(day))),
+    );
+  } catch (err) {
+    Logging.Error("[dms-api] dating the routes failed:", err);
+  }
 }
 
 /** Registered routes as a comparable string: what a sync last wrote. */
@@ -202,13 +211,11 @@ let pendingSync: Promise<void> | undefined;
 /**
  * Synchronize registered routes with the database: insert the new ones (with
  * their module and own/module flag), update those whose ownership changed,
- * delete those no longer registered, and date each from its first recorded
- * call when that is earlier.
+ * delete those no longer registered.
  */
 async function runSync(
   routesModel: RoutesStore,
   registeredRoutes: RegisteredRoute[],
-  stats: StatisticsSource,
 ): Promise<void> {
   const [existingRoutes, localModules] = await Promise.all([
     routesModel.getAll(),
@@ -245,7 +252,6 @@ async function runSync(
     ...routesToInsert.map((r) => insertRoute(routesModel, r)),
     ...routesToUpdate.map((r) => routesModel.update(r)),
   ]);
-  await backdateToFirstCall(routesModel, stats);
   syncedSignature = signatureOf(registeredRoutes);
 }
 
@@ -253,9 +259,8 @@ async function runSync(
 export function syncRoutes(
   routesModel: RoutesStore,
   registeredRoutes: RegisteredRoute[],
-  stats: StatisticsSource = GetModel(RouteStatisticsModel),
 ): Promise<void> {
-  const sync = runSync(routesModel, registeredRoutes, stats).finally(() => {
+  const sync = runSync(routesModel, registeredRoutes).finally(() => {
     if (pendingSync === sync) pendingSync = undefined;
   });
   pendingSync = sync;
@@ -275,5 +280,6 @@ export async function ensureRoutesSynced(
   if (pendingSync) return pendingSync;
   const registeredRoutes = getRegisteredRoutes();
   if (signatureOf(registeredRoutes) === syncedSignature) return;
-  return syncRoutes(routesModel, registeredRoutes);
+  await syncRoutes(routesModel, registeredRoutes);
+  void backdateRoutes(routesModel);
 }

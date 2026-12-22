@@ -480,7 +480,11 @@ describe("getRouteLatency", () => {
     ).toBeGreaterThanOrEqual(20);
     expect(latency?.p50).toBeLessThan(25);
     expect(latency?.p95).toBeLessThanOrEqual(25);
-    expect(getByRoute).toHaveBeenCalledWith("GET", "/api/latency-a");
+    expect(getByRoute).toHaveBeenCalledWith(
+      "GET",
+      "/api/latency-a",
+      today - 7 * MS_PER_DAY,
+    );
     expect(list).toHaveBeenCalledWith(
       {
         routeMethod: "GET",

@@ -84,25 +84,39 @@ export async function seedLogs(dms: Dms, batch: LogBatch): Promise<void> {
   );
 }
 
-/** A day of statistics of a route, `daysAgo` days back. */
+/** A day of statistics of a route, `daysAgo` days back, `zoneHours` ahead of UTC when the backend does not run in the zone of the tests. */
 export interface StatisticsDay {
   method: string;
   uri: string;
   daysAgo: number;
+  zoneHours?: number;
   requests: number;
   serverErrors?: number;
   clientErrors?: number;
   averageMs?: number;
 }
 
-/** Adds a day of statistics to a route. */
+function dayStartIn(zoneHours: number, daysAgo: number): number {
+  const ahead = zoneHours * 3_600_000;
+  const today = Math.floor((Date.now() + ahead) / MS_PER_DAY) - daysAgo;
+  return today * MS_PER_DAY - ahead;
+}
+
+/**
+ * Adds a day of statistics to a route, in the table the versions before the
+ * event store kept them in. The next start of the backend copies them: wait for
+ * {@link statisticsCopied}.
+ */
 export async function seedStatistics(
   dms: Dms,
   day: StatisticsDay,
 ): Promise<void> {
   const average = day.averageMs ?? 10;
   const entry = {
-    day: dayStart(day.daysAgo),
+    day:
+      day.zoneHours === undefined
+        ? dayStart(day.daysAgo)
+        : dayStartIn(day.zoneHours, day.daysAgo),
     requestsCount: day.requests,
     averageResponseTime: average,
     minResponseTime: average,
@@ -128,6 +142,25 @@ export async function seedStatistics(
       { upsert: true },
     ),
   );
+}
+
+/**
+ * Waits until the backend's log since `from` says it copied the seeded
+ * statistics, for 30 seconds at most, and returns how many days: 0 when it
+ * never said so.
+ */
+export async function statisticsCopied(
+  dms: Dms,
+  from: number,
+): Promise<number> {
+  const deadline = Date.now() + 30_000;
+  for (;;) {
+    const copied = /copied (\d+) day\(s\) of route statistics/.exec(
+      dms.backend.logSince(from),
+    );
+    if (copied || Date.now() > deadline) return Number(copied?.[1] ?? 0);
+    await new Promise((done) => setTimeout(done, 200));
+  }
 }
 
 /** The documents of a collection of the test's database that match `filter`, each parsed with `schema`. */
@@ -161,5 +194,19 @@ export async function seedRouteWatch(dms: Dms, refs: string[]): Promise<void> {
         updatedAt: new Date(),
         _instance: null,
       }),
+  );
+}
+
+/** Records a deleted member whose request logs a stop left as they were. */
+export async function seedMemberErasure(
+  dms: Dms,
+  member: { userId: string; email: string },
+): Promise<void> {
+  await withDatabase(dms, (db) =>
+    db
+      .collection<{ _id: string; email: string; _instance: null }>(
+        "dms-api__member_erasures",
+      )
+      .insertOne({ _id: member.userId, email: member.email, _instance: null }),
   );
 }

@@ -4,7 +4,13 @@ import {
   type EventPath,
   GetEventStream,
 } from "@antelopejs/interface-event-store";
+import { isString } from "../../guards";
 import { REQUEST_LOG_LIST_MAX_ROWS } from "../../types/constants";
+import {
+  logsPerPage,
+  PSEUDONYMISED,
+  PSEUDONYMISED_PATH,
+} from "./request_log.erasure";
 import {
   ID_PREFIX_END,
   mentions,
@@ -162,14 +168,21 @@ export interface RequestLogStatusCount {
   requests: number;
 }
 
+/** One error message and how often it was answered. */
+export interface RequestLogErrorGroup {
+  status: number;
+  message: string | null;
+  count: number;
+  first: Date;
+  last: Date;
+}
+
 const DEFAULT_LIMIT = 50;
 /** `source` of a request the console's Tester sent. */
 const TESTER_SOURCE = "tester";
 const CURSOR_SEPARATOR = "|";
-const PSEUDONYMISED_PATH = "[pseudonymised]";
 
 const SAMPLES_PER_PAGE = 5000;
-const LOGS_WITH_BODIES_PER_PAGE = 200;
 const REWRITE_BATCH = 500;
 
 /** Requests sent in one append, and whether the store took them. */
@@ -372,21 +385,6 @@ function pageOf(filters: RequestLogFilters) {
   };
 }
 
-const PSEUDONYMISED = {
-  ip: "",
-  userAgent: "",
-  requestId: "",
-  requestHeaders: {},
-  query: {},
-  pathParams: {},
-  requestBody: "",
-  requestBodyOmitted: "pseudonymised",
-  responseHeaders: {},
-  responseBody: "",
-  responseBodyOmitted: "pseudonymised",
-  error: { message: "" },
-} as const;
-
 /** The logged requests, read and written through the project's event store. */
 export class RequestLogModel {
   private get events() {
@@ -558,6 +556,35 @@ export class RequestLogModel {
   }
 
   /**
+   * The rows matching `filters`, grouped by the store on their status and error
+   * message. The Tester's requests are left out, as in `samples`.
+   */
+  async errorGroups(
+    filters: RequestLogFilters,
+  ): Promise<RequestLogErrorGroup[]> {
+    const rows = await this.events.aggregate({
+      ...matchOf({ ...filters, apiTrafficOnly: true }),
+      groupBy: { status: "statusCode", message: "error.message" },
+      measures: {
+        count: "count",
+        first: { min: "timestamp" },
+        last: { max: "timestamp" },
+      },
+    });
+    return rows.flatMap(({ status, message, count, first, last }) =>
+      status === null || !first || !last
+        ? []
+        : {
+            status,
+            message: isString(message) ? message : null,
+            count,
+            first,
+            last,
+          },
+    );
+  }
+
+  /**
    * Keeps the requests that mention a deleted member (`userId` or `email`
    * anywhere in what is stored, percent-encoded or not) and replaces what
    * identifies them: the client address and agent, the request id, the
@@ -577,7 +604,7 @@ export class RequestLogModel {
     let found = 0;
     const pages = this.events.export({
       from: since,
-      pageSize: LOGS_WITH_BODIES_PER_PAGE,
+      pageSize: logsPerPage(),
     });
     for await (const events of pages) {
       for (const event of events) {

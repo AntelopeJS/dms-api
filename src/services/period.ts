@@ -8,9 +8,8 @@ import { MS_PER_DAY, REQUEST_LOG_RETENTION_MS } from "@/types";
  * Settings page, so the ceiling is read from the config rather than
  * hard-coded per endpoint.
  *
- * Longest day window the rollups can answer. The prune cron drops
- * `statistics[]` entries older than `statisticsLifetime`, so that setting is
- * the horizon.
+ * Longest day window the rollups can answer: their reads leave out the days
+ * older than `statisticsLifetime`.
  */
 export function getMaxStatsDays(): number {
   return Math.max(1, Math.round(retention("statisticsLifetime") / MS_PER_DAY));

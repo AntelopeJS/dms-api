@@ -1,12 +1,3 @@
-export interface RequestStatistics {
-  /** Duration in milliseconds; null when it could not be measured. */
-  responseTime: number | null;
-  /** Method of the route, upper case: `ANY` for a handler of every method. */
-  method: string;
-  uri: string;
-  statusCode: number;
-}
-
 /**
  * Upper bounds, in milliseconds, of the latency histogram a day rollup keeps:
  * bucket `i` counts the calls that took less than `LATENCY_BUCKETS_MS[i]`
@@ -35,4 +26,12 @@ export interface DayStatistics {
    * estimated from.
    */
   latencyHistogram: number[];
+}
+
+/** The days a route was called on. */
+export interface RouteStatistics {
+  /** Method of the route, upper case: `ANY` for a handler of every method. */
+  method: string;
+  uri: string;
+  statistics: DayStatistics[];
 }

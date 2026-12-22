@@ -12,6 +12,7 @@ const CAPTURE_POLL_MS = 200;
 
 const policySchema = z.object({
   erased: z.array(z.string()),
+  recorded: z.array(z.string()),
   none: z.array(z.string()),
 });
 
@@ -73,9 +74,10 @@ async function sendRequestsNaming(requestLog: typeof Table, subject: UserDataSub
 
 /**
  * Runs `assertUserDataContract` inside the backend, over the dms-api tables
- * the body sorts into `erased` and `none`, which must name every table the
- * module registers. Each run stores a user by sending API traffic that names
- * them. Answers `{ failure: null }`, or the contract's findings. Only the e2e
+ * the body sorts into `erased` and `none`. With `recorded`, which names the
+ * user a while longer and is not checked, they must name every table the module
+ * registers. Each run stores a user by sending API traffic that names them.
+ * Answers `{ failure: null }`, or the contract's findings. Only the e2e
  * playground serves it.
  */
 export class FixtureUserDataController extends Controller("/fixture-api") {
@@ -83,7 +85,7 @@ export class FixtureUserDataController extends Controller("/fixture-api") {
   async userDataContract(@JSONBody() body: unknown) {
     const policy = policySchema.parse(body);
     const tables = await moduleTables();
-    const named = [...policy.erased, ...policy.none];
+    const named = [...policy.erased, ...policy.recorded, ...policy.none];
     const unsorted = [...tables.keys()].filter((name) => !named.includes(name));
     const unknown = named.filter((name) => !tables.has(name));
     if (unsorted.length > 0 || unknown.length > 0) {

@@ -1,5 +1,4 @@
-import { GetModel } from "@antelopejs/interface-database-decorators";
-import { requestLogs, RouteStatisticsModel } from "@/db";
+import { requestLogs, routeStatistics } from "@/db";
 import { HEALTH_THRESHOLDS } from "./health-rules";
 import { loadRouteHealth } from "./overview";
 import { scopeRouteKey } from "./scope";
@@ -11,7 +10,7 @@ import { loadRollups } from "./traffic";
  */
 async function firstCalls(): Promise<Map<string, string>> {
   const first = new Map<string, string>();
-  for (const route of await loadRollups(GetModel(RouteStatisticsModel))) {
+  for (const route of await loadRollups(routeStatistics)) {
     const days = route.statistics
       .filter((day) => day.requestsCount > 0)
       .map((day) => day.day);
