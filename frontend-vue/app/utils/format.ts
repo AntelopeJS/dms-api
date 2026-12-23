@@ -124,6 +124,17 @@ export function formatCount(value: number, locale?: string): string {
   return numberFormat(locale).format(Math.round(value))
 }
 
+const COMPACT: Intl.NumberFormatOptions = {
+  useGrouping: true,
+  notation: 'compact',
+  maximumFractionDigits: 1,
+}
+
+/** A count in a narrow column: "940", "12.4K". */
+export function formatCompactCount(value: number, locale?: string): string {
+  return numberFormat(locale, COMPACT).format(value)
+}
+
 /**
  * A duration in ms, as "48 ms", "1,840 ms" or "12.4 s"; "< 1 ms" under a
  * millisecond, which "0 ms" would read as no time at all.

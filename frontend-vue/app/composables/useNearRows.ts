@@ -2,7 +2,7 @@ import { computed, onBeforeUnmount, onMounted, ref, type Ref, watch } from 'vue'
 import { listLayout, ROW_REM, type RouteSection } from '../utils/routeExplorer'
 
 const INITIAL_HEIGHT_REM = 60
-const REDRAW_STEP_REM = 20
+const REDRAW_STEP_REM = 10
 const MARGIN_REM = 20
 
 interface NearRowsOptions {
