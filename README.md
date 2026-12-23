@@ -57,7 +57,7 @@ pnpm --dir playground traffic     # a few hundred demo requests
 | `@antelopejs/interface-core`                | `~0.5.2`  | `0.5.5`     |
 | `@antelopejs/interface-database`            | `~0.4.6`  | `0.4.6`     |
 | `@antelopejs/interface-database-decorators` | `~0.6.0`  | `0.6.0`     |
-| `@antelopejs/interface-dms`                 | `~0.21.3` | `0.21.5`    |
+| `@antelopejs/interface-dms`                 | `~0.21.3` | `0.21.7`    |
 | `@antelopejs/interface-dms-automation`      | `~0.7.0`  | `0.7.5`     |
 
 <!-- antelopejs-docs-compat:end -->
