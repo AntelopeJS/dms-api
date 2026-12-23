@@ -30,12 +30,23 @@ export interface RouteFolder<T extends ExplorerRoute = ExplorerRoute> {
   worst: RouteState
 }
 
+/** A folder of the list, or its one flat run when `path` is null. */
+export interface RouteSection {
+  path: string | null
+  routes: ExplorerRoute[]
+}
+
 /** The methods the route list filters on, beside "all". */
 export const METHOD_FILTERS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']
 /** Rest after the last ↑ / ↓ before the page loads the route reached. */
 export const KEYBOARD_SETTLE_MS = 150
 /** Room kept above or below the active route as the list scrolls to it. */
 export const REVEAL_MARGIN_PX = 8
+
+/** Height of a route's row in the list, at the default text size. */
+export const ROW_REM = 2.125
+const HEADER_REM = 1.75
+const GAP_REM = 0.25
 
 /** A shape per issue, so slow and a high 4xx rate never read alike. */
 export const STATE_ICON: Partial<
@@ -135,6 +146,27 @@ export function groupRoutes<T extends ExplorerRoute>(
       ),
       worst: worstOf(members),
     }))
+}
+
+interface ListLayout {
+  /** Where each section's first row sits, from the top of the list. */
+  offsets: number[]
+  height: number
+}
+
+/** The heights of the route list, in rem, given the folders folded. */
+export function listLayout(
+  sections: RouteSection[],
+  collapsed: ReadonlySet<string>,
+): ListLayout {
+  let height = 0
+  const offsets = sections.map(({ path, routes }) => {
+    const offset = height + (path === null ? 0 : HEADER_REM)
+    const folded = path !== null && collapsed.has(path)
+    height = offset + (folded ? 0 : routes.length * ROW_REM) + GAP_REM
+    return offset
+  })
+  return { offsets, height }
 }
 
 /** Worst state first, then the route serving the most traffic. */

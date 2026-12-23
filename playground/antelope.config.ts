@@ -18,13 +18,16 @@ export default defineConfig({
         path: "..",
         watchDir: ["src"],
         installCommand: ["pnpm build"],
+        reloadCommand: [
+          "pnpm exec antelopejs-tsc --incremental --tsBuildInfoFile dist/.tsbuildinfo",
+        ],
       },
     },
     dms: {
       source: {
         type: "package",
         package: "@antelopejs/dms",
-        version: "0.31.14",
+        version: "0.31.16",
       },
       config: {
         homepage: "/home",

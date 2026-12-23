@@ -5,6 +5,7 @@ import {
   durationParts,
   formatDecimal,
   formatClock,
+  formatCompactCount,
   formatFullDateTime,
   formatMs,
   formatPercent,
@@ -49,6 +50,14 @@ describe('formatDecimal', () => {
   it('keeps one decimal under 10, none above', () => {
     expect(formatDecimal(4.25, 'en-GB')).toBe('4.3')
     expect(formatDecimal(1250.4, 'en-GB')).toBe('1,250')
+  })
+})
+
+describe('formatCompactCount', () => {
+  it('shortens a large count and keeps the thousands separator elsewhere', () => {
+    expect(formatCompactCount(940, 'en-US')).toBe('940')
+    expect(formatCompactCount(12_400, 'en-US')).toBe('12.4K')
+    expect(formatCompactCount(1234, 'de-DE')).toBe('1.234')
   })
 })
 

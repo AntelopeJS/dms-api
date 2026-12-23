@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { formatCount } from '../../utils/format'
+import { formatCompactCount, formatCount } from '../../utils/format'
 import {
   bySeverity,
   KEYBOARD_SETTLE_MS,
@@ -13,7 +13,6 @@ import {
   optionId,
   type RouteRow,
   type RouteState,
-  STATE_DOT,
   STATE_ICON,
   stepFrom,
   windowParts,
@@ -22,6 +21,7 @@ import { closestMatch } from '../../utils/search'
 import ApiMethodBadge from '../internal/ApiMethodBadge.vue'
 import ApiPath from '../internal/ApiPath.vue'
 import RouteTreeFooter from '../internal/RouteTreeFooter.vue'
+import RouteTreeRow from '../internal/RouteTreeRow.vue'
 
 defineOptions({ inheritAttrs: false })
 
@@ -44,9 +44,7 @@ const props = withDefaults(
 )
 
 const { t } = useI18n()
-const { formatLocale: locale, formatNumber } = useRegionalFormat({
-  locale: 'format',
-})
+const { formatLocale: locale } = useRegionalFormat({ locale: 'format' })
 const selection = useRouteSelection(props.queryKey)
 const lastRoute = useLastRoute()
 const routesRead = useApiData<{
@@ -157,6 +155,12 @@ const sections = computed(() =>
     ? [{ path: null, routes: flat.value, worst: 'idle' as const }]
     : folders.value,
 )
+const { isNear, measure } = useNearRows({
+  scroller,
+  tree,
+  sections,
+  collapsed,
+})
 const allCollapsed = computed(
   () =>
     folders.value.length > 0 &&
@@ -333,8 +337,7 @@ onMounted(() => {
   void nextTick(() => revealActive(true))
 })
 
-const count = (value: number) =>
-  formatNumber(value, { notation: 'compact', maximumFractionDigits: 1 })
+const count = (value: number) => formatCompactCount(value, locale.value)
 </script>
 
 <template>
@@ -423,6 +426,7 @@ const count = (value: number) =>
       <div
         ref="scroller"
         class="relative min-h-0 flex-1 overflow-y-auto py-1.5 @max-5xl:max-h-[50vh]"
+        @scroll.passive="measure"
       >
         <p
           v-if="healthWindow && routes.length"
@@ -489,7 +493,7 @@ const count = (value: number) =>
           @keydown="onListKey"
         >
           <div
-            v-for="section in sections"
+            v-for="(section, place) in sections"
             :key="section.path ?? ''"
             :role="section.path ? 'treeitem' : 'none'"
             :aria-level="section.path ? 1 : undefined"
@@ -536,7 +540,7 @@ const count = (value: number) =>
               :role="section.path ? 'group' : 'none'"
             >
               <div
-                v-for="route in section.routes"
+                v-for="(route, row) in section.routes"
                 :id="optionId(indexOf.get(route.ref) ?? 0)"
                 :key="route.ref"
                 role="treeitem"
@@ -551,32 +555,15 @@ const count = (value: number) =>
                 "
                 @click="choose(route)"
               >
-                <ApiMethodBadge :method="route.method" size="sm" />
-                <ApiPath
-                  :path="route.path"
+                <RouteTreeRow
+                  :route="route"
                   :prefix="section.path ?? ''"
-                  class="grow"
-                />
-                <span
-                  class="text-dimmed text-2xs font-label tabular-nums"
-                  :title="requestsLabel(route)"
-                >
-                  {{ count(route.requests) }}
-                </span>
-                <UIcon
-                  v-if="STATE_ICON[route.state]"
-                  :name="STATE_ICON[route.state]?.name"
-                  :class="STATE_ICON[route.state]?.class"
-                  class="size-3.5 shrink-0"
-                  role="img"
-                  :aria-label="stateLabel(route.state)"
-                />
-                <span
-                  v-else
-                  class="rounded-pill mx-1 size-1.5 shrink-0"
-                  :class="STATE_DOT[route.state]"
-                  role="img"
-                  :aria-label="stateLabel(route.state)"
+                  :section="place"
+                  :row="row"
+                  :is-near="isNear"
+                  :count="count"
+                  :requests-label="requestsLabel"
+                  :state-label="stateLabel"
                 />
               </div>
             </div>
