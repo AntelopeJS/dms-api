@@ -121,6 +121,11 @@ export const treeAndStatistics = [
         tab.shows(/SLOWEST CALL\s+\d+ ms\s+slow above 50 ms/),
         tab.shows(/\/fx\/items\/x1/),
       ]);
+      const painted = () =>
+        tab.page.locator(".apexcharts-canvas").evaluateAll((charts) => charts.map((chart) => [...chart.querySelectorAll(".apexcharts-series-markers-wrap")].some((wrap) => getComputedStyle(wrap).opacity === "1")));
+      await tab.page.locator(".apexcharts-series-markers-wrap").first().waitFor({ state: "attached" });
+      await tab.page.waitForTimeout(1500);
+      await ctx.verify("the charts", [same("both charts paint the point of the only hour with calls", await painted(), [true, true])]);
     },
   },
 ];

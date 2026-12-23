@@ -330,3 +330,11 @@ async function copyCurl() {
     />
   </div>
 </template>
+
+<style>
+.apexcharts-graphical:not(:has(path.apexcharts-line))
+  .apexcharts-line-series
+  .apexcharts-series-markers-wrap.apexcharts-element-hidden {
+  opacity: 1;
+}
+</style>
