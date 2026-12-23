@@ -157,6 +157,12 @@ const sections = computed(() =>
     ? [{ path: null, routes: flat.value, worst: 'idle' as const }]
     : folders.value,
 )
+const { isNear, measure } = useNearRows({
+  scroller,
+  tree,
+  sections,
+  collapsed,
+})
 const allCollapsed = computed(
   () =>
     folders.value.length > 0 &&
@@ -423,6 +429,7 @@ const count = (value: number) =>
       <div
         ref="scroller"
         class="relative min-h-0 flex-1 overflow-y-auto py-1.5 @max-5xl:max-h-[50vh]"
+        @scroll.passive="measure"
       >
         <p
           v-if="healthWindow && routes.length"
@@ -489,7 +496,7 @@ const count = (value: number) =>
           @keydown="onListKey"
         >
           <div
-            v-for="section in sections"
+            v-for="(section, place) in sections"
             :key="section.path ?? ''"
             :role="section.path ? 'treeitem' : 'none'"
             :aria-level="section.path ? 1 : undefined"
@@ -536,7 +543,7 @@ const count = (value: number) =>
               :role="section.path ? 'group' : 'none'"
             >
               <div
-                v-for="route in section.routes"
+                v-for="(route, row) in section.routes"
                 :id="optionId(indexOf.get(route.ref) ?? 0)"
                 :key="route.ref"
                 role="treeitem"
@@ -551,33 +558,38 @@ const count = (value: number) =>
                 "
                 @click="choose(route)"
               >
-                <ApiMethodBadge :method="route.method" size="sm" />
-                <ApiPath
-                  :path="route.path"
-                  :prefix="section.path ?? ''"
-                  class="grow"
-                />
-                <span
-                  class="text-dimmed text-2xs font-label tabular-nums"
-                  :title="requestsLabel(route)"
-                >
-                  {{ count(route.requests) }}
+                <template v-if="isNear(place, row)">
+                  <ApiMethodBadge :method="route.method" size="sm" />
+                  <ApiPath
+                    :path="route.path"
+                    :prefix="section.path ?? ''"
+                    class="grow"
+                  />
+                  <span
+                    class="text-dimmed text-2xs font-label tabular-nums"
+                    :title="requestsLabel(route)"
+                  >
+                    {{ count(route.requests) }}
+                  </span>
+                  <UIcon
+                    v-if="STATE_ICON[route.state]"
+                    :name="STATE_ICON[route.state]?.name"
+                    :class="STATE_ICON[route.state]?.class"
+                    class="size-3.5 shrink-0"
+                    role="img"
+                    :aria-label="stateLabel(route.state)"
+                  />
+                  <span
+                    v-else
+                    class="rounded-pill mx-1 size-1.5 shrink-0"
+                    :class="STATE_DOT[route.state]"
+                    role="img"
+                    :aria-label="stateLabel(route.state)"
+                  />
+                </template>
+                <span v-else class="font-label truncate leading-5">
+                  {{ route.ref }}
                 </span>
-                <UIcon
-                  v-if="STATE_ICON[route.state]"
-                  :name="STATE_ICON[route.state]?.name"
-                  :class="STATE_ICON[route.state]?.class"
-                  class="size-3.5 shrink-0"
-                  role="img"
-                  :aria-label="stateLabel(route.state)"
-                />
-                <span
-                  v-else
-                  class="rounded-pill mx-1 size-1.5 shrink-0"
-                  :class="STATE_DOT[route.state]"
-                  role="img"
-                  :aria-label="stateLabel(route.state)"
-                />
               </div>
             </div>
           </div>

@@ -7,8 +7,10 @@ import {
   initialRoute,
   listedFolders,
   listedMessages,
+  listLayout,
   needsAttention,
   optionId,
+  ROW_REM,
   type RouteState,
   stepFrom,
   windowParts,
@@ -41,6 +43,27 @@ describe('route list', () => {
     expect(folders.get('POST /auth/login')).toBe('/auth')
     expect(folders.get('GET /api/orders/:id')).toBe('/api/orders')
     expect(folders.get('GET /health')).toBe('/health')
+  })
+
+  it('places the rows under their headers, a folded folder as its header alone', () => {
+    const sections = groupRoutes(ROUTES, listedFolders(ROUTES))
+    const header = 1.75
+    const gap = 0.25
+    expect(listLayout(sections, new Set())).toEqual({
+      offsets: [
+        header,
+        2 * header + 3 * ROW_REM + gap,
+        3 * header + 6 * ROW_REM + 2 * gap,
+      ],
+      height: 3 * header + 7 * ROW_REM + 3 * gap,
+    })
+    expect(listLayout(sections, new Set(['/api/orders'])).offsets[1]).toBe(
+      2 * header + gap,
+    )
+    expect(listLayout([{ path: null, routes: ROUTES }], new Set())).toEqual({
+      offsets: [0],
+      height: 7 * ROW_REM + gap,
+    })
   })
 
   it('groups by listed folder, folders and routes by path', () => {
