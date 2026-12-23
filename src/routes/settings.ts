@@ -37,6 +37,7 @@ import {
   validateSettings,
 } from "@/services/settings-form";
 import { REFUSALS, ensure } from "@/services/refusals";
+import { loadRollups } from "@/services/traffic";
 import { zodIssuesJson } from "@/services/zod-json";
 import {
   CRITICAL_ERROR_RATE,
@@ -129,7 +130,10 @@ export class SettingsController extends Controller("/api/monitoring/settings") {
       },
     );
     return field === SETTINGS_FIELDS.statsRetention
-      ? statisticsRetentionImpact(routeStatistics, days)
+      ? statisticsRetentionImpact(
+          { getAll: () => loadRollups(routeStatistics) },
+          days,
+        )
       : logRetentionImpact(requestLogs, days);
   }
 
