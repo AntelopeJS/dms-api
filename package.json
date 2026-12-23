@@ -21,6 +21,7 @@
   },
   "files": [
     "dist",
+    "!dist/**/*.map",
     "frontend-vue",
     "!frontend-vue/tests",
     "!frontend-vue/vitest.config.ts",
