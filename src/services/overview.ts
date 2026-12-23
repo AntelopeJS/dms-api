@@ -206,7 +206,6 @@ function healthLookback(now: Date = new Date()): TimeRange {
 }
 
 const routeHealth = aggregateMemo<Map<string, RouteHealthState>>();
-const requestCounts = aggregateMemo<number>();
 
 /**
  * Every route judged by the health rules over the last 24 h. Routes are
@@ -231,34 +230,6 @@ export function inScopeRoutes(
   keys: ScopeKeys,
 ): RouteHealthState[] {
   return [...routes.values()].filter((route) => !keys || keys.has(route.key));
-}
-
-function scopeId(keys: ScopeKeys): string {
-  return keys ? [...keys].sort().join(",") : "*";
-}
-
-/** Requests logged over `range`, counted by the database rather than read. */
-function countRequests(
-  models: OverviewModels,
-  range: TimeRange,
-  keys: ScopeKeys,
-): Promise<number> {
-  if (keys && keys.size === 0) return Promise.resolve(0);
-  return requestCounts.cached(
-    `count:${scopeId(keys)}:${+range.from}:${+range.to}`,
-    async () => {
-      const page = await models.logs.list(
-        {
-          since: range.from,
-          until: range.to,
-          routeKeys: keys ? [...keys] : undefined,
-          apiTrafficOnly: true,
-        },
-        { limit: 0 },
-      );
-      return page.total;
-    },
-  );
 }
 
 async function hasAnyRequest(models: OverviewModels): Promise<boolean> {
@@ -311,9 +282,9 @@ export async function getHealth(
     to: lookback.from,
   };
   const slowThresholdMs = getConfig().requestSlownessThreshold;
-  const [samples, previousCalls, routeHealth] = await Promise.all([
+  const [samples, previousSamples, routeHealth] = await Promise.all([
     loadSamples(models.logs, lookback, keys),
-    countRequests(models, previous, keys),
+    loadSamples(models.logs, previous, keys),
     loadRouteHealth(models, now),
   ]);
   const traffic = totalOf(samples);
@@ -349,7 +320,7 @@ export async function getHealth(
     serverErrors: traffic.serverErrors,
     calls: {
       value: traffic.requests,
-      delta: percentChange(traffic.requests, previousCalls),
+      delta: percentChange(traffic.requests, previousSamples.length),
     },
     errors: {
       value: traffic.clientErrors + traffic.serverErrors,

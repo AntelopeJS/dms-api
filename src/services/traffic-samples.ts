@@ -137,24 +137,32 @@ function keepScan(
   if (!kept || kept.to <= scan.to) scans.set(key, scan);
 }
 
-/** The rolling ranges last scanned: the last day, and the errors' windows. */
+/** The rolling ranges last scanned: the last two days, and the errors' windows. */
 const rollingScans = new Map<string, RollingScan>();
 
-const RECENT_SCAN = "recent";
-
-/** The requests of the last day ending at `recent.to`, extending the last scan. */
-async function scanRecent(
+async function scanRolling(
+  key: string,
   model: SampleSource,
-  recent: TimeRange,
+  range: TimeRange,
+  filters?: RequestLogFilters,
 ): Promise<SampleSet> {
-  const set = await extendScan(rollingScans.get(RECENT_SCAN), model, recent);
-  keepScan(rollingScans, RECENT_SCAN, {
+  const set = await extendScan(rollingScans.get(key), model, range, filters);
+  keepScan(rollingScans, key, {
     model,
-    from: recent.from.getTime(),
-    to: recent.to.getTime(),
+    from: range.from.getTime(),
+    to: range.to.getTime(),
     set,
   });
   return set;
+}
+
+function isDayBefore(range: TimeRange, recent: TimeRange): boolean {
+  const from = range.from.getTime();
+  const to = range.to.getTime();
+  return (
+    to - from === RECENT_SPAN_MS &&
+    Math.abs(recent.from.getTime() - to) <= CACHE_QUANTUM_MS
+  );
 }
 
 /** Forget the rolling ranges scanned: for tests, with the aggregate cache. */
@@ -183,12 +191,14 @@ export async function samplesIn(
     range.to.getTime() <= now.getTime() + CACHE_QUANTUM_MS
   ) {
     const set = await sampleSets.cached(`samples:${rangeKey(recent)}`, () =>
-      scanRecent(model, recent),
+      scanRolling("recent", model, recent),
     );
     return slice(set, range);
   }
   const set = await sampleSets.cached(`samples:${rangeKey(range)}`, () =>
-    scanSamples(model, range),
+    isDayBefore(range, recent)
+      ? scanRolling("day-before", model, range)
+      : scanSamples(model, range),
   );
   return slice(set, range);
 }
@@ -220,14 +230,7 @@ async function scanErrors(
   if (to < pinnedNow().getTime() - CACHE_QUANTUM_MS)
     return scanSamples(model, range, filters);
   const key = `errors:${minStatus}:${to - range.from.getTime()}`;
-  const set = await extendScan(rollingScans.get(key), model, range, filters);
-  keepScan(rollingScans, key, {
-    model,
-    from: range.from.getTime(),
-    to,
-    set,
-  });
-  return set;
+  return scanRolling(key, model, range, filters);
 }
 
 /**
