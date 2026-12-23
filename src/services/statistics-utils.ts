@@ -11,7 +11,7 @@ export function getTodayTimestamp(): number {
 
 /** An empty latency histogram, one count per bucket of `LATENCY_BUCKETS_MS`. */
 export function emptyHistogram(): number[] {
-  return Array.from({ length: LATENCY_BUCKETS_MS.length + 1 }, () => 0);
+  return Array<number>(LATENCY_BUCKETS_MS.length + 1).fill(0);
 }
 
 /** Index of the histogram bucket a duration of `ms` falls in. */

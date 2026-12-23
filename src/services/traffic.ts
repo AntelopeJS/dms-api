@@ -231,17 +231,15 @@ function emptyBuckets(starts: number[]): TrafficBucket[] {
   return starts.map(emptyBucket);
 }
 
-/** Per-route traffic of `samples` bucketed on `starts`. */
+/** Per-route traffic of the samples bucketed on `starts`. */
 function bucketSamplesByRoute(
-  samples: RequestLogSample[],
+  samplesByTime: RequestLogSample[],
   starts: number[],
-  granularity: WindowGranularity,
 ): Map<string, TrafficBucket[]> {
-  const index = new Map(starts.map((start, position) => [start, position]));
   const routes = new Map<string, TrafficBucket[]>();
-  for (const sample of samples) {
-    const position = index.get(bucketOf(timeOf(sample), granularity));
-    if (position === undefined) continue;
+  let position = 0;
+  for (const sample of samplesByTime) {
+    while (timeOf(sample) >= starts[position + 1]) position += 1;
     const key = scopeRouteKey(sample.method, sample.uri);
     let buckets = routes.get(key);
     if (!buckets) {
@@ -599,7 +597,7 @@ export function windowTraffic(
       const samples = await samplesIn(models.logs, range);
       return {
         starts,
-        routes: bucketSamplesByRoute(samples, starts, granularity),
+        routes: bucketSamplesByRoute(samples, starts),
       };
     },
   );
