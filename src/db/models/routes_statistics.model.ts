@@ -101,11 +101,11 @@ function routesOf(rows: readonly Omit<StoredDay, "start">[]) {
 
 /** The figures of each route per local day, within the statistics retention. */
 export class RouteStatisticsModel {
-  /** Every route with a day kept, its days oldest first. */
-  async getAll(): Promise<RouteStatistics[]> {
+  /** Every route with a day kept from `firstDay` on, its days oldest first. */
+  async getAll(firstDay = oldestDay()): Promise<RouteStatistics[]> {
     const rows = await openDays().read({
       groupBy: ["route", "day"],
-      ...daysFrom(oldestDay()),
+      ...daysFrom(firstDay),
     });
     return routesOf(rows);
   }

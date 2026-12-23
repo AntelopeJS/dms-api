@@ -267,6 +267,32 @@ describe("the last day, as the clock moves", () => {
       "A window in the past is scanned whole, and extends nothing.",
     ).toEqual(past.from);
   });
+
+  it("counts today's new calls in a week, reading the days before once", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const start = pinnedNow(new Date("2026-10-10T12:00:02.000Z")).getTime();
+    vi.setSystemTime(start);
+    const rows = history(start);
+    const { models: m } = models(rows);
+    const getAll = vi.spyOn(m.stats, "getAll");
+    const week = async () => {
+      const range = presetRange("last-7-days", pinnedNow());
+      return sumBuckets(await loadTraffic(m, range, "day", null)).requests;
+    };
+    const before = await week();
+
+    rows.push({
+      timestamp: new Date(start + 3_000),
+      method: "GET",
+      uri: "/a",
+      statusCode: 200,
+      responseTimeMs: 40,
+    });
+    vi.setSystemTime(start + 10_000);
+    getAll.mockClear();
+    expect(await week()).toBe(before + 1);
+    expect(getAll.mock.calls).toEqual([[startOfDay(start)]]);
+  });
 });
 
 /** 100 calls over the last 20 hours, from 2,000 to 2,313 ms. */
