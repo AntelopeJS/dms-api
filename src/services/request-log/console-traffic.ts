@@ -91,8 +91,12 @@ export function isDmsConsolePage(method: string, rawPath: string): boolean {
   );
 }
 
-/** Prefix of the DMS's own endpoints: the module behind them is the DMS. */
-const DMS_ENDPOINT_PREFIX = "/dms/";
+/**
+ * An endpoint only the DMS registers. `/dms/` alone does not name it: the pages
+ * of every module are served under `/dms/pages`, and an application may serve
+ * routes of its own under `/dms/`.
+ */
+const DMS_ENDPOINT = "/dms/permissions";
 
 /** A registered handler, as far as telling its module goes. */
 export interface HandlerOwner {
@@ -101,13 +105,12 @@ export interface HandlerOwner {
   module?: string;
 }
 
-/** The module the DMS runs as, read from the handlers of its `/dms/*` endpoints. */
+/** The module the DMS runs as, read from the handler of its {@link DMS_ENDPOINT}. */
 export function dmsModuleOf(
   handlers: readonly HandlerOwner[],
 ): string | undefined {
   return handlers.find(
-    (handler) =>
-      handler.module && handler.location.startsWith(DMS_ENDPOINT_PREFIX),
+    ({ location }) => normalizeRoutePath(location) === DMS_ENDPOINT,
   )?.module;
 }
 
