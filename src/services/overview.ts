@@ -253,9 +253,7 @@ function shortWindowMetrics(
   range: TimeRange,
 ): HealthMetrics {
   const from = range.from.getTime();
-  const recent = samples.filter(
-    (sample) => new Date(sample.timestamp).getTime() >= from,
-  );
+  const recent = samples.filter((sample) => sample.timestamp.getTime() >= from);
   const traffic = totalOf(recent);
   const p95 = p95Latency(traffic);
   return {

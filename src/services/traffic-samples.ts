@@ -37,7 +37,7 @@ interface SampleSet {
 }
 
 export function timeOf(sample: RequestLogSample): number {
-  return new Date(sample.timestamp).getTime();
+  return sample.timestamp.getTime();
 }
 
 /** `[range.from, range.to)` of the logs, by one scan, sorted by time. */
@@ -73,11 +73,17 @@ function lowerBound(times: number[], at: number): number {
 const sampleSets = aggregateMemo<SampleSet>();
 const errorSets = aggregateMemo<SampleSet>();
 
+function sliceSet(set: SampleSet, range: TimeRange): SampleSet {
+  const start = lowerBound(set.times, range.from.getTime());
+  const end = lowerBound(set.times, range.to.getTime());
+  return {
+    samples: set.samples.slice(start, end),
+    times: set.times.slice(start, end),
+  };
+}
+
 function slice(set: SampleSet, range: TimeRange): RequestLogSample[] {
-  return set.samples.slice(
-    lowerBound(set.times, range.from.getTime()),
-    lowerBound(set.times, range.to.getTime()),
-  );
+  return sliceSet(set, range).samples;
 }
 
 export function rangeKey(range: TimeRange): string {
@@ -117,14 +123,19 @@ async function extendScan(
     return scanSamples(model, range, filters);
   }
   const tail = previous.to - LATE_LOG_MS;
-  const kept = slice(previous.set, { from: range.from, to: new Date(tail) });
+  const kept = sliceSet(previous.set, {
+    from: range.from,
+    to: new Date(tail),
+  });
   const fresh = await scanSamples(
     model,
     { from: new Date(tail), to: range.to },
     filters,
   );
-  const samples = kept.concat(fresh.samples);
-  return { samples, times: samples.map(timeOf) };
+  return {
+    samples: kept.samples.concat(fresh.samples),
+    times: kept.times.concat(fresh.times),
+  };
 }
 
 /** Keeps `scan` under `key` unless a later one of the same range is there. */

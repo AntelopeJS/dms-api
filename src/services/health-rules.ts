@@ -130,7 +130,7 @@ function prefixSeries(
   const timed = new Uint32Array(minutes + 1);
   for (const sample of samples) {
     const index = Math.floor(
-      (new Date(sample.timestamp).getTime() - start) / MS_PER_MINUTE,
+      (sample.timestamp.getTime() - start) / MS_PER_MINUTE,
     );
     if (index < 0 || index >= minutes) continue;
     requests[index + 1] += 1;
@@ -259,7 +259,7 @@ function incidentStartOf(
   const to = minuteTime(series, runStart + 1).getTime();
   let first: number | null = null;
   for (const sample of samples) {
-    const at = new Date(sample.timestamp).getTime();
+    const at = sample.timestamp.getTime();
     if (at < from || at >= to || (first !== null && at >= first)) continue;
     const ms = durationOf(sample);
     const bad =
