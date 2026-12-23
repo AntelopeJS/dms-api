@@ -1,7 +1,13 @@
 import { Logging } from "@antelopejs/interface-core/logging";
 import { IsDuplicateKeyError } from "@antelopejs/interface-database";
 import { GetModel } from "@antelopejs/interface-database-decorators";
-import { type DeletedMember, MemberErasureModel, requestLogs } from "@/db";
+import {
+  type DeletedMember,
+  MemberErasureModel,
+  requestLogs,
+  withoutMember,
+} from "@/db";
+import type { RequestLog } from "@/db/tables/request_log.table";
 import { LATE_LOG_MS, MS_PER_HOUR } from "@/types";
 
 const FAILURE = "[dms-api] a member's erasure failed, next try in an hour:";
@@ -10,6 +16,38 @@ const FAILURE = "[dms-api] a member's erasure failed, next try in an hour:";
 const underway = new Set<string>();
 const secondPasses = new Set<NodeJS.Timeout>();
 let retry: NodeJS.Timeout | undefined;
+
+/**
+ * A place in the list of the erasures this instance began. A request holds the
+ * one of its start, so an erased member stays in memory only while a request
+ * older than the erasure is being answered.
+ */
+export interface ErasureMark {
+  next?: { member: DeletedMember; mark: ErasureMark };
+}
+
+let lastMark: ErasureMark = {};
+
+/** Where the list ends now, for {@link withoutMembersErasedSince}. */
+export function markErasures(): ErasureMark {
+  return lastMark;
+}
+
+/**
+ * The log of a request without the members erased since `mark`. A request may
+ * be answered long after the stored logs were gone through, the one that
+ * deleted the member first, so its log is pseudonymised before it is stored.
+ */
+export function withoutMembersErasedSince(
+  mark: ErasureMark | undefined,
+  log: RequestLog,
+): RequestLog {
+  let result = log;
+  for (let next = mark?.next; next; next = next.mark.next) {
+    result = withoutMember(result, next.member);
+  }
+  return result;
+}
 
 /** Goes through the last logs again, then forgets the member. */
 async function endErasure(member: DeletedMember, since: Date): Promise<void> {
@@ -25,13 +63,17 @@ async function endErasure(member: DeletedMember, since: Date): Promise<void> {
 
 /**
  * Pseudonymises the request logs of a recorded member, keeping the rows. A
- * request logged moments before, or the deletion itself, may not be readable
- * yet, so the last ones are gone through again once they are. The member stays
- * recorded until then, and after a failure, which is logged.
+ * request logged moments before may not be readable yet, so the last ones are
+ * gone through again once they are. The member stays recorded until then, and
+ * after a failure, which is logged. The requests still being answered are
+ * pseudonymised when they are logged (see {@link withoutMembersErasedSince}).
  */
 async function erase(member: DeletedMember): Promise<void> {
   if (underway.has(member._id)) return;
   underway.add(member._id);
+  const mark: ErasureMark = {};
+  lastMark.next = { member, mark };
+  lastMark = mark;
   const since = new Date(Date.now() - LATE_LOG_MS);
   try {
     await requestLogs.pseudonymiseMember(member);

@@ -9,7 +9,7 @@ const BODIES_PER_PAGE_BYTES = 134_217_728;
 export type DeletedMember = Pick<MemberErasure, "_id" | "email" | "deletedAt">;
 
 /** What replaces a path that names the member. */
-export const PSEUDONYMISED_PATH = "[pseudonymised]";
+const PSEUDONYMISED_PATH = "[pseudonymised]";
 
 /** What replaces the fields that may identify a deleted member. */
 export const PSEUDONYMISED = {
@@ -66,6 +66,25 @@ export function pathWithoutMember(
   return mentions(route ?? rawPath, namesOf(member))
     ? PSEUDONYMISED_PATH
     : route;
+}
+
+/** What a pseudonymised request changes, `path` being its {@link pathWithoutMember}. */
+export function pseudonymisedFields(path: string | null) {
+  return {
+    ...PSEUDONYMISED,
+    ...(path !== null && { rawPath: path }),
+    ...(path === PSEUDONYMISED_PATH && { uri: path }),
+  };
+}
+
+/** `log`, pseudonymised when it mentions the member (see {@link mentionsMember}). */
+export function withoutMember(
+  log: RequestLog,
+  member: DeletedMember,
+): RequestLog {
+  if (!mentionsMember(log, member)) return log;
+  const fields = pseudonymisedFields(pathWithoutMember(log, member));
+  return Object.assign({}, log, fields);
 }
 
 /** Whole logs read at a time: fewer where their two bodies may be large. */
