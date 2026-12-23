@@ -18,6 +18,9 @@ export default defineConfig({
         path: "..",
         watchDir: ["src"],
         installCommand: ["pnpm build"],
+        reloadCommand: [
+          "pnpm exec antelopejs-tsc --incremental --tsBuildInfoFile dist/.tsbuildinfo",
+        ],
       },
     },
     dms: {
