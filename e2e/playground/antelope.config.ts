@@ -76,7 +76,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/mongodb",
-        version: "1.9.2",
+        version: "1.9.3",
       },
       config: {
         url: process.env.MONGO_URL ?? "mongodb://localhost:27017",
