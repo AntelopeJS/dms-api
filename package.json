@@ -22,6 +22,14 @@
   "files": [
     "dist",
     "frontend-vue",
+    "!frontend-vue/tests",
+    "!frontend-vue/vitest.config.ts",
+    "!frontend-vue/eslint.config.mjs",
+    "!frontend-vue/.editorconfig",
+    "!frontend-vue/.prettierignore",
+    "!frontend-vue/.prettierrc",
+    "!frontend-vue/.vscode",
+    "!frontend-vue/pnpm-lock.yaml",
     "skills"
   ],
   "main": "dist/index.js",
