@@ -52,6 +52,7 @@ import {
   type TrafficModels,
   windowTraffic,
 } from "./traffic";
+import { rangeKey } from "./traffic-samples";
 import {
   describeWindow,
   pinnedNow,
@@ -232,6 +233,10 @@ export function inScopeRoutes(
   return [...routes.values()].filter((route) => !keys || keys.has(route.key));
 }
 
+function scopeId(keys: ScopeKeys): string {
+  return keys ? [...keys].join() : "*";
+}
+
 async function hasAnyRequest(models: OverviewModels): Promise<boolean> {
   const page = await models.logs.query({ limit: 1 });
   return page.results.length > 0;
@@ -265,18 +270,18 @@ function shortWindowMetrics(
   };
 }
 
-/**
- * The health hero: the verdict of the rules (see `route-health.ts`), when
- * the incident started and ended, the headline metrics over the last 15
- * minutes, and the figures of the last 24 h.
- */
-export async function getHealth(
+type JudgedHealth = Omit<HealthPayload, "checkedAt" | "routes" | "firstRun"> & {
+  needingAttention: number;
+};
+
+const judgedHealths = aggregateMemo<JudgedHealth>();
+
+async function judgeHealth(
   models: OverviewModels,
   keys: ScopeKeys,
-  routeCount: number,
-  now: Date = new Date(),
-): Promise<HealthPayload> {
-  const lookback = healthLookback(now);
+  lookback: TimeRange,
+  now: Date,
+): Promise<JudgedHealth> {
   const previous: TimeRange = {
     from: new Date(lookback.from.getTime() - RECENT_SPAN_MS),
     to: lookback.from,
@@ -305,7 +310,6 @@ export async function getHealth(
     incidentStart,
     incidentEnd: health.incident?.end?.toISOString() ?? null,
     durationMs: health.durationMs,
-    checkedAt: now.toISOString(),
     metrics: shortWindowMetrics(samples, metricsWindow),
     metricsWindow: rangeInfo(metricsWindow),
     ruleWindows: ruleWindowsInfo(health.windows),
@@ -333,12 +337,33 @@ export async function getHealth(
       max: Math.round(traffic.maxLatency),
       p95: p95 === null ? null : Math.round(p95),
     },
-    routes: {
-      value: routeCount,
-      needingAttention: routesNeedingAttention(routes).length,
-    },
+    needingAttention: routesNeedingAttention(routes).length,
     serverErrorsLink: serverErrorsLink(),
-    firstRun: traffic.requests === 0 && !(await hasAnyRequest(models)),
+  };
+}
+
+/**
+ * The health hero: the verdict of the rules (see `route-health.ts`), when
+ * the incident started and ended, the headline metrics over the last 15
+ * minutes, and the figures of the last 24 h.
+ */
+export async function getHealth(
+  models: OverviewModels,
+  keys: ScopeKeys,
+  routeCount: number,
+  now: Date = new Date(),
+): Promise<HealthPayload> {
+  const lookback = healthLookback(now);
+  const slowThresholdMs = getConfig().requestSlownessThreshold;
+  const { needingAttention, ...health } = await judgedHealths.cached(
+    `health:${slowThresholdMs}:${rangeKey(lookback)}:${scopeId(keys)}`,
+    () => judgeHealth(models, keys, lookback, now),
+  );
+  return {
+    ...health,
+    checkedAt: now.toISOString(),
+    routes: { value: routeCount, needingAttention },
+    firstRun: health.calls.value === 0 && !(await hasAnyRequest(models)),
   };
 }
 
