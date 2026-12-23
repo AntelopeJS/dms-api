@@ -1,14 +1,20 @@
+import { HTTPResult } from "@antelopejs/interface-api";
 import { ImplementInterface } from "@antelopejs/interface-core";
 import { RunQuery } from "@antelopejs/interface-database/query";
 import type { UserDeletedHookPayload } from "@antelopejs/interface-dms/hooks";
 import { internal } from "@antelopejs/interface-event-store";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { requestLogs } from "@/db";
+import { PSEUDONYMISED } from "@/db/models/request_log.erasure";
 import type { RequestLog } from "@/db/tables/request_log.table";
 import { onUserDeleted } from "@/index";
-import { resolveRequestRoute } from "@/services/request-log/capture";
+import {
+  drainCaptures,
+  resolveRequestRoute,
+} from "@/services/request-log/capture";
 import { startErasures, stopErasures } from "@/services/request-log/erasure";
 import { MS_PER_HOUR } from "@/types";
+import { received } from "./helpers/capture";
 import { serveTable } from "./helpers/database";
 import { serveEvents } from "./helpers/events";
 
@@ -111,6 +117,37 @@ it("leaves no trace of a deleted member in the stored logs, those readable 5 sec
   expect(stored.map(({ _id }) => _id)).toEqual(Object.keys(LOGS));
   expect(stored.at(-1)).toEqual(untouched);
   expect(recorded.size).toBe(0);
+});
+
+it("stores no trace of a deleted member in the requests answered long after the erasure, and keeps those of a new account with their email", async () => {
+  const stored = serveEvents([]);
+  const naming = () =>
+    new HTTPResult(200, JSON.stringify(MEMBER), "application/json");
+  const byEmail = () =>
+    new HTTPResult(200, { closed: MEMBER.email }, "application/json");
+  const answerEarlier = received("/api/account/export");
+  await vi.advanceTimersByTimeAsync(1_000);
+  const answerDeletion = received("/api/account/close");
+  await onUserDeleted({ ...MEMBER, userId: "user-7", email: "x@example.com" });
+  await onUserDeleted(MEMBER);
+  await vi.advanceTimersByTimeAsync(1_000);
+  const answerSignup = received("/api/signup");
+  await vi.advanceTimersByTimeAsync(FIVE_MINUTES);
+
+  answerEarlier(naming());
+  answerDeletion(byEmail());
+  answerSignup(byEmail());
+  await drainCaptures();
+
+  expect(recorded.size).toBe(0);
+  expect(stored).toMatchObject([
+    { rawPath: "/api/account/export", ...PSEUDONYMISED },
+    { rawPath: "/api/account/close", ...PSEUDONYMISED },
+    {
+      rawPath: "/api/signup",
+      responseBody: JSON.stringify({ closed: MEMBER.email }),
+    },
+  ]);
 });
 
 it("searches again, after a restart, the logs of a member deleted seconds before a stop", async () => {

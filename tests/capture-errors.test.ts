@@ -119,12 +119,14 @@ describe("resolveRequestRoute", () => {
 
 describe("isDmsConsoleCall", () => {
   const registered = [
+    { location: "/dms/shop/webhooks", module: "shop" },
+    { location: "/dms/pages/modules/api/logs/pagelayout", module: "dms-api" },
     { location: "/dms/permissions", module: "dms" },
     { location: "/api/auth/me", module: "dms" },
     { location: "/api/orders", module: "shop" },
   ];
 
-  it("names the DMS module by its own endpoints", () => {
+  it("names the DMS module by its own endpoint, not by the first one under /dms", () => {
     expect(dmsModuleOf(registered)).toBe("dms");
     expect(dmsModuleOf([{ location: "/api/orders" }])).toBeUndefined();
   });
@@ -175,6 +177,12 @@ describe("isDmsConsoleCall", () => {
     expect(
       isDmsConsoleCall(
         { location: "/api/tables/notes/list", module: "shop" },
+        () => registered,
+      ),
+    ).toBe(false);
+    expect(
+      isDmsConsoleCall(
+        { location: "/settings/billing", module: "shop" },
         () => registered,
       ),
     ).toBe(false);

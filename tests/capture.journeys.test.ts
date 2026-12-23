@@ -17,6 +17,14 @@ const JSON_HEADERS = {
   referer: "https://client.example.org/page",
 };
 
+/** Calls the DMS console makes by itself, on the DMS's own handlers. */
+const CONSOLE_CALLS = [
+  "/api/auth/me",
+  "/api/onboarding/informations",
+  "/api/system-state",
+  "/api/tables/members/list",
+];
+
 const pathSchema = z.object({ path: z.string() });
 
 describe("capture", () => {
@@ -97,21 +105,23 @@ describe("capture", () => {
     ])
       await dms.mon(path);
     await dms.api("GET", "/dms/pages/modules/api/overview/pagelayout");
-    await dms.api("GET", "/api/onboarding/informations", { as: "anon" });
-    await new Promise((done) => setTimeout(done, 1500));
+    for (const path of CONSOLE_CALLS)
+      expect.soft((await dms.api("GET", path)).status, path).toBe(200);
+    await dms.traffic([{ path: "/fx/items/7", count: 1 }]);
     const logs = await dms.settled("/logs?limit=200", (body) =>
-      resultsOf(body, pathSchema).some(
-        (row) => row.path === "/api/onboarding/informations",
-      ),
+      resultsOf(body, pathSchema).some((row) => row.path === "/fx/items/7"),
     );
     const paths = resultsOf(logs.body, pathSchema).map((row) => row.path);
     expect.soft(paths, "the project call is stored").toContain("/fx/ok");
     expect
+      .soft(paths, "a module route (the sign-in) is stored under All routes")
+      .toContain("/api/auth/login");
+    expect
       .soft(
-        paths,
-        "a module route (the onboarding probe) is stored under All routes",
+        paths.filter((path) => CONSOLE_CALLS.includes(path)),
+        "no call the DMS console makes by itself is stored",
       )
-      .toContain("/api/onboarding/informations");
+      .toEqual([]);
     expect
       .soft(
         paths.filter((path) => path.startsWith("/api/monitoring")),
