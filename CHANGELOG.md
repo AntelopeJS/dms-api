@@ -20,7 +20,6 @@ The request logs and the statistics moved to the project's event store. A projec
 - A request can take a few seconds to show in the console.
 - Sorted by duration, slowest first, the logs end with the requests whose duration was not measured. PostgreSQL used to list them first.
 - On MongoDB, use a release of `@antelopejs/mongodb` later than 1.9.3. Versions 1.9.1 and 1.9.2 return requests of the same date in no fixed order. Version 1.9.3 does not list the newest first among requests of the same status or duration.
-- On MongoDB, a page sorted by status or duration reads every request of the period. Choose a shorter period to keep it fast.
 
 ## v0.13.1
 
