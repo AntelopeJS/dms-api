@@ -25,20 +25,30 @@ export function answered(path: string, status: number): void {
   new RequestLogCapture().capture(exchange(path, status));
 }
 
+interface Sent {
+  headers?: IncomingHttpHeaders;
+  body?: Promise<Buffer>;
+}
+
 /**
- * Has the capture time and log a GET a route handler answered with 200, sent
- * with `headers`. Its body is only read once `body` settles.
+ * Has the capture time a GET a route handler received, sent with `headers`.
+ * The function returned has it log the answer, 200 by default, handing it a
+ * copy of the context as the API does. Its body is only read once `body`
+ * settles.
  */
-export function handled(
+export function received(
   path: string,
-  {
-    headers = {},
-    body,
-  }: { headers?: IncomingHttpHeaders; body?: Promise<Buffer> } = {},
-): void {
+  { headers = {}, body }: Sent = {},
+): (response?: HTTPResult) => void {
   const context = { ...exchange(path, 200), body };
   Object.assign(context.rawRequest.headers, headers);
   const capture = new RequestLogCapture();
   capture.start(context);
-  capture.capture(context);
+  return (response = context.response) =>
+    capture.capture({ ...context, response });
+}
+
+/** {@link received}, answered at once. */
+export function handled(path: string, sent?: Sent): void {
+  received(path, sent)();
 }

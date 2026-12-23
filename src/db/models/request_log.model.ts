@@ -11,8 +11,7 @@ import {
   logsPerPage,
   mentionsMember,
   pathWithoutMember,
-  PSEUDONYMISED,
-  PSEUDONYMISED_PATH,
+  pseudonymisedFields,
 } from "./request_log.erasure";
 import {
   ID_PREFIX_END,
@@ -26,7 +25,7 @@ import {
 import { RequestLog } from "../tables/request_log.table";
 import { normalizeRoutePath } from "../tables/routes_statistics.table";
 
-export { type DeletedMember } from "./request_log.erasure";
+export { type DeletedMember, withoutMember } from "./request_log.erasure";
 export { pathEncoded, requestIdPrefix } from "./request_log.search";
 export { type RequestLogStatusClass } from "./request_log.status";
 
@@ -617,11 +616,7 @@ export class RequestLogModel {
       }
     }
     for (const [path, ids] of idsByPath) {
-      const set = {
-        ...PSEUDONYMISED,
-        ...(path !== null && { rawPath: path }),
-        ...(path === PSEUDONYMISED_PATH && { uri: path }),
-      };
+      const set = pseudonymisedFields(path);
       for (let start = 0; start < ids.length; start += REWRITE_BATCH) {
         const value = ids.slice(start, start + REWRITE_BATCH);
         await this.events.rewrite({

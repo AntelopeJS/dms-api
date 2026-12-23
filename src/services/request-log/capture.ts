@@ -30,6 +30,11 @@ import { isStatusCarrier, isMessageBody, isString } from "@/guards";
 import { type BodyValue, bodyText, parseBody } from "./body";
 import { notifyCaptured } from "./captured";
 import {
+  type ErasureMark,
+  markErasures,
+  withoutMembersErasedSince,
+} from "./erasure";
+import {
   type CapturedBody,
   captureBody,
   extractBody,
@@ -59,6 +64,7 @@ export {
 
 interface CaptureContext extends RequestContext {
   __dmsApiCaptureStart?: bigint;
+  __dmsApiErasureMark?: ErasureMark;
 }
 
 /**
@@ -85,6 +91,7 @@ export class RequestLogCapture extends Controller("/") {
   @Prefix("any", "/", CAPTURE_START_PRIORITY)
   start(@Context() context: CaptureContext) {
     context.__dmsApiCaptureStart = process.hrtime.bigint();
+    context.__dmsApiErasureMark = markErasures();
   }
 
   @Monitor("any", "/", HandlerPriority.LOWEST)
@@ -408,17 +415,20 @@ async function persistLog(context: CaptureContext): Promise<void> {
   const droppedHeaders: string[] = [];
   const request = await captureRequest(context, config, droppedHeaders);
   const response = captureResponse(context.response, config, droppedHeaders);
-  const log = assembleLogRecord({
-    context,
-    route,
-    statusCode,
-    responseTimeMs,
-    source,
-    request,
-    response,
-    query: queryToRecord(context.url),
-    droppedHeaders,
-  });
+  const log = withoutMembersErasedSince(
+    context.__dmsApiErasureMark,
+    assembleLogRecord({
+      context,
+      route,
+      statusCode,
+      responseTimeMs,
+      source,
+      request,
+      response,
+      query: queryToRecord(context.url),
+      droppedHeaders,
+    }),
+  );
   await requestLogs.append(log);
   notifyCaptured(() => ({
     _id: log._id,
@@ -426,7 +436,7 @@ async function persistLog(context: CaptureContext): Promise<void> {
     method: log.method,
     uri: log.uri,
     statusCode: log.statusCode,
-    responseTimeMs: log.responseTimeMs,
+    responseTimeMs,
     errorMessage: log.error?.message ?? null,
     routeId: log.routeId,
     routeMethod: log.routeMethod,
