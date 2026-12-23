@@ -489,9 +489,24 @@ export class RequestLogModel {
             fields: LIST_FIELDS,
           })
         : undefined,
-      this.events.count(match),
+      this.count(filters),
     ]);
     return { results: page?.events.map(asRow) ?? [], total };
+  }
+
+  private async count(filters: RequestLogFilters): Promise<number> {
+    const { routeKeys, ...unscoped } = filters;
+    const match = matchOf(unscoped);
+    if (!routeKeys) return this.events.count(match);
+    const scope = new Set(routeKeys);
+    const routes = await this.events.aggregate({
+      ...match,
+      groupBy: { routeMethod: "routeMethod", method: "method", uri: "uri" },
+      measures: { requests: "count" },
+    });
+    return routes
+      .filter((row) => scope.has(`${row.routeMethod ?? row.method}:${row.uri}`))
+      .reduce((total, row) => total + row.requests, 0);
   }
 
   /**
