@@ -1,5 +1,7 @@
 import {
   Controller,
+  getRegisteredRouteHandlers,
+  type RegisteredRouteHandler,
   RegisterRoute,
   type RouteHandler,
   UnregisterRoute,
@@ -38,6 +40,13 @@ export function registerRoutes(...handlers: RouteHandler[]): string[] {
     registeredIds.push(id);
     return String(id);
   });
+}
+
+/** The entry the API puts on the context of a request to the route `id`. */
+export function registeredRoute(id: string): RegisteredRouteHandler {
+  const route = getRegisteredRouteHandlers().find((entry) => entry.id === id);
+  if (!route) throw new Error(`no route ${id}`);
+  return route;
 }
 
 /** Unregisters every route {@link registerRoutes} registered. */

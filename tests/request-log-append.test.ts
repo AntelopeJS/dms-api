@@ -10,6 +10,7 @@ import { drainCaptures } from "@/services/request-log/capture";
 import { issueTesterSourceToken } from "@/services/tester-source";
 import { answered, handled } from "./helpers/capture";
 import {
+  registeredRoute,
   registerRoutes,
   routeHandler,
   unregisterRoutes,
@@ -82,9 +83,10 @@ it("counts a request that crosses midnight on the day of its stored date", async
     now: new Date(2026, 11, 22, 23, 59, 59),
     toFake: ["Date", "setTimeout"],
   });
-  registerRoutes(routeHandler("get", "/api/orders/:id"));
+  const [id] = registerRoutes(routeHandler("get", "/api/orders/:id"));
   const appends = serveAppends();
   handled("/api/orders/7", {
+    matchedRoute: registeredRoute(id),
     body: new Promise((read) => setTimeout(read, 2_000, Buffer.from("{}"))),
   });
   await vi.advanceTimersByTimeAsync(2_000);
@@ -100,17 +102,39 @@ it("counts a request that crosses midnight on the day of its stored date", async
 });
 
 it("counts neither the Tester's requests nor those no route matched", async () => {
-  registerRoutes(routeHandler("get", "/api/orders/:id"));
+  const [id] = registerRoutes(routeHandler("get", "/api/orders/:id"));
+  const matchedRoute = registeredRoute(id);
   const appends = serveAppends();
   const { header, value } = issueTesterSourceToken();
-  handled("/api/orders/7", { headers: { [header]: value } });
+  handled("/api/orders/7", { matchedRoute, headers: { [header]: value } });
   handled("/api/typo");
-  handled("/api/orders/7");
+  handled("/api/orders/7", { matchedRoute });
   await drainCaptures();
 
   expect(appends.flat().map(({ countedRoute }) => countedRoute)).toEqual([
     undefined,
     undefined,
     "GET:/api/orders/:id",
+  ]);
+});
+
+it("stores the route the API selected, with that route's path params", async () => {
+  const [, me, one] = registerRoutes(
+    routeHandler("get", "/api/users/:id"),
+    routeHandler("get", "/api/users/me"),
+    routeHandler("get", "/api/teams/:team/users/:id"),
+  );
+  const appends = serveAppends();
+  handled("/api/users/me", { matchedRoute: registeredRoute(me) });
+  handled("/api/teams/a/users/7", { matchedRoute: registeredRoute(one) });
+  await drainCaptures();
+
+  expect(appends.flat()).toMatchObject([
+    { routeId: me, uri: "/api/users/me", pathParams: {} },
+    {
+      routeId: one,
+      uri: "/api/teams/:team/users/:id",
+      pathParams: { team: "a", id: "7" },
+    },
   ]);
 });

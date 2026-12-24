@@ -23,6 +23,7 @@ import {
 import { setDashboardOrigin } from "./automation/console-link";
 import { type DmsApiConfig, getBaseConfig, setConfig } from "./config";
 import { registerLiveTopics } from "./realtime";
+import { reportOutdatedApiProvider } from "./services/api-provider";
 import {
   loadSettings,
   startStatisticsCopy,
@@ -73,12 +74,14 @@ export async function construct(config?: Partial<DmsApiConfig>): Promise<void> {
 }
 
 /**
- * Binds the schema, loads the settings, syncs the routes table, starts the copy
+ * Reports an API provider too old to name the matched route, binds the schema,
+ * loads the settings, syncs the routes table, starts the copy
  * of the old statistics, takes up the erasures a stop cut, registers the
  * automation nodes, and has the live mode of the monitoring pages hear of new
  * requests. The event store applies the retentions.
  */
 export async function start(): Promise<void> {
+  await reportOutdatedApiProvider();
   await RegisterSchema(SCHEMA_NAME);
   await loadSettings(GetModel(ApiSettingsModel));
   const routesModel = GetModel(RouteModel);
