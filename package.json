@@ -71,13 +71,13 @@
     "@antelopejs/interface-core": "~0.5.2",
     "@antelopejs/interface-database": "~0.4.6",
     "@antelopejs/interface-database-decorators": "~0.6.0",
-    "@antelopejs/interface-dms": "~0.22.0",
+    "@antelopejs/interface-dms": "https://pkg.pr.new/AntelopeJS/dms/@antelopejs/interface-dms@388e77a",
     "@antelopejs/interface-event-store": "~0.1.0",
     "zod": "^4.5.0"
   },
   "devDependencies": {
     "@antelopejs/core": "~1.26.0",
-    "@antelopejs/dms": "~0.32.0",
+    "@antelopejs/dms": "https://pkg.pr.new/AntelopeJS/dms/@antelopejs/dms@388e77a",
     "@antelopejs/dms-eslint-plugin": "~0.0.4",
     "@antelopejs/dms-frontend": "~0.13.0",
     "@antelopejs/event-store-database": "~0.1.0",
