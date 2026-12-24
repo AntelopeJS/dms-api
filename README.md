@@ -66,22 +66,21 @@ pnpm --dir playground traffic     # a few hundred demo requests
 
 <!-- antelopejs-docs-compat:end -->
 
-The module also needs a DMS backend in a release that implements the `@antelopejs/interface-dms` range above, `@antelopejs/dms` 0.25.10 or later, and the `@antelopejs/dms-frontend` renderer in the range its frontend module declares in `engines["@antelopejs/dms-frontend"]` of `frontend-vue/package.json`, 0.11.18 or later; the `ajs dms` CLI refuses to build it with a renderer outside that range. It runs on these providers:
+The module also needs a DMS backend in a release that implements the `@antelopejs/interface-dms` range above, and the `@antelopejs/dms-frontend` renderer in the range its frontend module declares in `engines["@antelopejs/dms-frontend"]` of `frontend-vue/package.json`. The `ajs dms` CLI refuses to build it with a renderer outside that range. It runs on these providers:
 
 - API provider: `@antelopejs/api`.
 - Database: an `@antelopejs/interface-database` implementation, such as `@antelopejs/mongodb`.
 - Event store, for the request logs: an `@antelopejs/interface-event-store` implementation, such as `@antelopejs/event-store-database`, which keeps them in the project's database.
 
-Upgrading from [0.13](https://dms.antelopejs.com/docs/modules/api/faq#upgrading-from-013) or [0.1](https://dms.antelopejs.com/docs/modules/api/faq#upgrading-from-01)? Read the FAQ first.
+Upgrading from 0.13 or earlier? Read the breaking changes of [v0.14.0](./CHANGELOG.md#v0140) first.
 
 ## Documentation
 
-- [Introduction](https://dms.antelopejs.com/docs/modules/api/introduction)
-- [Installation](https://dms.antelopejs.com/docs/modules/api/installation)
-- [Configuration](https://dms.antelopejs.com/docs/modules/api/configuration)
-- [Usage](https://dms.antelopejs.com/docs/modules/api/usage/overview)
+- [Introduction and install](https://dms.antelopejs.com/docs/modules/api/introduction)
+- [Health and request logs](https://dms.antelopejs.com/docs/modules/api/monitoring)
+- [Routes and Tester](https://dms.antelopejs.com/docs/modules/api/routes)
+- [Configuration and settings](https://dms.antelopejs.com/docs/modules/api/configuration)
 - [Extending](https://dms.antelopejs.com/docs/modules/api/extending)
-- [FAQ](https://dms.antelopejs.com/docs/modules/api/faq)
 
 The guide's sources live in [`docs/`](./docs). The package also ships the `dms-api` Claude Code skill in [`skills/`](./skills), declared under `antelopeJs.skills`.
 
