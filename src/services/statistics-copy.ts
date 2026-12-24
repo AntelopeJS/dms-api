@@ -3,6 +3,7 @@ import { GetModel } from "@antelopejs/interface-database-decorators";
 import { OldRouteStatisticsModel, routeStatistics } from "@/db";
 import { MS_PER_HOUR } from "@/types";
 import { clearAggregateCache } from "./aggregate-cache";
+import { logBackgroundFailure } from "./background";
 import { backdateRoutes, type RoutesStore } from "./routes-sync";
 
 let secondCopy: NodeJS.Timeout | undefined;
@@ -19,7 +20,7 @@ async function copyOldStatistics(): Promise<void> {
       );
     }
   } catch (err) {
-    Logging.Error("[dms-api] route statistics copy failed:", err);
+    logBackgroundFailure("[dms-api] route statistics copy failed:", err);
   }
 }
 

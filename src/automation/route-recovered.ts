@@ -1,6 +1,6 @@
-import { Logging } from "@antelopejs/interface-core/logging";
 import type { TriggerType } from "@antelopejs/interface-dms-automation";
 import { requestLogs } from "@/db";
+import { logBackgroundFailure } from "@/services/background";
 import { routeLink, routeRef } from "@/services/links";
 import { loadRouteHealth } from "@/services/overview";
 import type { RouteHealthState } from "@/services/route-health";
@@ -200,7 +200,7 @@ export function routeRecoveredTriggerOf(
           }
           seen = next;
         } catch (err) {
-          Logging.Error("[dms-api] route-recovered poll failed:", err);
+          logBackgroundFailure("[dms-api] route-recovered poll failed:", err);
         } finally {
           polling = false;
         }
