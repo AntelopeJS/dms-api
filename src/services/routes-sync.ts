@@ -1,6 +1,5 @@
 import { getRegisteredRoutes } from "@antelopejs/interface-api";
 import { GetModuleInfo, ListModules } from "@antelopejs/interface-core/modules";
-import { Logging } from "@antelopejs/interface-core/logging";
 import {
   type RouteModel,
   routeStatistics,
@@ -13,6 +12,7 @@ import {
   normalizeRoutePath,
 } from "@/db/tables/routes_statistics.table";
 import { MONITORING_API_PREFIX } from "@/types";
+import { logBackgroundFailure } from "./background";
 
 type RegisteredRoute = ReturnType<typeof getRegisteredRoutes>[number];
 
@@ -193,7 +193,7 @@ export async function backdateRoutes(
       later.map(({ id, day }) => routesModel.setCreatedAt(id, new Date(day))),
     );
   } catch (err) {
-    Logging.Error("[dms-api] dating the routes failed:", err);
+    logBackgroundFailure("[dms-api] dating the routes failed:", err);
   }
 }
 

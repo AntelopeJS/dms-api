@@ -1,5 +1,5 @@
-import { Logging } from "@antelopejs/interface-core/logging";
 import type { TriggerType } from "@antelopejs/interface-dms-automation";
+import { logBackgroundFailure } from "@/services/background";
 import { currentHealth, type HealthVerdict } from "@/services/overview";
 import { getActiveScope } from "@/services/settings";
 import { fieldTitle, nodeText, titledProperties } from "./i18n";
@@ -118,7 +118,7 @@ export function healthChangedTriggerOf(
             });
           }
         } catch (err) {
-          Logging.Error("[dms-api] health-changed poll failed:", err);
+          logBackgroundFailure("[dms-api] health-changed poll failed:", err);
         } finally {
           polling = false;
         }

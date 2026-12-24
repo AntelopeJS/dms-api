@@ -41,14 +41,16 @@ test("a start finishes the erasure of a deleted member that a stop cut, and keep
   });
   await dms.backend.start();
 
-  const bodies = () =>
-    readDocuments(
+  const bodies = async () => {
+    const logs = await readDocuments(
       dms,
       "dms-api__request_log",
-      z
-        .object({ requestBody: z.string().nullish() })
-        .transform((log) => log.requestBody),
+      z.object({ timestamp: z.date(), requestBody: z.string().nullish() }),
       { userAgent: { $in: ["seed", ""] } },
     );
+    return logs
+      .toSorted((a, b) => +a.timestamp - +b.timestamp)
+      .map((log) => log.requestBody);
+  };
   await expect.poll(bodies, { timeout: 15_000 }).toEqual(["", byEmail, ""]);
 });

@@ -14,6 +14,7 @@ import {
 import type { RequestLog } from "@/db/tables/request_log.table";
 import { LATE_LOG_MS, MS_PER_HOUR } from "@/types";
 import { clearAggregateCache } from "../aggregate-cache";
+import { logBackgroundFailure } from "../background";
 import { forgetRecentScan } from "../traffic-samples";
 
 const FAILURE = "[dms-api] a member's erasure failed, next try in an hour:";
@@ -82,7 +83,7 @@ async function endErasure(member: DeletedMember, since: Date): Promise<void> {
     await pseudonymise(member, since);
     await GetModel(MemberErasureModel).delete(member._id);
   } catch (err) {
-    Logging.Error(FAILURE, err);
+    logBackgroundFailure(FAILURE, err);
   } finally {
     underway.delete(member._id);
   }
@@ -106,7 +107,7 @@ async function erase(member: DeletedMember): Promise<void> {
     await pseudonymise(member);
   } catch (err) {
     underway.delete(member._id);
-    Logging.Error(FAILURE, err);
+    logBackgroundFailure(FAILURE, err);
     return;
   }
   const secondPass = setTimeout(() => {
@@ -145,7 +146,7 @@ async function resumeErasures(): Promise<void> {
     const members = await GetModel(MemberErasureModel).getAll();
     for (const member of members) await erase(member);
   } catch (err) {
-    Logging.Error(FAILURE, err);
+    logBackgroundFailure(FAILURE, err);
   }
 }
 

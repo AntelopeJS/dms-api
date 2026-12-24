@@ -1,6 +1,6 @@
-import { Logging } from "@antelopejs/interface-core/logging";
 import type { TriggerType } from "@antelopejs/interface-dms-automation";
 import { requestLogs } from "@/db";
+import { logBackgroundFailure } from "@/services/background";
 import {
   getWatchList,
   type WatchListItem,
@@ -133,7 +133,7 @@ export const routeUnhealthyTrigger: TriggerType<
         }
         seeded = true;
       } catch (err) {
-        Logging.Error("[dms-api] route-unhealthy poll failed:", err);
+        logBackgroundFailure("[dms-api] route-unhealthy poll failed:", err);
       } finally {
         polling = false;
       }
