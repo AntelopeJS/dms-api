@@ -75,7 +75,7 @@ describe("api.get-route-statistics", () => {
     totalLatency: 400,
     maxLatency: 170,
     minLatency: 50,
-    durations: [50, 80, 100, 170],
+    durations: [[50, 80, 100, 170]],
   });
 
   it("reads a route's totals, rates and latencies, with the period before", async () => {

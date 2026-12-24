@@ -59,13 +59,45 @@ export function histogramQuantile(
   return clamp(LATENCY_BUCKETS_MS[LATENCY_BUCKETS_MS.length - 1]);
 }
 
-/** The `quantile` (0-1) of `values`, by nearest rank. Null when empty. */
+function selectInPlace(values: Float64Array, index: number): number {
+  let low = 0;
+  let high = values.length - 1;
+  while (low < high) {
+    const pivot = values[(low + high) >> 1];
+    let left = low;
+    let right = high;
+    while (left <= right) {
+      while (values[left] < pivot) left += 1;
+      while (values[right] > pivot) right -= 1;
+      if (left > right) break;
+      [values[left], values[right]] = [values[right], values[left]];
+      left += 1;
+      right -= 1;
+    }
+    if (index <= right) high = right;
+    else if (index >= left) low = left;
+    else break;
+  }
+  return values[index];
+}
+
+/**
+ * The `quantile` (0-1) of the values of every list, by nearest rank. Null
+ * without a value.
+ */
 export function exactQuantile(
-  values: number[],
+  lists: readonly number[][],
   quantile: number,
 ): number | null {
+  const values = new Float64Array(
+    lists.reduce((sum, list) => sum + list.length, 0),
+  );
   if (values.length === 0) return null;
-  const sorted = Float64Array.from(values).sort();
-  const rank = Math.ceil(quantile * sorted.length) - 1;
-  return sorted[Math.min(sorted.length - 1, Math.max(0, rank))];
+  let offset = 0;
+  for (const list of lists) {
+    values.set(list, offset);
+    offset += list.length;
+  }
+  const rank = Math.ceil(quantile * values.length) - 1;
+  return selectInPlace(values, Math.min(values.length - 1, Math.max(0, rank)));
 }
