@@ -14,11 +14,22 @@ function timeOf(event: StoredEvent): number {
   return Number(event[TIME_FIELD]);
 }
 
+/** What `event` holds in a field, `null` when it is empty. */
+export function valueAt(event: StoredEvent, field: string) {
+  return Object.hasOwn(event, field) ? (event[field] ?? null) : null;
+}
+
 function meets(event: StoredEvent, condition: EventCondition): boolean {
+  if ("any" in condition) {
+    return condition.any.some((each) => meets(event, each));
+  }
+  if ("all" in condition) {
+    return condition.all.every((each) => meets(event, each));
+  }
   if ("op" in condition) {
-    const { field } = condition;
-    const held = Object.hasOwn(event, field) ? event[field] : null;
+    const held = valueAt(event, condition.field);
     if (condition.op === "eq") return held === condition.value;
+    if (condition.op === "ne") return held !== condition.value;
     if (condition.op === "in") {
       return condition.value.some((value) => value === held);
     }
@@ -26,7 +37,11 @@ function meets(event: StoredEvent, condition: EventCondition): boolean {
   throw new Error(`The test store answers no ${JSON.stringify(condition)}`);
 }
 
-function isSelected(event: StoredEvent, selection: EventSelection): boolean {
+/** Whether a call on `selection` is about `event`. */
+export function isSelected(
+  event: StoredEvent,
+  selection: EventSelection,
+): boolean {
   const { from, to, filter } = selection;
   const time = timeOf(event);
   return (
@@ -53,8 +68,8 @@ function isPast(event: StoredEvent, cursor: EventCursor | undefined): boolean {
  * stores. The events appended later become readable `delaysMs` after their
  * append, one delay each in turn, so a longer delay before a shorter one makes
  * them readable out of order. It reads in time order, oldest first or a page
- * without a cursor, on `eq` and `in` conditions, rewrites, and refuses the
- * rest.
+ * without a cursor, on `eq`, `ne` and `in` conditions, rewrites, and refuses
+ * the rest.
  */
 export function serveEvents(
   rows: readonly StoredEvent[] = [],

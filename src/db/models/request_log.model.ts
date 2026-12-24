@@ -1,7 +1,5 @@
 import {
-  type EventCondition,
   type EventMatch,
-  type EventPath,
   GetEventStream,
 } from "@antelopejs/interface-event-store";
 import { isString } from "../../guards";
@@ -13,11 +11,7 @@ import {
   pathWithoutMember,
   pseudonymisedFields,
 } from "./request_log.erasure";
-import {
-  ID_PREFIX_END,
-  pathEncoded,
-  requestIdPrefix,
-} from "./request_log.search";
+import { type LogCondition, searchConditions } from "./request_log.search";
 import {
   type RequestLogStatusClass,
   STATUS_CLASS_RANGES,
@@ -194,7 +188,6 @@ interface LogBatch {
 }
 
 type LogMatch = EventMatch<RequestLog>;
-type LogCondition = EventCondition<EventPath<RequestLog>>;
 
 const SUMMARY_FIELDS = [
   "timestamp",
@@ -302,28 +295,6 @@ function reachesRoute(routeKeys: readonly string[]): LogCondition {
   };
 }
 
-/**
- * A request id, or its first digits, is looked up as a range of ids. Any
- * other search reads the path, as typed or as stored percent-encoded, and the
- * error message of every request of the period.
- */
-function* searchConditions(search: string): Generator<LogCondition> {
-  const prefix = requestIdPrefix(search);
-  if (prefix) {
-    yield { field: "_id", op: "gte", value: prefix };
-    yield { field: "_id", op: "lt", value: `${prefix}${ID_PREFIX_END}` };
-    return;
-  }
-  yield {
-    any: [...new Set([search, pathEncoded(search)])].flatMap(
-      (value): LogCondition[] => [
-        { field: "rawPath", op: "contains", value },
-        { field: "error.message", op: "contains", value },
-      ],
-    ),
-  };
-}
-
 function* statusConditions(
   filters: RequestLogFilters,
 ): Generator<LogCondition> {
@@ -371,11 +342,11 @@ function* conditionsOf(filters: RequestLogFilters): Generator<LogCondition> {
   yield* statusConditions(filters);
 }
 
-function matchOf(filters: RequestLogFilters): LogMatch {
+function matchOf(filters: RequestLogFilters, ...and: LogCondition[]): LogMatch {
   return {
     from: filters.since,
     to: filters.until,
-    filter: [...conditionsOf(filters)],
+    filter: [...and, ...conditionsOf(filters)],
   };
 }
 
@@ -496,17 +467,21 @@ export class RequestLogModel {
 
   private async count(filters: RequestLogFilters): Promise<number> {
     const { routeKeys, ...unscoped } = filters;
-    const match = matchOf(unscoped);
-    if (!routeKeys) return this.events.count(match);
+    if (!routeKeys) return this.events.count(matchOf(filters));
     const scope = new Set(routeKeys);
-    const routes = await this.events.aggregate({
-      ...match,
-      groupBy: { routeMethod: "routeMethod", method: "method", uri: "uri" },
-      measures: { requests: "count" },
-    });
+    const [routes, unmatched] = await Promise.all([
+      this.events.aggregate({
+        ...matchOf(unscoped, { field: "routeId", op: "ne", value: null }),
+        groupBy: { routeMethod: "routeMethod", method: "method", uri: "uri" },
+        measures: { requests: "count" },
+      }),
+      this.events.count(
+        matchOf(filters, { field: "routeId", op: "eq", value: null }),
+      ),
+    ]);
     return routes
       .filter((row) => scope.has(`${row.routeMethod ?? row.method}:${row.uri}`))
-      .reduce((total, row) => total + row.requests, 0);
+      .reduce((total, row) => total + row.requests, unmatched);
   }
 
   /**
