@@ -73,6 +73,7 @@
     "@antelopejs/interface-database-decorators": "~0.6.0",
     "@antelopejs/interface-dms": "~0.22.0",
     "@antelopejs/interface-event-store": "~0.1.0",
+    "semver": "^7.8.0",
     "zod": "^4.5.0"
   },
   "devDependencies": {
@@ -97,7 +98,6 @@
     "release-it": "^19.2.4",
     "release-it-changelogen": "^0.1.0",
     "rimraf": "^6.1.3",
-    "semver": "^7.8.0",
     "typescript": "^6.0.3",
     "vitest": "^3.2.4"
   },
