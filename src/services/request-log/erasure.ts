@@ -2,6 +2,10 @@ import { Logging } from "@antelopejs/interface-core/logging";
 import { IsDuplicateKeyError } from "@antelopejs/interface-database";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import {
+  PublishMessage,
+  SubscribeMessage,
+} from "@antelopejs/interface-dms/realtime";
+import {
   type DeletedMember,
   MemberErasureModel,
   requestLogs,
@@ -9,13 +13,19 @@ import {
 } from "@/db";
 import type { RequestLog } from "@/db/tables/request_log.table";
 import { LATE_LOG_MS, MS_PER_HOUR } from "@/types";
+import { clearAggregateCache } from "../aggregate-cache";
+import { forgetRecentScan } from "../traffic-samples";
 
 const FAILURE = "[dms-api] a member's erasure failed, next try in an hour:";
+
+/** Told to every instance once stored logs were pseudonymised, naming nobody. */
+const PSEUDONYMISED_TOPIC = "api:monitor:pseudonymised";
 
 /** The members whose logs this instance goes through, by user id. */
 const underway = new Set<string>();
 const secondPasses = new Set<NodeJS.Timeout>();
 let retry: NodeJS.Timeout | undefined;
+let stopListening: (() => void) | undefined;
 
 /**
  * A place in the list of the erasures this instance began. A request holds the
@@ -49,10 +59,27 @@ export function withoutMembersErasedSince(
   return result;
 }
 
+/** Drops the logs this instance keeps in memory: the next read finds them as stored. */
+function forgetLogs(): void {
+  forgetRecentScan();
+  clearAggregateCache();
+}
+
+/** Pseudonymises the stored logs, then has every instance drop those it read. */
+async function pseudonymise(member: DeletedMember, since?: Date) {
+  await requestLogs.pseudonymiseMember(member, since);
+  forgetLogs();
+  void PublishMessage(PSEUDONYMISED_TOPIC, "pseudonymised").catch(
+    (err: unknown) => {
+      Logging.Error("[dms-api] telling the other instances failed:", err);
+    },
+  );
+}
+
 /** Goes through the last logs again, then forgets the member. */
 async function endErasure(member: DeletedMember, since: Date): Promise<void> {
   try {
-    await requestLogs.pseudonymiseMember(member, since);
+    await pseudonymise(member, since);
     await GetModel(MemberErasureModel).delete(member._id);
   } catch (err) {
     Logging.Error(FAILURE, err);
@@ -76,7 +103,7 @@ async function erase(member: DeletedMember): Promise<void> {
   lastMark = mark;
   const since = new Date(Date.now() - LATE_LOG_MS);
   try {
-    await requestLogs.pseudonymiseMember(member);
+    await pseudonymise(member);
   } catch (err) {
     underway.delete(member._id);
     Logging.Error(FAILURE, err);
@@ -124,9 +151,11 @@ async function resumeErasures(): Promise<void> {
 
 /**
  * Takes up the recorded erasures now and every hour. Instances that take up
- * the same one repeat each other's work, which changes nothing twice.
+ * the same one repeat each other's work, which changes nothing twice. The logs
+ * another instance pseudonymised are dropped from the memory of this one.
  */
 export function startErasures(): void {
+  stopListening = SubscribeMessage(PSEUDONYMISED_TOPIC, forgetLogs);
   void resumeErasures();
   retry = setInterval(() => {
     void resumeErasures();
@@ -135,6 +164,7 @@ export function startErasures(): void {
 
 /** Leaves the erasures under way recorded, for the next start. */
 export function stopErasures(): void {
+  stopListening?.();
   clearInterval(retry);
   for (const secondPass of secondPasses) clearTimeout(secondPass);
   secondPasses.clear();

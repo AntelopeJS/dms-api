@@ -262,8 +262,10 @@ type DayProfile = Map<string, MinuteTraffic[]>;
 
 const dayProfiles = aggregateMemo<DayProfile | null>();
 const rollups = aggregateMemo<RouteStatistics[]>();
-const pastRollups = aggregateMemo<RouteStatistics[]>();
 const windowTraffics = aggregateMemo<WindowTraffic>();
+
+/** One value: the past days of every route, until the day or retention changes. */
+const pastRollups = aggregateMemo<RouteStatistics[]>(1);
 
 /** A past day does not change: what is read of it is kept for hours. */
 const PAST_DAY_TTL_MS = 6 * 60 * 60 * 1000;

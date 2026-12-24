@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onActivated, onBeforeUnmount, onMounted } from 'vue'
+import type { LiveRates } from '../../composables/useLiveLateRead'
 
 defineOptions({ inheritAttrs: false })
 
@@ -12,6 +13,8 @@ const props = defineProps<{
   fetchUrl?: string
   /** The live feed (`LIVE_REQUESTS_TOPIC`), whose missed 5xx it counts. */
   realtimeTopic?: string
+  /** The page's `live` option, at whose pace it is read again. */
+  live?: LiveRates
 }>()
 
 const { t } = useI18n()
@@ -48,7 +51,10 @@ function refreshIfStale() {
 }
 
 usePageLiveRefresh(refreshIfStale)
-if (props.realtimeTopic) useLiveMissedErrors(props.realtimeTopic)
+if (props.realtimeTopic) {
+  useLiveMissedErrors(props.realtimeTopic)
+  if (props.live) useLiveLateRead(props.realtimeTopic, props.live)
+}
 
 function refreshWhenShown() {
   if (document.visibilityState === 'visible') read()

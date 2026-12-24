@@ -61,7 +61,7 @@ describe("recordLiveRequest", () => {
     ]);
   });
 
-  it("publishes one message per request of a burst, for a paused page to count them all", () => {
+  it("publishes each request of a burst once, for a paused page to count them all and no more", () => {
     for (let index = 0; index < 40; index++) {
       recordLiveRequest({
         id: `log-${index}`,
@@ -70,23 +70,9 @@ describe("recordLiveRequest", () => {
         tester: false,
       });
     }
-    expect(published).toHaveLength(40);
-  });
-
-  it("tells the last request of a burst again once the store returns it, under its id", () => {
-    for (const id of ["log-1", "log-2"]) {
-      recordLiveRequest({
-        id,
-        timestamp: at(1),
-        statusCode: 200,
-        tester: false,
-      });
-    }
     vi.advanceTimersByTime(60_000);
-    expect(published.map(({ payload }) => payload)).toMatchObject([
-      { ids: ["log-1"] },
-      { ids: ["log-2"] },
-      { ids: ["log-2"] },
-    ]);
+    expect(published.map(({ payload }) => payload?.ids)).toEqual(
+      Array.from({ length: 40 }, (_, index) => [`log-${index}`]),
+    );
   });
 });

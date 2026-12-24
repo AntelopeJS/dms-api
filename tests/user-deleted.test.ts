@@ -1,22 +1,39 @@
 import { HTTPResult } from "@antelopejs/interface-api";
 import { ImplementInterface } from "@antelopejs/interface-core";
 import { RunQuery } from "@antelopejs/interface-database/query";
+import { GetModel } from "@antelopejs/interface-database-decorators";
 import type { UserDeletedHookPayload } from "@antelopejs/interface-dms/hooks";
+import {
+  internal as realtime,
+  PublishMessage,
+  type PublishMessageOptions,
+  type RealtimeMessage,
+  type RealtimeMessageHandler,
+} from "@antelopejs/interface-dms/realtime";
 import { internal } from "@antelopejs/interface-event-store";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { requestLogs } from "@/db";
+import { requestLogs, RouteModel, routeStatistics } from "@/db";
 import { PSEUDONYMISED } from "@/db/models/request_log.erasure";
 import type { RequestLog } from "@/db/tables/request_log.table";
 import { onUserDeleted } from "@/index";
+import { getActivity } from "@/services/activity";
+import { clearAggregateCache } from "@/services/aggregate-cache";
 import {
   drainCaptures,
   resolveRequestRoute,
 } from "@/services/request-log/capture";
 import { startErasures, stopErasures } from "@/services/request-log/erasure";
-import { MS_PER_HOUR } from "@/types";
+import { getRouteDetail } from "@/services/route-catalog";
+import { forgetRecentScan, type SampleSource } from "@/services/traffic";
+import { MS_PER_HOUR, MS_PER_MINUTE } from "@/types";
 import { received } from "./helpers/capture";
 import { serveTable } from "./helpers/database";
 import { serveEvents } from "./helpers/events";
+import {
+  registerRoutes,
+  routeHandler,
+  unregisterRoutes,
+} from "./helpers/routes";
 
 const MEMBER: UserDeletedHookPayload = {
   userId: "user-42",
@@ -91,6 +108,8 @@ let recorded: ReadonlyMap<string, object>;
 
 beforeEach(async () => {
   vi.useFakeTimers({ now: DELETED_AT });
+  clearAggregateCache();
+  forgetRecentScan();
   recorded = await serveTable("member_erasures");
 });
 
@@ -266,3 +285,156 @@ it.each([
     expect(recorded.size).toBe(0);
   },
 );
+
+/** The incident journal of the Overview, as text. */
+async function journal(logs: SampleSource = requestLogs): Promise<string> {
+  const routes = { getAll: () => Promise.resolve([]) };
+  return JSON.stringify(await getActivity({ logs, routes }, null));
+}
+
+function failed(minutesAgo: number): RequestLog {
+  return logged(`failed-${minutesAgo}`, {
+    timestamp: new Date(Date.now() - minutesAgo * MS_PER_MINUTE),
+    statusCode: 500,
+    error: { message: `no plan for ${MEMBER.userId}` },
+  });
+}
+
+it("names a deleted member in no error the Overview had read before the erasure", async () => {
+  serveEvents([]);
+  await requestLogs.append(failed(5));
+  expect(await journal()).toContain(MEMBER.userId);
+
+  await onUserDeleted(MEMBER);
+
+  expect(await journal()).not.toContain(MEMBER.userId);
+  await vi.advanceTimersByTimeAsync(MS_PER_MINUTE);
+  expect(await journal()).not.toContain(MEMBER.userId);
+});
+
+it("names a deleted member in no error of a read that began before the erasure and ended after it", async () => {
+  serveEvents([]);
+  await requestLogs.append(failed(5));
+  const { promise: slowness, resolve: endReads } =
+    Promise.withResolvers<void>();
+  const slowLogs: SampleSource = {
+    samples: async (filters) => {
+      const rows = await requestLogs.samples(filters);
+      await slowness;
+      return rows;
+    },
+  };
+  const underway = journal(slowLogs);
+  await vi.advanceTimersByTimeAsync(1_000);
+
+  await onUserDeleted(MEMBER);
+  endReads();
+  expect(await underway).toContain(MEMBER.userId);
+
+  expect(await journal(slowLogs)).not.toContain(MEMBER.userId);
+  await vi.advanceTimersByTimeAsync(MS_PER_MINUTE);
+  expect(await journal(slowLogs)).not.toContain(MEMBER.userId);
+});
+
+it("names a deleted member in no error the Overview read between the two passes of the erasure", async () => {
+  serveEvents([], [20_000]);
+  await requestLogs.append(failed(0));
+  await vi.advanceTimersByTimeAsync(15_000);
+  await onUserDeleted(MEMBER);
+  await vi.advanceTimersByTimeAsync(20_000);
+  expect(await journal()).toContain(MEMBER.userId);
+
+  await vi.advanceTimersByTimeAsync(MS_PER_MINUTE);
+
+  expect(await journal()).not.toContain(MEMBER.userId);
+});
+
+it("names a deleted member in no example of a route opened just before the erasure", async () => {
+  vi.spyOn(RouteModel.prototype, "getByRoute").mockResolvedValue(undefined);
+  registerRoutes(routeHandler("post", "/api/members/:id"));
+  serveEvents([]);
+  await requestLogs.append(logged("url", LOGS.url));
+  const models = {
+    logs: requestLogs,
+    stats: routeStatistics,
+    routes: GetModel(RouteModel),
+  };
+  const contract = async () => {
+    vi.advanceTimersByTime(1);
+    const detail = await getRouteDetail(models, "POST /api/members/:id");
+    return JSON.stringify(detail?.contract);
+  };
+  expect(await contract()).toContain(MEMBER.userId);
+
+  await onUserDeleted(MEMBER);
+
+  expect(await contract()).not.toContain(MEMBER.userId);
+  unregisterRoutes();
+});
+
+/** Carries the messages between instances, and returns those it carried. */
+function serveMessages(): RealtimeMessage[] {
+  const carried: RealtimeMessage[] = [];
+  const handlers = new Map<string, [string, RealtimeMessageHandler]>();
+  ImplementInterface(
+    {
+      PublishMessage,
+      internal: { SubscribeMessage: realtime.SubscribeMessage },
+    },
+    {
+      PublishMessage: (
+        topic: string,
+        type: string,
+        options?: PublishMessageOptions,
+      ) => {
+        const message = { topic, type, ts: Date.now(), ...options };
+        carried.push(message);
+        for (const [subscribed, handler] of handlers.values()) {
+          if (subscribed === topic) handler(message);
+        }
+        return Promise.resolve();
+      },
+      internal: {
+        SubscribeMessage: {
+          register: (id, topic, handler) => {
+            handlers.set(id, [topic, handler]);
+          },
+          unregister: (id) => {
+            handlers.delete(id);
+          },
+        },
+      },
+    },
+  );
+  return carried;
+}
+
+it("has the other instances drop the errors they read, without telling them who was deleted", async () => {
+  const carried = serveMessages();
+  serveEvents([]);
+  vi.resetModules();
+  const other = {
+    ...(await import("@/db")),
+    ...(await import("@/services/request-log/erasure")),
+    ...(await import("@/services/activity")),
+  };
+  const otherJournal = async () =>
+    JSON.stringify(
+      await other.getActivity(
+        {
+          logs: other.requestLogs,
+          routes: { getAll: () => Promise.resolve([]) },
+        },
+        null,
+      ),
+    );
+  other.startErasures();
+  await requestLogs.append(failed(5));
+  expect(await otherJournal()).toContain(MEMBER.userId);
+
+  await onUserDeleted(MEMBER);
+
+  expect(await otherJournal()).not.toContain(MEMBER.userId);
+  expect(JSON.stringify(carried)).not.toMatch(/user-42|jane/);
+  other.stopErasures();
+});
