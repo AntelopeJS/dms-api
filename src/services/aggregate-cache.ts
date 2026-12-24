@@ -29,7 +29,10 @@ export function aggregateMemo<T>(ownEntries?: number): Memo<T> {
   return pool.memo<T>();
 }
 
-/** Forget everything: for tests, and after a setting changes what counts. */
+/**
+ * Forget everything: for tests, after a setting changes what counts, and once
+ * stored logs are rewritten.
+ */
 export function clearAggregateCache(): void {
   for (const pool of pools) pool.clear();
 }

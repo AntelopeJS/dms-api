@@ -19,8 +19,7 @@ import {
   type ObservedContract,
   type ObservedStatus,
 } from "./route-contract";
-import { createMemo } from "@/memo";
-import { CACHE_TTL_MS } from "./aggregate-cache";
+import { aggregateMemo } from "./aggregate-cache";
 import { scopeRouteKey } from "./scope";
 import type { ScopeKeys } from "./traffic";
 
@@ -354,10 +353,8 @@ export interface RouteDetail {
  * selected route reads its detail, and reading a busy route's week of logs
  * is what costs.
  */
-const contracts = createMemo<Awaited<ReturnType<typeof loadContractTraffic>>>(
-  16,
-  CACHE_TTL_MS,
-);
+const contracts =
+  aggregateMemo<Awaited<ReturnType<typeof loadContractTraffic>>>(16);
 
 /** The route a `METHOD /path` reference names, with its contract. */
 export async function getRouteDetail(

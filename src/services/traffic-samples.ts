@@ -149,7 +149,7 @@ function keepScan(
 }
 
 /** The rolling ranges last scanned: the last two days, and the errors' windows. */
-const rollingScans = new Map<string, RollingScan>();
+let rollingScans = new Map<string, RollingScan>();
 
 async function scanRolling(
   key: string,
@@ -157,8 +157,9 @@ async function scanRolling(
   range: TimeRange,
   filters?: RequestLogFilters,
 ): Promise<SampleSet> {
-  const set = await extendScan(rollingScans.get(key), model, range, filters);
-  keepScan(rollingScans, key, {
+  const scans = rollingScans;
+  const set = await extendScan(scans.get(key), model, range, filters);
+  keepScan(scans, key, {
     model,
     from: range.from.getTime(),
     to: range.to.getTime(),
@@ -176,9 +177,13 @@ function isDayBefore(range: TimeRange, recent: TimeRange): boolean {
   );
 }
 
-/** Forget the rolling ranges scanned: for tests, with the aggregate cache. */
+/**
+ * Forget the rolling ranges scanned, with the aggregate cache: for tests, and
+ * once stored logs are rewritten. The scans under way keep theirs in the map
+ * they began with, which nothing reads any more.
+ */
 export function forgetRecentScan(): void {
-  rollingScans.clear();
+  rollingScans = new Map();
 }
 
 /**

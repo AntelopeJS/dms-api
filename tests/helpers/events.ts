@@ -22,6 +22,8 @@ function meets(event: StoredEvent, condition: EventCondition): boolean {
     if (condition.op === "in") {
       return condition.value.some((value) => value === held);
     }
+    if (condition.op === "gte") return Number(held) >= Number(condition.value);
+    if (condition.op === "lt") return Number(held) < Number(condition.value);
   }
   throw new Error(`The test store answers no ${JSON.stringify(condition)}`);
 }
@@ -53,8 +55,8 @@ function isPast(event: StoredEvent, cursor: EventCursor | undefined): boolean {
  * stores. The events appended later become readable `delaysMs` after their
  * append, one delay each in turn, so a longer delay before a shorter one makes
  * them readable out of order. It reads in time order, oldest first or a page
- * without a cursor, on `eq` and `in` conditions, rewrites, and refuses the
- * rest.
+ * without a cursor, on `eq`, `in`, `gte` and `lt` conditions, the last two on
+ * numbers, rewrites, and refuses the rest.
  */
 export function serveEvents(
   rows: readonly StoredEvent[] = [],
