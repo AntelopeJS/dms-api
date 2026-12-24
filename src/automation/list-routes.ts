@@ -1,6 +1,6 @@
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import type { ActionType } from "@antelopejs/interface-dms-automation";
-import { RequestLogModel, RouteModel } from "@/db";
+import { requestLogs, RouteModel } from "@/db";
 import type { Route } from "@/db/tables/routes.table";
 import type { RouteInspection } from "@/services/introspection";
 import { routeLink } from "@/services/links";
@@ -75,7 +75,7 @@ export function filterRoutes(
 }
 
 async function unauthorizedCounts(): Promise<Map<string, number>> {
-  const counts = await GetModel(RequestLogModel).statusCounts({
+  const counts = await requestLogs.statusCounts({
     statusMin: UNAUTHORIZED,
     statusMax: UNAUTHORIZED,
     since: new Date(Date.now() - UNAUTHORIZED_WINDOW_DAYS * MS_PER_DAY),

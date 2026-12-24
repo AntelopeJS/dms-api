@@ -1,5 +1,8 @@
 import { getConfig } from "@/config";
-import type { RequestLogSample } from "@/db/models/request_log.model";
+import type {
+  RequestLogErrorGroup,
+  RequestLogSample,
+} from "@/db/models/request_log.model";
 import { LATENCY_BUCKETS_MS } from "@/types";
 import {
   evaluateHealth,
@@ -39,13 +42,7 @@ export type RouteIssue = "failing" | "slow" | "client-errors";
 export type RouteState = RouteIssue | "recovered" | "healthy" | "idle";
 
 /** One error message and how often a route answered it. */
-export interface ErrorGroup {
-  status: number;
-  message: string | null;
-  count: number;
-  first: Date;
-  last: Date;
-}
+export type ErrorGroup = RequestLogErrorGroup;
 
 /** A route's traffic over a window, with what went wrong. */
 export interface RouteHealth {
@@ -71,28 +68,31 @@ export interface RouteHealthState extends RouteHealth {
   lastCall: Date;
 }
 
+function addErrors(groups: Map<string, ErrorGroup>, added: ErrorGroup): void {
+  const key = `${added.status}|${added.message ?? ""}`;
+  const group = groups.get(key);
+  if (!group) {
+    groups.set(key, { ...added });
+    return;
+  }
+  group.count += added.count;
+  if (added.first < group.first) group.first = added.first;
+  if (added.last > group.last) group.last = added.last;
+}
+
 function addError(
   groups: Map<string, ErrorGroup>,
   sample: RequestLogSample,
 ): void {
   if (sample.statusCode < 400) return;
-  const message = sample.errorMessage ?? null;
-  const key = `${sample.statusCode}|${message ?? ""}`;
   const at = new Date(sample.timestamp);
-  const group = groups.get(key);
-  if (!group) {
-    groups.set(key, {
-      status: sample.statusCode,
-      message,
-      count: 1,
-      first: at,
-      last: at,
-    });
-    return;
-  }
-  group.count += 1;
-  if (at < group.first) group.first = at;
-  if (at > group.last) group.last = at;
+  addErrors(groups, {
+    status: sample.statusCode,
+    message: sample.errorMessage ?? null,
+    count: 1,
+    first: at,
+    last: at,
+  });
 }
 
 /**
@@ -142,6 +142,13 @@ function sortErrorGroups(groups: Iterable<ErrorGroup>): ErrorGroup[] {
   return [...groups].sort(
     (a, b) => b.count - a.count || b.last.getTime() - a.last.getTime(),
   );
+}
+
+/** The groups the store counted, an empty message merged with none, in order. */
+export function mergeErrorGroups(counted: readonly ErrorGroup[]): ErrorGroup[] {
+  const groups = new Map<string, ErrorGroup>();
+  for (const group of counted) addErrors(groups, group);
+  return sortErrorGroups(groups.values());
 }
 
 interface RouteGroup {
@@ -261,8 +268,7 @@ export function evaluateRoutes(
       p95Ms: p95Latency(summary.traffic),
       lastCall: new Date(
         route.samples.reduce(
-          (latest, sample) =>
-            Math.max(latest, new Date(sample.timestamp).getTime()),
+          (latest, sample) => Math.max(latest, sample.timestamp.getTime()),
           0,
         ),
       ),

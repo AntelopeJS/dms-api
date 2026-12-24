@@ -8,7 +8,7 @@ import {
   type ModuleStatus,
   RegisterModule,
 } from "@antelopejs/interface-dms/page";
-import { RequestLogModel, RouteModel, RouteStatisticsModel } from "@/db";
+import { requestLogs, RouteModel, routeStatistics } from "@/db";
 import { getHealth } from "@/services/overview";
 import { countRoutes } from "@/services/route-catalog";
 import { getScopedRouteKeys } from "@/services/scope";
@@ -49,8 +49,8 @@ async function currentHealth() {
   const keys = await getScopedRouteKeys(routes, getActiveScope());
   return getHealth(
     {
-      logs: GetModel(RequestLogModel),
-      stats: GetModel(RouteStatisticsModel),
+      logs: requestLogs,
+      stats: routeStatistics,
       routes,
     },
     keys,

@@ -3,7 +3,7 @@ import type {
   RequestLogFilters,
   RequestLogSample,
 } from "@/db/models/request_log.model";
-import { MS_PER_DAY } from "@/types";
+import { LATE_LOG_MS, MS_PER_DAY } from "@/types";
 import { aggregateMemo } from "./aggregate-cache";
 import { scopeRouteKey } from "./scope";
 import { CACHE_QUANTUM_MS, pinnedNow, type TimeRange } from "./window";
@@ -37,7 +37,7 @@ interface SampleSet {
 }
 
 export function timeOf(sample: RequestLogSample): number {
-  return new Date(sample.timestamp).getTime();
+  return sample.timestamp.getTime();
 }
 
 /** `[range.from, range.to)` of the logs, by one scan, sorted by time. */
@@ -73,23 +73,22 @@ function lowerBound(times: number[], at: number): number {
 const sampleSets = aggregateMemo<SampleSet>();
 const errorSets = aggregateMemo<SampleSet>();
 
+function sliceSet(set: SampleSet, range: TimeRange): SampleSet {
+  const start = lowerBound(set.times, range.from.getTime());
+  const end = lowerBound(set.times, range.to.getTime());
+  return {
+    samples: set.samples.slice(start, end),
+    times: set.times.slice(start, end),
+  };
+}
+
 function slice(set: SampleSet, range: TimeRange): RequestLogSample[] {
-  return set.samples.slice(
-    lowerBound(set.times, range.from.getTime()),
-    lowerBound(set.times, range.to.getTime()),
-  );
+  return sliceSet(set, range).samples;
 }
 
 export function rangeKey(range: TimeRange): string {
   return `${range.from.getTime()}:${range.to.getTime()}`;
 }
-
-/**
- * The end of the last day scanned is read again on the next scan: a request
- * is stored a moment after its timestamp, so the rows just before the end of
- * a scan may land after it.
- */
-const RESCAN_TAIL_MS = 30_000;
 
 /** A rolling range last scanned, what the next scan of it extends. */
 interface RollingScan {
@@ -104,7 +103,8 @@ interface RollingScan {
  * rolling range when it holds its start: its clock moves every few seconds
  * and a page in live mode asks again as often, so rather than reading the
  * whole range again, the previous one is kept, its start trimmed, and only
- * its last {@link RESCAN_TAIL_MS} and what came after are read.
+ * its last {@link LATE_LOG_MS}, where late rows may have appeared since, and
+ * what came after are read.
  */
 async function extendScan(
   previous: RollingScan | undefined,
@@ -118,19 +118,24 @@ async function extendScan(
     previous.model !== model ||
     previous.from > from ||
     previous.to > range.to.getTime() ||
-    previous.to - RESCAN_TAIL_MS <= from
+    previous.to - LATE_LOG_MS <= from
   ) {
     return scanSamples(model, range, filters);
   }
-  const tail = previous.to - RESCAN_TAIL_MS;
-  const kept = slice(previous.set, { from: range.from, to: new Date(tail) });
+  const tail = previous.to - LATE_LOG_MS;
+  const kept = sliceSet(previous.set, {
+    from: range.from,
+    to: new Date(tail),
+  });
   const fresh = await scanSamples(
     model,
     { from: new Date(tail), to: range.to },
     filters,
   );
-  const samples = kept.concat(fresh.samples);
-  return { samples, times: samples.map(timeOf) };
+  return {
+    samples: kept.samples.concat(fresh.samples),
+    times: kept.times.concat(fresh.times),
+  };
 }
 
 /** Keeps `scan` under `key` unless a later one of the same range is there. */
@@ -143,29 +148,42 @@ function keepScan(
   if (!kept || kept.to <= scan.to) scans.set(key, scan);
 }
 
-/** The rolling ranges last scanned: the last day, and the errors' windows. */
-const rollingScans = new Map<string, RollingScan>();
+/** The rolling ranges last scanned: the last two days, and the errors' windows. */
+let rollingScans = new Map<string, RollingScan>();
 
-const RECENT_SCAN = "recent";
-
-/** The requests of the last day ending at `recent.to`, extending the last scan. */
-async function scanRecent(
+async function scanRolling(
+  key: string,
   model: SampleSource,
-  recent: TimeRange,
+  range: TimeRange,
+  filters?: RequestLogFilters,
 ): Promise<SampleSet> {
-  const set = await extendScan(rollingScans.get(RECENT_SCAN), model, recent);
-  keepScan(rollingScans, RECENT_SCAN, {
+  const scans = rollingScans;
+  const set = await extendScan(scans.get(key), model, range, filters);
+  keepScan(scans, key, {
     model,
-    from: recent.from.getTime(),
-    to: recent.to.getTime(),
+    from: range.from.getTime(),
+    to: range.to.getTime(),
     set,
   });
   return set;
 }
 
-/** Forget the rolling ranges scanned: for tests, with the aggregate cache. */
+function isDayBefore(range: TimeRange, recent: TimeRange): boolean {
+  const from = range.from.getTime();
+  const to = range.to.getTime();
+  return (
+    to - from === RECENT_SPAN_MS &&
+    Math.abs(recent.from.getTime() - to) <= CACHE_QUANTUM_MS
+  );
+}
+
+/**
+ * Forget the rolling ranges scanned, with the aggregate cache: for tests, and
+ * once stored logs are rewritten. The scans under way keep theirs in the map
+ * they began with, which nothing reads any more.
+ */
 export function forgetRecentScan(): void {
-  rollingScans.clear();
+  rollingScans = new Map();
 }
 
 /**
@@ -189,12 +207,14 @@ export async function samplesIn(
     range.to.getTime() <= now.getTime() + CACHE_QUANTUM_MS
   ) {
     const set = await sampleSets.cached(`samples:${rangeKey(recent)}`, () =>
-      scanRecent(model, recent),
+      scanRolling("recent", model, recent),
     );
     return slice(set, range);
   }
   const set = await sampleSets.cached(`samples:${rangeKey(range)}`, () =>
-    scanSamples(model, range),
+    isDayBefore(range, recent)
+      ? scanRolling("day-before", model, range)
+      : scanSamples(model, range),
   );
   return slice(set, range);
 }
@@ -226,14 +246,7 @@ async function scanErrors(
   if (to < pinnedNow().getTime() - CACHE_QUANTUM_MS)
     return scanSamples(model, range, filters);
   const key = `errors:${minStatus}:${to - range.from.getTime()}`;
-  const set = await extendScan(rollingScans.get(key), model, range, filters);
-  keepScan(rollingScans, key, {
-    model,
-    from: range.from.getTime(),
-    to,
-    set,
-  });
-  return set;
+  return scanRolling(key, model, range, filters);
 }
 
 /**

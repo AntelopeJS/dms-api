@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { once } from "node:events";
 import type { IncomingHttpHeaders } from "node:http";
 import {
   Context,
@@ -10,21 +12,28 @@ import {
   type RequestContext,
 } from "@antelopejs/interface-api";
 import { Logging } from "@antelopejs/interface-core/logging";
-import { GetModel } from "@antelopejs/interface-database-decorators";
 import { type DmsApiConfig, getConfig } from "@/config";
-import { RequestLogModel, RouteStatisticsModel } from "@/db";
+import { requestLogs, unmatchedUri } from "@/db";
 import type {
+  RequestLog,
   RequestLogError,
   RequestLogSource,
 } from "@/db/tables/request_log.table";
-import { normalizeRoutePath } from "@/db/tables/routes_statistics.table";
+import {
+  getRouteStatsKey,
+  normalizeRoutePath,
+} from "@/db/tables/routes_statistics.table";
 import { recordLiveRequest } from "@/services/live-feed";
 import { requestSource } from "@/services/tester-source";
-import { addRequestStatistics } from "@/services/statistics-write";
 import { NS_TO_MS, REQUEST_ID_HEADER, REQUEST_ID_MAX_LENGTH } from "@/types";
 import { isStatusCarrier, isMessageBody, isString } from "@/guards";
 import { type BodyValue, bodyText, parseBody } from "./body";
 import { notifyCaptured } from "./captured";
+import {
+  type ErasureMark,
+  markErasures,
+  withoutMembersErasedSince,
+} from "./erasure";
 import {
   type CapturedBody,
   captureBody,
@@ -55,6 +64,7 @@ export {
 
 interface CaptureContext extends RequestContext {
   __dmsApiCaptureStart?: bigint;
+  __dmsApiErasureMark?: ErasureMark;
 }
 
 /**
@@ -72,10 +82,8 @@ const CAPTURE_START_PRIORITY = HandlerPriority.HIGHEST - 1;
  * `@Monitor` LOWEST runs after the full request
  * lifecycle with access to the final response, body, status, headers and
  * any error — crucially, it fires even when a handler throws, which
- * `@Postfix` does not. That's why aggregated `RouteStatistics` writes
- * happen here too: a postfix-based write would miss every 4xx/5xx
- * generated via `assert(...)` / thrown `HTTPResult`, leaving the
- * Monitoring page's error lists permanently empty.
+ * `@Postfix` does not: a postfix would miss every 4xx/5xx generated via
+ * `assert(...)` / thrown `HTTPResult`.
  *
  * @public Registered by its decorators, which the module's import runs; no file names it.
  */
@@ -83,15 +91,30 @@ export class RequestLogCapture extends Controller("/") {
   @Prefix("any", "/", CAPTURE_START_PRIORITY)
   start(@Context() context: CaptureContext) {
     context.__dmsApiCaptureStart = process.hrtime.bigint();
+    context.__dmsApiErasureMark = markErasures();
   }
 
   @Monitor("any", "/", HandlerPriority.LOWEST)
   capture(@Context() context: CaptureContext) {
-    void logRejection(
+    const capture = logRejection(
       persistLog(context),
       "[dms-api] request log capture failed:",
-    );
+    ).finally(() => captures.delete(capture));
+    captures.add(capture);
   }
+}
+
+const captures = new Set<Promise<void>>();
+
+const DRAIN_TIMEOUT_MS = 5_000;
+
+/**
+ * Waits for the logs still being stored, 5 seconds at most, so stopping the
+ * project does not lose the last requests it answered.
+ */
+export async function drainCaptures(): Promise<void> {
+  const deadline = AbortSignal.timeout(DRAIN_TIMEOUT_MS);
+  await Promise.race([Promise.all(captures), once(deadline, "abort")]);
 }
 
 /**
@@ -115,29 +138,6 @@ function headerValue(
 export function requestIdOf(headers: IncomingHttpHeaders): string | undefined {
   const id = headerValue(headers, REQUEST_ID_HEADER);
   return id && id.length <= REQUEST_ID_MAX_LENGTH ? id : undefined;
-}
-
-/**
- * Daily rollup write — fire-and-forget so RequestLog persistence isn't gated
- * on it. Only called for matched routes; unmatched URLs (404s for unknown
- * paths) would otherwise pollute the per-route aggregates with one synthetic
- * row per typo.
- */
-function recordRouteStatistics(
-  method: string,
-  uri: string,
-  statusCode: number,
-  responseTimeMs: number,
-): void {
-  void logRejection(
-    addRequestStatistics(GetModel(RouteStatisticsModel), {
-      responseTime: responseTimeMs,
-      method,
-      uri,
-      statusCode,
-    }),
-    "[dms-api] route statistics write failed:",
-  );
 }
 
 async function logRejection(
@@ -256,7 +256,7 @@ export interface RequestRoute {
   method: string;
   /** Method of the matched route, when it differs from the request's. */
   routeMethod: string | undefined;
-  /** Canonical pattern of the matched route, or the raw path. */
+  /** Canonical pattern of the matched route, or {@link unmatchedUri}. */
   uri: string;
   rawPath: string;
 }
@@ -299,16 +299,42 @@ export function describeThrown(err: RequestContext["error"]): RequestLogError {
 }
 
 /**
- * The stored record. Small fields first: a search reads the path and the
- * error message of every row, and the database walks a document's fields in
- * order to reach them, so they come before the headers and bodies.
+ * The route and the day the statistics count a request on: none without a
+ * matched route, which would add a route per mistyped path, nor for the
+ * Tester's and the automations' requests, or each test would weigh in them. The
+ * day is the one of the stored date, which places the request in the event
+ * store.
+ */
+function countedOn(
+  { route, responseTimeMs, source }: LogInputs,
+  timestamp: Date,
+): Pick<RequestLog, "countedRoute" | "countedDay"> {
+  if (!route.matched || responseTimeMs === null || source) return {};
+  return {
+    countedRoute: getRouteStatsKey(
+      route.routeMethod ?? route.method,
+      route.uri,
+    ),
+    countedDay: new Date(new Date(timestamp).setHours(0, 0, 0, 0)),
+  };
+}
+
+/**
+ * The stored record. Its id is random: the request table shows the first
+ * digits of an id and finds the request by them, and the ids the event store
+ * gives share theirs with every request of the same minute. Small fields
+ * first: a search reads the path and the error message of every row, and a
+ * document database walks the fields in order to reach them, so they come
+ * before the headers and bodies.
  */
 function assembleLogRecord(input: LogInputs) {
   const { context, route, request, response } = input;
   const headers = context.rawRequest.headers;
   const thrown = context.error ? describeThrown(context.error) : undefined;
+  const timestamp = new Date();
   return {
-    timestamp: new Date(),
+    _id: randomUUID(),
+    timestamp,
     method: route.method,
     uri: route.uri,
     rawPath: route.rawPath,
@@ -319,6 +345,7 @@ function assembleLogRecord(input: LogInputs) {
     routeMethod: route.routeMethod,
     source: input.source,
     requestId: requestIdOf(headers),
+    ...countedOn(input, timestamp),
     ip: clientIp(context),
     userAgent: headerValue(headers, "user-agent"),
     pathParams: route.matched?.params ?? {},
@@ -364,16 +391,14 @@ export function resolveRequestRoute(
     method,
     routeMethod:
       handlerMethod && handlerMethod !== method ? handlerMethod : undefined,
-    uri: normalizeRoutePath(matched?.location ?? rawPath),
+    uri: matched ? normalizeRoutePath(matched.location) : unmatchedUri(rawPath),
     rawPath,
   };
 }
 
 /**
  * Logs a request the API answered. A matched request always has a start: the
- * capture prefix runs first on every path a handler answers. The Tester's
- * requests are logged, not counted, or each test would weigh in the health
- * and the incidents. Live pages hear of it once stored, to read it back.
+ * capture prefix runs first on every path a handler answers.
  */
 async function persistLog(context: CaptureContext): Promise<void> {
   const config = getConfig();
@@ -387,46 +412,40 @@ async function persistLog(context: CaptureContext): Promise<void> {
   const statusCode = extractStatusCode(context.response);
   const source = requestSource(context.rawRequest.headers);
 
-  if (route.matched && responseTimeMs !== null && !source) {
-    recordRouteStatistics(
-      route.routeMethod ?? method,
-      route.uri,
-      statusCode,
-      responseTimeMs,
-    );
-  }
-
   const droppedHeaders: string[] = [];
   const request = await captureRequest(context, config, droppedHeaders);
   const response = captureResponse(context.response, config, droppedHeaders);
-  const log = assembleLogRecord({
-    context,
-    route,
-    statusCode,
+  const log = withoutMembersErasedSince(
+    context.__dmsApiErasureMark,
+    assembleLogRecord({
+      context,
+      route,
+      statusCode,
+      responseTimeMs,
+      source,
+      request,
+      response,
+      query: queryToRecord(context.url),
+      droppedHeaders,
+    }),
+  );
+  await requestLogs.append(log);
+  notifyCaptured(() => ({
+    _id: log._id,
+    timestamp: log.timestamp,
+    method: log.method,
+    uri: log.uri,
+    statusCode: log.statusCode,
     responseTimeMs,
-    source,
-    request,
-    response,
-    query: queryToRecord(context.url),
-    droppedHeaders,
-  });
-  const [id] = await GetModel(RequestLogModel).insert(log);
-  if (id)
-    notifyCaptured(() => ({
-      _id: id,
-      timestamp: log.timestamp,
-      method: log.method,
-      uri: log.uri,
-      statusCode: log.statusCode,
-      responseTimeMs: log.responseTimeMs,
-      errorMessage: log.error?.message ?? null,
-      routeId: log.routeId,
-      routeMethod: log.routeMethod,
-      source: log.source,
-      requestId: log.requestId,
-      responseBodySize: log.responseBodySize,
-    }));
+    errorMessage: log.error?.message ?? null,
+    routeId: log.routeId,
+    routeMethod: log.routeMethod,
+    source: log.source,
+    requestId: log.requestId,
+    responseBodySize: log.responseBodySize,
+  }));
   recordLiveRequest({
+    id: log._id,
     timestamp: log.timestamp,
     statusCode,
     tester: source === "tester",

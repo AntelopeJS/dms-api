@@ -31,5 +31,7 @@ Monitors the project's own HTTP API: it captures each request of the routes in s
 - A route reads "Auth unknown" when the check happens inside the handler; guard with the DMS auth decorators or name the middleware in `authMiddlewareCallbacks`.
 - The console is owner-only: the DMS grants module-scoped permissions to the owner alone, so no role can be given the console or one of its blocks, and a member gets a 403 naming the block's permission.
 - Request logs can hold application data; secret-looking keys are always redacted.
+- The project must load an event store, which keeps the request logs and the statistics: `@antelopejs/event-store-database` puts them in the project's database. Without one, the start stops with `dms-api requires @antelopejs/interface-event-store`.
+- A request shows in the console within a few seconds of its answer, not at once. Logs and statistics past their retention are deleted once a night.
 - Overview and Routes compare with the period before or with nothing (`?api.compare=previous-period|none`); every chart draws the compared period dashed and every figure says its change and its value then. No year-back comparison: the retention never keeps a year of statistics. The Request logs compare nothing.
 - The Request logs histogram follows the page's period (`GET /api/monitoring/logs/live?preset=last-7-days`, or `from` / `to`, or `preset=all`), in bars of 1 min (1H), 15 min (24H), 2 h (7D) or 6 h (30D, All time), all traffic in scope whatever the table filters.

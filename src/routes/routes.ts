@@ -9,7 +9,7 @@ import { GetModel } from "@antelopejs/interface-database-decorators";
 import type { User } from "@antelopejs/interface-dms/auth/db";
 import { AuthUserWithPermission } from "@antelopejs/interface-dms/guards";
 import { getConfig } from "@/config";
-import { RequestLogModel, RouteModel, RouteStatisticsModel } from "@/db";
+import { requestLogs, RouteModel, routeStatistics } from "@/db";
 import { normalizeRoutePath } from "@/db/tables/routes_statistics.table";
 import { RoutesPage } from "@/pages/routes";
 import { apiOrigin } from "@/services/api-origin";
@@ -22,6 +22,7 @@ import {
   listRoutes,
 } from "@/services/route-catalog";
 import { HEALTH_THRESHOLDS } from "@/services/health-rules";
+import { routeTopErrors } from "@/services/route-errors";
 import {
   errorRateChart,
   type EmptyChartPayload,
@@ -34,7 +35,6 @@ import {
   type RouteChartPayload,
   type RouteSummaryPayload,
   type RouteTraffic,
-  routeTopErrors,
 } from "@/services/route-statistics";
 import { getScopedRouteKeys, scopeRouteKey } from "@/services/scope";
 import { routeStates } from "@/services/route-state";
@@ -49,8 +49,8 @@ import {
 
 function models(): CatalogModels {
   return {
-    logs: GetModel(RequestLogModel),
-    stats: GetModel(RouteStatisticsModel),
+    logs: requestLogs,
+    stats: routeStatistics,
     routes: GetModel(RouteModel),
   };
 }
@@ -86,7 +86,7 @@ function trafficOf(context: RequestContext): Promise<RouteTraffic> {
  * aside. By the route's method: a HEAD its GET handler served counts.
  */
 async function lastCallBefore(method: string, path: string) {
-  const { results } = await GetModel(RequestLogModel).query({
+  const { results } = await requestLogs.query({
     routeMethod: method,
     uri: normalizeRoutePath(path),
     apiTrafficOnly: true,

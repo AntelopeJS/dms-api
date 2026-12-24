@@ -5,12 +5,14 @@ import { CROSS_INSTANCE } from "@antelopejs/interface-database";
 import { DatumStaticMetadata, getMetadata, type Table } from "@antelopejs/interface-database-decorators";
 import { assertUserDataContract, type UserDataSubject } from "@antelopejs/interface-dms/user-data-contract";
 import { z } from "zod";
+import { StoredRequestLog } from "./fixture-event-store";
 
 const CAPTURE_TIMEOUT_MS = 15_000;
 const CAPTURE_POLL_MS = 200;
 
 const policySchema = z.object({
   erased: z.array(z.string()),
+  recorded: z.array(z.string()),
   none: z.array(z.string()),
 });
 
@@ -21,10 +23,13 @@ function isRegisteredTable(value: unknown): value is typeof Table {
   return typeof value === "function" && Reflect.hasOwnMetadata(DatumStaticMetadata.key, value);
 }
 
-/** The table classes dms-api registers, by table name: the module's own classes, which its build already loaded. */
+/**
+ * The tables dms-api keeps data in, by name: the classes it registers, which its build already loaded, and the table of
+ * its event stream.
+ */
 async function moduleTables(): Promise<Map<string, typeof Table>> {
   const exported = z.looseObject({}).parse(await import(DMS_API_TABLES));
-  const tables = Object.values(exported).filter(isRegisteredTable);
+  const tables = [...Object.values(exported).filter(isRegisteredTable), StoredRequestLog];
   return new Map(tables.map((table) => [getMetadata(table, DatumStaticMetadata).tableName ?? table.name, table]));
 }
 
@@ -69,9 +74,10 @@ async function sendRequestsNaming(requestLog: typeof Table, subject: UserDataSub
 
 /**
  * Runs `assertUserDataContract` inside the backend, over the dms-api tables
- * the body sorts into `erased` and `none`, which must name every table the
- * module registers. Each run stores a user by sending API traffic that names
- * them. Answers `{ failure: null }`, or the contract's findings. Only the e2e
+ * the body sorts into `erased` and `none`. With `recorded`, which names the
+ * user a while longer and is not checked, they must name every table the module
+ * registers. Each run stores a user by sending API traffic that names them.
+ * Answers `{ failure: null }`, or the contract's findings. Only the e2e
  * playground serves it.
  */
 export class FixtureUserDataController extends Controller("/fixture-api") {
@@ -79,15 +85,14 @@ export class FixtureUserDataController extends Controller("/fixture-api") {
   async userDataContract(@JSONBody() body: unknown) {
     const policy = policySchema.parse(body);
     const tables = await moduleTables();
-    const named = [...policy.erased, ...policy.none];
+    const named = [...policy.erased, ...policy.recorded, ...policy.none];
     const unsorted = [...tables.keys()].filter((name) => !named.includes(name));
     const unknown = named.filter((name) => !tables.has(name));
-    const requestLog = tables.get("request_log");
-    if (unsorted.length > 0 || unknown.length > 0 || !requestLog) {
+    if (unsorted.length > 0 || unknown.length > 0) {
       return new HTTPResult(400, { unsorted, unknown });
     }
     const pick = (names: string[]) => names.flatMap((name) => tables.get(name) ?? []);
-    const store = (subject: UserDataSubject) => sendRequestsNaming(requestLog, subject);
+    const store = (subject: UserDataSubject) => sendRequestsNaming(StoredRequestLog, subject);
     try {
       await assertUserDataContract({ userData: "erased", tables: pick(policy.erased), store });
       await assertUserDataContract({ userData: "none", tables: pick(policy.none), store });

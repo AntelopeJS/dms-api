@@ -1,7 +1,6 @@
 import { Logging } from "@antelopejs/interface-core/logging";
-import { GetModel } from "@antelopejs/interface-database-decorators";
 import type { TriggerType } from "@antelopejs/interface-dms-automation";
-import { RequestLogModel } from "@/db";
+import { requestLogs } from "@/db";
 import {
   getWatchList,
   type WatchListItem,
@@ -108,7 +107,7 @@ export const routeUnhealthyTrigger: TriggerType<
         const keys = await activeScopeKeys();
         const minute = pollMinute(new Date());
         const items = await getWatchList(
-          GetModel(RequestLogModel),
+          requestLogs,
           Number.POSITIVE_INFINITY,
           keys,
         );

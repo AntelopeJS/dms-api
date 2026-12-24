@@ -11,7 +11,7 @@ export function getTodayTimestamp(): number {
 
 /** An empty latency histogram, one count per bucket of `LATENCY_BUCKETS_MS`. */
 export function emptyHistogram(): number[] {
-  return Array.from({ length: LATENCY_BUCKETS_MS.length + 1 }, () => 0);
+  return Array<number>(LATENCY_BUCKETS_MS.length + 1).fill(0);
 }
 
 /** Index of the histogram bucket a duration of `ms` falls in. */
@@ -65,7 +65,7 @@ export function exactQuantile(
   quantile: number,
 ): number | null {
   if (values.length === 0) return null;
-  const sorted = [...values].sort((a, b) => a - b);
+  const sorted = Float64Array.from(values).sort();
   const rank = Math.ceil(quantile * sorted.length) - 1;
   return sorted[Math.min(sorted.length - 1, Math.max(0, rank))];
 }

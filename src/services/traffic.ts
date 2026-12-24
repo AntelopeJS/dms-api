@@ -3,11 +3,11 @@ import type {
   RequestLogSample,
   RequestLogStatusCount,
 } from "@/db/models/request_log.model";
-import type { RouteStatistics } from "@/db/tables/routes_statistics.table";
 import { createMemo } from "@/memo";
+import { getConfig } from "@/config";
 import { isNumber } from "@/guards";
-import type { DayStatistics } from "@/types";
-import { aggregateMemo } from "./aggregate-cache";
+import { type DayStatistics, LATE_LOG_MS, type RouteStatistics } from "@/types";
+import { aggregateMemo, CACHE_TTL_MS } from "./aggregate-cache";
 import { scopeRouteKey } from "./scope";
 import {
   emptyHistogram,
@@ -231,17 +231,15 @@ function emptyBuckets(starts: number[]): TrafficBucket[] {
   return starts.map(emptyBucket);
 }
 
-/** Per-route traffic of `samples` bucketed on `starts`. */
+/** Per-route traffic of the samples bucketed on `starts`. */
 function bucketSamplesByRoute(
-  samples: RequestLogSample[],
+  samplesByTime: RequestLogSample[],
   starts: number[],
-  granularity: WindowGranularity,
 ): Map<string, TrafficBucket[]> {
-  const index = new Map(starts.map((start, position) => [start, position]));
   const routes = new Map<string, TrafficBucket[]>();
-  for (const sample of samples) {
-    const position = index.get(bucketOf(timeOf(sample), granularity));
-    if (position === undefined) continue;
+  let position = 0;
+  for (const sample of samplesByTime) {
+    while (timeOf(sample) >= starts[position + 1]) position += 1;
     const key = scopeRouteKey(sample.method, sample.uri);
     let buckets = routes.get(key);
     if (!buckets) {
@@ -266,8 +264,11 @@ const dayProfiles = aggregateMemo<DayProfile | null>();
 const rollups = aggregateMemo<RouteStatistics[]>();
 const windowTraffics = aggregateMemo<WindowTraffic>();
 
-/** A past day does not change: its profile is kept for hours. */
-const PROFILE_TTL_MS = 6 * 60 * 60 * 1000;
+/** One value: the past days of every route, until the day or retention changes. */
+const pastRollups = aggregateMemo<RouteStatistics[]>(1);
+
+/** A past day does not change: what is read of it is kept for hours. */
+const PAST_DAY_TTL_MS = 6 * 60 * 60 * 1000;
 
 function startOfDay(timestamp: number): number {
   const date = new Date(timestamp);
@@ -279,6 +280,15 @@ function nextDay(dayStart: number): number {
   const date = new Date(dayStart);
   date.setDate(date.getDate() + 1);
   return date.getTime();
+}
+
+/**
+ * How long what is read of the day starting at `dayStart` is kept. A day that
+ * just ended may still get its last requests, so it is read again soon.
+ */
+function pastDayTtl(dayStart: number): number {
+  const settledAt = nextDay(dayStart) + LATE_LOG_MS;
+  return Date.now() < settledAt ? CACHE_TTL_MS : PAST_DAY_TTL_MS;
 }
 
 /**
@@ -315,7 +325,7 @@ function dayProfile(
       }
       return profile;
     },
-    PROFILE_TTL_MS,
+    pastDayTtl(dayStart),
   );
 }
 
@@ -336,7 +346,7 @@ type DayCounts = Map<string, MinuteCount[]>;
  * Bounded by the longest log retention the histogram reads.
  */
 const MAX_COUNTED_DAYS = 400;
-const countedDays = createMemo<DayCounts>(MAX_COUNTED_DAYS, PROFILE_TTL_MS);
+const countedDays = createMemo<DayCounts>(MAX_COUNTED_DAYS, PAST_DAY_TTL_MS);
 
 /** Forget the counted days: for tests, with the aggregate cache. */
 export function forgetDayCounts(): void {
@@ -394,13 +404,16 @@ function countStatuses(rows: RequestLogStatusCount[]): DayCounts {
  * is left of it.
  */
 function dayCounts(model: CountSource, dayStart: number): Promise<DayCounts> {
-  return countedDays.cached(`${dayStart}`, async () =>
-    countStatuses(
-      await model.statusCounts({
-        since: new Date(dayStart),
-        until: new Date(nextDay(dayStart)),
-      }),
-    ),
+  return countedDays.cached(
+    `${dayStart}`,
+    async () =>
+      countStatuses(
+        await model.statusCounts({
+          since: new Date(dayStart),
+          until: new Date(nextDay(dayStart)),
+        }),
+      ),
+    pastDayTtl(dayStart),
   );
 }
 
@@ -467,11 +480,49 @@ function partialDay(
   return part;
 }
 
+function daysOf(
+  routes: RouteStatistics[],
+  keep: (day: number) => boolean,
+): RouteStatistics[] {
+  return routes.map((route) => ({
+    ...route,
+    statistics: route.statistics.filter(({ day }) => keep(day)),
+  }));
+}
+
+function loadPastRollups(
+  model: RollupSource,
+  today: number,
+): Promise<RouteStatistics[]> {
+  return pastRollups.cached(
+    `past-rollups:${today}:${getConfig().statisticsLifetime}`,
+    async () => daysOf(await model.getAll(), (day) => day < today),
+    pastDayTtl(startOfDay(today - 1)),
+  );
+}
+
 /** The day rollups, shared by the blocks of a page. */
 export function loadRollups(model: RollupSource): Promise<RouteStatistics[]> {
   return rollups.cached(
     "rollups",
-    async () => model.getAll(),
+    async () => {
+      const today = startOfDay(Date.now());
+      const [past, current] = await Promise.all([
+        loadPastRollups(model, today),
+        model.getAll(today),
+      ]);
+      const routes = new Map<string, RouteStatistics>();
+      for (const route of [
+        ...past,
+        ...daysOf(current, (day) => day >= today),
+      ]) {
+        const key = scopeRouteKey(route.method, route.uri);
+        const known = routes.get(key)?.statistics ?? [];
+        const statistics = [...known, ...route.statistics];
+        if (statistics.length > 0) routes.set(key, { ...route, statistics });
+      }
+      return [...routes.values()];
+    },
     CACHE_QUANTUM_MS,
   );
 }
@@ -548,7 +599,7 @@ export function windowTraffic(
       const samples = await samplesIn(models.logs, range);
       return {
         starts,
-        routes: bucketSamplesByRoute(samples, starts, granularity),
+        routes: bucketSamplesByRoute(samples, starts),
       };
     },
   );

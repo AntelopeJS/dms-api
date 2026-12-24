@@ -30,7 +30,10 @@ Run the AntelopeJS CLI from the root of a project that already loads `@antelopej
 
 ```bash
 ajs project modules add @antelopejs/dms-api
+ajs project modules add @antelopejs/event-store-database
 ```
+
+The second one keeps the request logs in the project's database. Skip it when the project already loads another event store.
 
 ## Quick start
 
@@ -57,8 +60,9 @@ pnpm --dir playground traffic     # a few hundred demo requests
 | `@antelopejs/interface-core`                | `~0.5.2`  | `0.5.5`     |
 | `@antelopejs/interface-database`            | `~0.4.6`  | `0.4.6`     |
 | `@antelopejs/interface-database-decorators` | `~0.6.0`  | `0.6.0`     |
-| `@antelopejs/interface-dms`                 | `~0.21.3` | `0.21.7`    |
+| `@antelopejs/interface-dms`                 | `~0.22.0` | `0.22.0`    |
 | `@antelopejs/interface-dms-automation`      | `~0.7.0`  | `0.7.5`     |
+| `@antelopejs/interface-event-store`         | `~0.1.0`  | `0.1.0`     |
 
 <!-- antelopejs-docs-compat:end -->
 
@@ -66,8 +70,9 @@ The module also needs a DMS backend in a release that implements the `@antelopej
 
 - API provider: `@antelopejs/api`.
 - Database: an `@antelopejs/interface-database` implementation, such as `@antelopejs/mongodb`.
+- Event store, for the request logs: an `@antelopejs/interface-event-store` implementation, such as `@antelopejs/event-store-database`, which keeps them in the project's database.
 
-Upgrading from 0.1? Read the [FAQ](https://dms.antelopejs.com/docs/modules/api/faq#upgrading-from-01).
+Upgrading from [0.13](https://dms.antelopejs.com/docs/modules/api/faq#upgrading-from-013) or [0.1](https://dms.antelopejs.com/docs/modules/api/faq#upgrading-from-01)? Read the FAQ first.
 
 ## Documentation
 

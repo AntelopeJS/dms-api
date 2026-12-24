@@ -1,6 +1,6 @@
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import type { ActionType } from "@antelopejs/interface-dms-automation";
-import { RequestLogModel, RouteModel } from "@/db";
+import { requestLogs, RouteModel } from "@/db";
 import { routeLink, testerLink } from "@/services/links";
 import {
   type DeclaredParameter,
@@ -79,10 +79,7 @@ export interface RouteDetailSources {
 const SOURCES: RouteDetailSources = {
   scopeKeys: () => activeScopeKeys(),
   facts: (ref) =>
-    getRouteFacts(
-      { logs: GetModel(RequestLogModel), routes: GetModel(RouteModel) },
-      ref,
-    ),
+    getRouteFacts({ logs: requestLogs, routes: GetModel(RouteModel) }, ref),
   states: routeStates,
 };
 

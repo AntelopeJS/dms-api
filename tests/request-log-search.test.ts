@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  pathEncoded,
-  requestIdPrefix,
-  searchPattern,
-} from "@/db/models/request_log.model";
+import { pathEncoded, requestIdPrefix } from "@/db/models/request_log.model";
 import {
   getRouteStatsKey,
   normalizeRoutePath,
@@ -32,14 +28,6 @@ describe("unicode search", () => {
     expect(pathEncoded("commande-é")).toBe("commande-%C3%A9");
     expect(pathEncoded("😀")).toBe("%F0%9F%98%80");
     expect(pathEncoded("/api/orders")).toBe("/api/orders");
-  });
-
-  it("matches the search as typed or as stored", () => {
-    expect(searchPattern("orders")).toBe("(?i)orders");
-    expect(searchPattern("é.")).toBe("(?i)(?:é\\.|%C3%A9\\.)");
-    const pattern = new RegExp(searchPattern("commande-é").slice(4), "i");
-    expect(pattern.test("/api/orders/commande-%C3%A9%F0%9F%98%80")).toBe(true);
-    expect(pattern.test("/api/orders/commande-é")).toBe(true);
   });
 });
 

@@ -1,5 +1,5 @@
 import { realpathSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { defineConfig } from "@antelopejs/interface-core/config";
 import { z } from "zod";
 
@@ -53,7 +53,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms",
-        version: "0.31.16",
+        version: "0.32.0",
       },
       config: {
         homepage: "/modules/api/overview",
@@ -74,9 +74,8 @@ export default defineConfig({
     },
     mongodb: {
       source: {
-        type: "package",
-        package: "@antelopejs/mongodb",
-        version: "1.9.3",
+        type: "local",
+        path: join(moduleRoot, "node_modules/@antelopejs/mongodb"),
       },
       config: {
         url: process.env.MONGO_URL ?? "mongodb://localhost:27017",
@@ -84,6 +83,12 @@ export default defineConfig({
       },
       importOverrides: [],
       disabledExports: [],
+    },
+    "event-store-database": {
+      source: {
+        type: "local",
+        path: join(moduleRoot, "node_modules/@antelopejs/event-store-database"),
+      },
     },
     "auth-jwt": {
       source: {
@@ -120,7 +125,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/api",
-        version: "1.8.1",
+        version: "1.9.0",
       },
       config: {
         servers: [{ protocol: "http", port: preferredApiPort }],

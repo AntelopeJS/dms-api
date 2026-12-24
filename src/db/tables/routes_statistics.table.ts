@@ -23,7 +23,7 @@ export function normalizeRouteMethod(method: string): string {
  * call `/api/orders`; both name the same route.
  */
 export function normalizeRoutePath(uri: string): string {
-  return uri.length > 1 ? uri.replace(/\/+$/, "") || "/" : uri;
+  return uri.endsWith("/") ? uri.replace(/\/+$/, "") || "/" : uri;
 }
 
 /**
@@ -36,8 +36,12 @@ export function getRouteStatsKey(method: string, uri: string): string {
   return `${normalizeRouteMethod(method)}:${normalizeRoutePath(uri)}`;
 }
 
+/**
+ * What the versions before the event store counted. Nothing writes to it. It
+ * keeps the days a lower retention took from the statistics.
+ */
 @RegisterTable(routesStatisticsTableName, SCHEMA_NAME)
-export class RouteStatistics extends Table {
+export class OldRouteStatistics extends Table {
   @Field("string")
   declare method: string;
 
@@ -47,11 +51,7 @@ export class RouteStatistics extends Table {
   @Field(["any"])
   declare statistics: DayStatistics[];
 
-  /**
-   * Optimistic-concurrency token, replaced on every write of `statistics`
-   * (see {@link RouteStatisticsModel.replaceStatistics}). Absent on a row
-   * written before the field existed.
-   */
+  /** Guards the writes of an instance that still runs such a version. */
   @Field("string")
   declare revision?: string;
 }

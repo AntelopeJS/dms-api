@@ -293,7 +293,7 @@ export function toSettingsUpdate(body: SettingsBody): ApiSettingsUpdate {
   };
 }
 
-/** What the next hourly prune deletes once a retention is set to `days`. */
+/** What the next prune deletes once a retention is set to `days`. */
 export interface RetentionImpact {
   /** Days of stored data older than the new retention. */
   days: number;
@@ -313,8 +313,8 @@ export interface RetentionImpactStores {
 }
 
 /**
- * The statistics a `days` retention prunes: the day rollups before the
- * cutoff `pruneAllStatistics` applies (today's midnight minus the retention).
+ * The statistics a `days` retention prunes: the day rollups before the cutoff
+ * their reads apply (today's midnight minus the retention).
  */
 export async function statisticsRetentionImpact(
   stats: RetentionImpactStores["stats"],

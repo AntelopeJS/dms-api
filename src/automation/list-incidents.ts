@@ -1,6 +1,5 @@
-import { GetModel } from "@antelopejs/interface-database-decorators";
 import type { ActionType } from "@antelopejs/interface-dms-automation";
-import { RequestLogModel } from "@/db";
+import { requestLogs } from "@/db";
 import type { RequestLogSample } from "@/db/models/request_log.model";
 import { findIncidents, type Incident } from "@/services/activity";
 import { logsLink } from "@/services/links";
@@ -120,7 +119,7 @@ const SOURCES: IncidentsSources = {
   refresh: refreshSettings,
   scopeKeys: () => activeScopeKeys(),
   errors: (range, keys) =>
-    loadErrorSamples(GetModel(RequestLogModel), range, keys, SERVER_ERROR),
+    loadErrorSamples(requestLogs, range, keys, SERVER_ERROR),
   now: () => pinnedNow(),
 };
 

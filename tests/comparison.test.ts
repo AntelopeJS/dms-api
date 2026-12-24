@@ -14,12 +14,12 @@ import {
 import { count, milliseconds, percent, text } from "@/services/composed-text";
 import { getErrorShareChart, getTrafficChart } from "@/services/overview";
 import { getSlowestRoutes, getStatusClasses } from "@/services/overview-lists";
+import { routeTopErrors } from "@/services/route-errors";
 import {
   errorRateChart,
   latencyChart,
   loadRouteTraffic,
   routeSummary,
-  routeTopErrors,
 } from "@/services/route-statistics";
 import { forgetRecentScan, type TrafficModels } from "@/services/traffic";
 import {
@@ -41,6 +41,21 @@ class FakeLogs {
         (filters.statusMin === undefined ||
           row.statusCode >= filters.statusMin),
     );
+  }
+
+  async errorGroups(filters: RequestLogFilters) {
+    const errors = await this.samples(filters);
+    const [first, last] = [errors.at(-1), errors[0]];
+    if (!first || !last) return [];
+    return [
+      {
+        status: 500,
+        message: null,
+        count: errors.length,
+        first: first.timestamp,
+        last: last.timestamp,
+      },
+    ];
   }
 }
 
@@ -410,7 +425,7 @@ describe("Routes top errors comparison", () => {
 
   it("counts each top error against the period before", async () => {
     const { items } = await routeTopErrors(
-      fakeModels(),
+      { logs },
       route,
       windowFor("previous-period"),
       "GET /a",
@@ -421,7 +436,7 @@ describe("Routes top errors comparison", () => {
       params: { versus: text("compare.from_zero.previous_period") },
     });
     const plain = await routeTopErrors(
-      fakeModels(),
+      { logs },
       route,
       windowFor("none"),
       "GET /a",

@@ -1,4 +1,4 @@
-/** What the next hourly prune deletes (`GET …/settings/retention-impact`). */
+/** What the next prune deletes (`GET …/settings/retention-impact`). */
 export interface RetentionImpact {
   days: number
   requests: number

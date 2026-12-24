@@ -6,10 +6,16 @@ import {
   Table,
   UpdateTime,
 } from "@antelopejs/interface-database-decorators";
+import { ExcludeFromAuditTrail } from "@antelopejs/interface-dms/audit-trail";
 import { SCHEMA_NAME } from "../../types/constants";
 
 export const routesTableName = "routes";
 
+/**
+ * The registered routes, as the module last saw them. The first page opened
+ * after a deploy may write them: that is no act of the member who opened it.
+ */
+@ExcludeFromAuditTrail()
 @RegisterTable(routesTableName, SCHEMA_NAME)
 export class Route extends Table {
   @Field("string")

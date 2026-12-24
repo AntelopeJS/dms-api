@@ -9,8 +9,8 @@ import { GetModel } from "@antelopejs/interface-database-decorators";
 import type { User } from "@antelopejs/interface-dms/auth/db";
 import { AuthUserWithPermission } from "@antelopejs/interface-dms/guards";
 import { getConfig } from "@/config";
-import { RequestLogModel, RouteModel, RouteStatisticsModel } from "@/db";
-import { normalizeRoutePath } from "@/db/tables/routes_statistics.table";
+import { requestLogs, RouteModel, routeStatistics } from "@/db";
+import { type RequestLog, unmatchedUri } from "@/db/tables/request_log.table";
 import { LogsPage } from "@/pages/logs";
 import { OverviewPage } from "@/pages/overview";
 import { RoutesPage } from "@/pages/routes";
@@ -45,12 +45,7 @@ async function listOf(
   query = sourceQuery(context),
   options: RequestLogListOptions = {},
 ) {
-  return listRequestLogs(
-    GetModel(RequestLogModel),
-    query,
-    await scopeKeys(),
-    options,
-  );
+  return listRequestLogs(requestLogs, query, await scopeKeys(), options);
 }
 
 /**
@@ -81,13 +76,29 @@ const routesTable = RoutesPage.explorer.targetChild(
   "table",
 );
 
+function capturedOf(log: RequestLog) {
+  return {
+    requestHeaders: log.requestHeaders,
+    requestBody: log.requestBody ?? null,
+    requestBodyTruncated: log.requestBodyTruncated,
+    /** Null when the body is stored. */
+    requestBodyOmitted: log.requestBodyOmitted ?? null,
+    /** The whole body's bytes when only its start is stored. */
+    requestBodySize: log.requestBodySize ?? null,
+    responseHeaders: log.responseHeaders,
+    responseBody: log.responseBody ?? null,
+    responseBodyTruncated: log.responseBodyTruncated,
+    responseBodyOmitted: log.responseBodyOmitted ?? null,
+    responseBodySize: log.responseBodySize ?? null,
+  };
+}
+
 /**
  * One request in full, as its drawer shows it. A request out of reach is a
  * 404, not a 403: it is not told apart from a missing one.
  */
 async function logDetail(id: string, table: LogTable) {
-  const model = GetModel(RequestLogModel);
-  const log = await getRequestLog(model, id);
+  const log = await getRequestLog(requestLogs, id);
   ensure(log, 404, REFUSALS.logNotFound);
   const method = log.routeMethod ?? log.method;
   const ref = routeRef(method, log.uri);
@@ -115,31 +126,20 @@ async function logDetail(id: string, table: LogTable) {
     responseTimeMs: log.responseTimeMs ?? null,
     source: log.source ?? null,
     requestId: log.requestId ?? null,
-    ip: log.ip,
-    userAgent: log.userAgent,
+    ip: log.ip ?? null,
+    userAgent: log.userAgent ?? null,
     pathParams: log.pathParams,
     query: log.query,
-    requestHeaders: log.requestHeaders,
-    requestBody: log.requestBody,
-    requestBodyTruncated: log.requestBodyTruncated,
-    /** Null when the body is stored. */
-    requestBodyOmitted: log.requestBodyOmitted ?? null,
-    /** The whole body's bytes when only its start is stored. */
-    requestBodySize: log.requestBodySize ?? null,
-    responseHeaders: log.responseHeaders,
-    responseBody: log.responseBody,
-    responseBodyTruncated: log.responseBodyTruncated,
-    responseBodyOmitted: log.responseBodyOmitted ?? null,
-    responseBodySize: log.responseBodySize ?? null,
+    ...capturedOf(log),
     redactions: log.redactions,
-    error: log.error,
+    error: log.error ?? null,
     route: ref,
     routeRegistered: route !== undefined,
     slowThresholdMs,
     /** What the duration compares to: the route's usual, over its last days. */
     routeLatency: route
       ? await getRouteLatency(
-          { stats: GetModel(RouteStatisticsModel), logs: model },
+          { stats: routeStatistics, logs: requestLogs },
           { method, uri: log.uri },
           slowThresholdMs,
         )
@@ -159,7 +159,7 @@ async function logDetail(id: string, table: LogTable) {
        * route itself otherwise, which `sameRoute` already lists.
        */
       samePath:
-        normalizeRoutePath(log.rawPath) !== log.uri
+        unmatchedUri(log.rawPath) !== log.uri
           ? logsLink({ path: log.rawPath })
           : null,
     },
@@ -225,7 +225,7 @@ export class LogsController extends Controller("/api/monitoring/logs") {
   ) {
     const { requestId } = sourceQuery(context);
     ensure(requestId?.trim(), 400, REFUSALS.requestIdRequired);
-    return listRequestLogs(GetModel(RequestLogModel), { requestId }, null, {
+    return listRequestLogs(requestLogs, { requestId }, null, {
       testerOnly: true,
     });
   }
@@ -244,7 +244,7 @@ export class LogsController extends Controller("/api/monitoring/logs") {
   ) {
     const query = sourceQuery(context);
     return {
-      ...(await getLiveTraffic(GetModel(RequestLogModel), await scopeKeys(), {
+      ...(await getLiveTraffic(requestLogs, await scopeKeys(), {
         ...windowQueryFrom(query),
         bucket: query.bucket,
       })),
