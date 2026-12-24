@@ -301,7 +301,8 @@ describe("toRow, unmeasured and Tester requests", () => {
 
 function fakeModel() {
   return {
-    list: vi.fn(() => Promise.resolve({ results: [], total: 3 })),
+    rows: vi.fn(async () => []),
+    statusTotals: async () => [{ statusCode: 200, requests: 3 }],
   };
 }
 
@@ -310,7 +311,7 @@ describe("listRequestLogs", () => {
     const model = fakeModel();
     const page = await listRequestLogs(model, { limit: "100000" }, null);
     expect(page).toEqual({ results: [], total: 3 });
-    expect(model.list).toHaveBeenCalledWith(
+    expect(model.rows).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ limit: 5000 }),
     );
@@ -320,12 +321,12 @@ describe("listRequestLogs", () => {
     const model = fakeModel();
     await listRequestLogs(model, { sortKey: "status" }, null);
     await listRequestLogs(model, { sortKey: "constructor" }, null);
-    expect(model.list).toHaveBeenNthCalledWith(
+    expect(model.rows).toHaveBeenNthCalledWith(
       1,
       expect.anything(),
       expect.objectContaining({ sortKey: "statusCode" }),
     );
-    expect(model.list).toHaveBeenNthCalledWith(
+    expect(model.rows).toHaveBeenNthCalledWith(
       2,
       expect.anything(),
       expect.objectContaining({ sortKey: undefined }),
@@ -337,7 +338,7 @@ describe("listRequestLogs", () => {
     await listRequestLogs(model, { requestId: "6f1c" }, new Set(), {
       findOutsideScope: true,
     });
-    expect(model.list).toHaveBeenCalledWith(
+    expect(model.rows).toHaveBeenCalledWith(
       { requestId: "6f1c" },
       expect.anything(),
     );
@@ -347,7 +348,7 @@ describe("listRequestLogs", () => {
     const model = fakeModel();
     const keys = new Set(["GET:/api/orders"]);
     await listRequestLogs(model, { filter_path: "is:/admin" }, keys);
-    expect(model.list).toHaveBeenCalledWith(
+    expect(model.rows).toHaveBeenCalledWith(
       { rawPath: "/admin", routeKeys: ["GET:/api/orders"] },
       expect.anything(),
     );
@@ -358,7 +359,7 @@ describe("listRequestLogs", () => {
     await listRequestLogs(model, { requestId: "6f1c" }, null, {
       testerOnly: true,
     });
-    expect(model.list).toHaveBeenCalledWith(
+    expect(model.rows).toHaveBeenCalledWith(
       { requestId: "6f1c", testerOnly: true },
       expect.anything(),
     );
@@ -372,7 +373,7 @@ describe("listRequestLogs", () => {
       null,
     );
     expect(page).toEqual({ results: [], total: 0 });
-    expect(model.list).not.toHaveBeenCalled();
+    expect(model.rows).not.toHaveBeenCalled();
   });
 
   it("reads the row a one-row page asks for", async () => {
@@ -382,7 +383,7 @@ describe("listRequestLogs", () => {
       { limit: "1", filter_statusClass: "is:5xx" },
       null,
     );
-    expect(model.list).toHaveBeenCalledWith(
+    expect(model.rows).toHaveBeenCalledWith(
       expect.objectContaining({ statusClass: "server-error" }),
       expect.objectContaining({ limit: 1 }),
     );
@@ -396,7 +397,7 @@ describe("listRequestLogs", () => {
       new Set(["GET:/api/orders"]),
       { findOutsideScope: true },
     );
-    expect(model.list).toHaveBeenCalledWith(
+    expect(model.rows).toHaveBeenCalledWith(
       { rawPath: "/api/nope" },
       expect.anything(),
     );
@@ -407,21 +408,21 @@ describe("listRequestLogs", () => {
     const options = { requireRoute: true };
     const page = await listRequestLogs(model, {}, null, options);
     expect(page.total).toBe(0);
-    expect(model.list).not.toHaveBeenCalled();
+    expect(model.rows).not.toHaveBeenCalled();
     await listRequestLogs(
       model,
       { filter_route: "is:GET /api/orders" },
       null,
       options,
     );
-    expect(model.list).toHaveBeenCalledOnce();
+    expect(model.rows).toHaveBeenCalledOnce();
   });
 
   it("answers an empty scope without a query", async () => {
     const model = fakeModel();
     const page = await listRequestLogs(model, {}, new Set());
     expect(page.total).toBe(0);
-    expect(model.list).not.toHaveBeenCalled();
+    expect(model.rows).not.toHaveBeenCalled();
   });
 });
 
