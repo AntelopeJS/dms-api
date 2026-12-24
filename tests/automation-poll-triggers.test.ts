@@ -171,6 +171,7 @@ function routeState(
     windows: null,
     p95Ms: 120,
     lastCall: NOW,
+    minutes: [],
     ...fields,
   };
 }

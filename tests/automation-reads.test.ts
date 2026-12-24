@@ -34,6 +34,7 @@ function route(
     windows: null,
     p95Ms: null,
     lastCall: NOW,
+    minutes: [],
     ...fields,
   };
 }
