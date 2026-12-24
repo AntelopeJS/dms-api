@@ -107,10 +107,10 @@ const DOWN = 2;
 interface MinuteSeries {
   start: number;
   minutes: number;
-  requests: number[];
-  serverErrors: number[];
-  slowCalls: number[];
-  timed: number[];
+  requests: Uint32Array;
+  serverErrors: Uint32Array;
+  slowCalls: Uint32Array;
+  timed: Uint32Array;
 }
 
 function prefixSeries(
@@ -124,42 +124,31 @@ function prefixSeries(
     1,
     Math.ceil((lookback.to.getTime() - start) / MS_PER_MINUTE),
   );
-  const counts = {
-    requests: Array.from({ length: minutes }, () => 0),
-    serverErrors: Array.from({ length: minutes }, () => 0),
-    slowCalls: Array.from({ length: minutes }, () => 0),
-    timed: Array.from({ length: minutes }, () => 0),
-  };
+  const requests = new Uint32Array(minutes + 1);
+  const serverErrors = new Uint32Array(minutes + 1);
+  const slowCalls = new Uint32Array(minutes + 1);
+  const timed = new Uint32Array(minutes + 1);
   for (const sample of samples) {
     const index = Math.floor(
-      (new Date(sample.timestamp).getTime() - start) / MS_PER_MINUTE,
+      (sample.timestamp.getTime() - start) / MS_PER_MINUTE,
     );
     if (index < 0 || index >= minutes) continue;
-    counts.requests[index] += 1;
-    if (sample.statusCode >= 500) counts.serverErrors[index] += 1;
+    requests[index + 1] += 1;
+    if (sample.statusCode >= 500) serverErrors[index + 1] += 1;
     const ms = durationOf(sample);
     if (ms !== null) {
-      counts.timed[index] += 1;
-      if (ms >= slowThresholdMs) counts.slowCalls[index] += 1;
+      timed[index + 1] += 1;
+      if (ms >= slowThresholdMs) slowCalls[index + 1] += 1;
     }
   }
-  const running = (values: number[]) => {
-    const sums = [0];
-    for (const value of values) sums.push(sums[sums.length - 1] + value);
-    return sums;
-  };
-  return {
-    start,
-    minutes,
-    requests: running(counts.requests),
-    serverErrors: running(counts.serverErrors),
-    slowCalls: running(counts.slowCalls),
-    timed: running(counts.timed),
-  };
+  for (const sums of [requests, serverErrors, slowCalls, timed]) {
+    for (let end = 1; end <= minutes; end += 1) sums[end] += sums[end - 1];
+  }
+  return { start, minutes, requests, serverErrors, slowCalls, timed };
 }
 
 /** Sum of `sums` over the minutes `[from, to]` (indices, inclusive). */
-function between(sums: number[], from: number, to: number): number {
+function between(sums: Uint32Array, from: number, to: number): number {
   return sums[to + 1] - sums[from];
 }
 
@@ -210,10 +199,13 @@ function ruleWindowsAt(series: MinuteSeries, at: number) {
  * journal closes the incident.
  */
 function stateAt(series: MinuteSeries, at: number, withSlow: boolean): number {
+  const recent = Math.max(0, at - HEALTH_THRESHOLDS.windowMinutes + 1);
+  const hasErrors = between(series.serverErrors, recent, at) > 0;
+  const hasSlowCalls = withSlow && between(series.slowCalls, recent, at) > 0;
+  if (!hasErrors && !hasSlowCalls) return OK;
   const { wide, narrow } = ruleWindowsAt(series, at);
   const requests = between(series.requests, wide, at);
   if (requests < HEALTH_THRESHOLDS.minRequests) return OK;
-  const recent = Math.max(0, at - HEALTH_THRESHOLDS.windowMinutes + 1);
   const recentDown = Math.max(0, at - HEALTH_THRESHOLDS.downWindowMinutes + 1);
   const narrowRequests = between(series.requests, narrow, at);
   if (
@@ -226,15 +218,14 @@ function stateAt(series: MinuteSeries, at: number, withSlow: boolean): number {
   }
   const serverErrors = between(series.serverErrors, wide, at);
   if (
-    between(series.serverErrors, recent, at) > 0 &&
+    hasErrors &&
     percentOf(serverErrors, requests) >=
       HEALTH_THRESHOLDS.degradedServerErrorRate
   ) {
     return DEGRADED;
   }
   if (
-    withSlow &&
-    between(series.slowCalls, recent, at) > 0 &&
+    hasSlowCalls &&
     isSlowShare(
       between(series.slowCalls, wide, at),
       between(series.timed, wide, at),
@@ -268,7 +259,7 @@ function incidentStartOf(
   const to = minuteTime(series, runStart + 1).getTime();
   let first: number | null = null;
   for (const sample of samples) {
-    const at = new Date(sample.timestamp).getTime();
+    const at = sample.timestamp.getTime();
     if (at < from || at >= to || (first !== null && at >= first)) continue;
     const ms = durationOf(sample);
     const bad =

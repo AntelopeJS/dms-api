@@ -19,7 +19,7 @@ import {
   rangeInfo,
   roundPercent,
 } from "./overview";
-import { isRegisteredRoute } from "./route-catalog";
+import { registeredRouteKeys } from "./route-catalog";
 import {
   type RouteHealthState,
   type RouteState,
@@ -313,11 +313,9 @@ export async function getAttention(
   now: Date = new Date(),
 ): Promise<AttentionPayload> {
   const { lookback, routes: health } = await loadRouteHealth(models, now);
+  const registered = registeredRouteKeys();
   const flagged = routesNeedingAttention(inScopeRoutes(health, keys)).map(
-    (route) => ({
-      route,
-      known: isRegisteredRoute(routeRef(route.method, route.uri)),
-    }),
+    (route) => ({ route, known: registered.has(route.key) }),
   );
   const routes = [
     ...flagged.filter(({ known }) => known),

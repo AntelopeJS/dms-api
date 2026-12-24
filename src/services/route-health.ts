@@ -268,8 +268,7 @@ export function evaluateRoutes(
       p95Ms: p95Latency(summary.traffic),
       lastCall: new Date(
         route.samples.reduce(
-          (latest, sample) =>
-            Math.max(latest, new Date(sample.timestamp).getTime()),
+          (latest, sample) => Math.max(latest, sample.timestamp.getTime()),
           0,
         ),
       ),

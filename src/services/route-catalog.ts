@@ -134,6 +134,15 @@ export function findRouteHandler(
   );
 }
 
+/** The `METHOD:path` keys of every route the API registers. */
+export function registeredRouteKeys(): Set<string> {
+  return new Set(
+    getRegisteredRouteHandlers()
+      .filter(({ handler }) => handler.mode === "handler")
+      .map(({ handler }) => scopeRouteKey(handler.method, handler.location)),
+  );
+}
+
 /** Whether `ref` names a route the API registers (not a stray path). */
 export function isRegisteredRoute(ref: string | undefined): boolean {
   return findRouteHandler(ref) !== undefined;

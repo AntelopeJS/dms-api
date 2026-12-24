@@ -52,6 +52,7 @@ import {
   type TrafficModels,
   windowTraffic,
 } from "./traffic";
+import { rangeKey } from "./traffic-samples";
 import {
   describeWindow,
   pinnedNow,
@@ -206,7 +207,6 @@ function healthLookback(now: Date = new Date()): TimeRange {
 }
 
 const routeHealth = aggregateMemo<Map<string, RouteHealthState>>();
-const requestCounts = aggregateMemo<number>();
 
 /**
  * Every route judged by the health rules over the last 24 h. Routes are
@@ -234,31 +234,7 @@ export function inScopeRoutes(
 }
 
 function scopeId(keys: ScopeKeys): string {
-  return keys ? [...keys].sort().join(",") : "*";
-}
-
-/** Requests logged over `range`, counted by the database rather than read. */
-function countRequests(
-  models: OverviewModels,
-  range: TimeRange,
-  keys: ScopeKeys,
-): Promise<number> {
-  if (keys && keys.size === 0) return Promise.resolve(0);
-  return requestCounts.cached(
-    `count:${scopeId(keys)}:${+range.from}:${+range.to}`,
-    async () => {
-      const page = await models.logs.list(
-        {
-          since: range.from,
-          until: range.to,
-          routeKeys: keys ? [...keys] : undefined,
-          apiTrafficOnly: true,
-        },
-        { limit: 0 },
-      );
-      return page.total;
-    },
-  );
+  return keys ? [...keys].join() : "*";
 }
 
 async function hasAnyRequest(models: OverviewModels): Promise<boolean> {
@@ -277,9 +253,7 @@ function shortWindowMetrics(
   range: TimeRange,
 ): HealthMetrics {
   const from = range.from.getTime();
-  const recent = samples.filter(
-    (sample) => new Date(sample.timestamp).getTime() >= from,
-  );
+  const recent = samples.filter((sample) => sample.timestamp.getTime() >= from);
   const traffic = totalOf(recent);
   const p95 = p95Latency(traffic);
   return {
@@ -294,26 +268,26 @@ function shortWindowMetrics(
   };
 }
 
-/**
- * The health hero: the verdict of the rules (see `route-health.ts`), when
- * the incident started and ended, the headline metrics over the last 15
- * minutes, and the figures of the last 24 h.
- */
-export async function getHealth(
+type JudgedHealth = Omit<HealthPayload, "checkedAt" | "routes" | "firstRun"> & {
+  needingAttention: number;
+};
+
+const judgedHealths = aggregateMemo<JudgedHealth>();
+
+async function judgeHealth(
   models: OverviewModels,
   keys: ScopeKeys,
-  routeCount: number,
-  now: Date = new Date(),
-): Promise<HealthPayload> {
-  const lookback = healthLookback(now);
+  lookback: TimeRange,
+  now: Date,
+): Promise<JudgedHealth> {
   const previous: TimeRange = {
     from: new Date(lookback.from.getTime() - RECENT_SPAN_MS),
     to: lookback.from,
   };
   const slowThresholdMs = getConfig().requestSlownessThreshold;
-  const [samples, previousCalls, routeHealth] = await Promise.all([
+  const [samples, previousSamples, routeHealth] = await Promise.all([
     loadSamples(models.logs, lookback, keys),
-    countRequests(models, previous, keys),
+    loadSamples(models.logs, previous, keys),
     loadRouteHealth(models, now),
   ]);
   const traffic = totalOf(samples);
@@ -334,7 +308,6 @@ export async function getHealth(
     incidentStart,
     incidentEnd: health.incident?.end?.toISOString() ?? null,
     durationMs: health.durationMs,
-    checkedAt: now.toISOString(),
     metrics: shortWindowMetrics(samples, metricsWindow),
     metricsWindow: rangeInfo(metricsWindow),
     ruleWindows: ruleWindowsInfo(health.windows),
@@ -349,7 +322,7 @@ export async function getHealth(
     serverErrors: traffic.serverErrors,
     calls: {
       value: traffic.requests,
-      delta: percentChange(traffic.requests, previousCalls),
+      delta: percentChange(traffic.requests, previousSamples.length),
     },
     errors: {
       value: traffic.clientErrors + traffic.serverErrors,
@@ -362,12 +335,33 @@ export async function getHealth(
       max: Math.round(traffic.maxLatency),
       p95: p95 === null ? null : Math.round(p95),
     },
-    routes: {
-      value: routeCount,
-      needingAttention: routesNeedingAttention(routes).length,
-    },
+    needingAttention: routesNeedingAttention(routes).length,
     serverErrorsLink: serverErrorsLink(),
-    firstRun: traffic.requests === 0 && !(await hasAnyRequest(models)),
+  };
+}
+
+/**
+ * The health hero: the verdict of the rules (see `route-health.ts`), when
+ * the incident started and ended, the headline metrics over the last 15
+ * minutes, and the figures of the last 24 h.
+ */
+export async function getHealth(
+  models: OverviewModels,
+  keys: ScopeKeys,
+  routeCount: number,
+  now: Date = new Date(),
+): Promise<HealthPayload> {
+  const lookback = healthLookback(now);
+  const slowThresholdMs = getConfig().requestSlownessThreshold;
+  const { needingAttention, ...health } = await judgedHealths.cached(
+    `health:${slowThresholdMs}:${rangeKey(lookback)}:${scopeId(keys)}`,
+    () => judgeHealth(models, keys, lookback, now),
+  );
+  return {
+    ...health,
+    checkedAt: now.toISOString(),
+    routes: { value: routeCount, needingAttention },
+    firstRun: health.calls.value === 0 && !(await hasAnyRequest(models)),
   };
 }
 

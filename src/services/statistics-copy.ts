@@ -2,6 +2,7 @@ import { Logging } from "@antelopejs/interface-core/logging";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { OldRouteStatisticsModel, routeStatistics } from "@/db";
 import { MS_PER_HOUR } from "@/types";
+import { clearAggregateCache } from "./aggregate-cache";
 import { backdateRoutes, type RoutesStore } from "./routes-sync";
 
 let secondCopy: NodeJS.Timeout | undefined;
@@ -11,6 +12,7 @@ async function copyOldStatistics(): Promise<void> {
   try {
     const old = await GetModel(OldRouteStatisticsModel).getAll();
     const days = await routeStatistics.restore(old);
+    clearAggregateCache();
     if (days > 0) {
       Logging.Info(
         `[dms-api] copied ${days} day(s) of route statistics to the event store`,
