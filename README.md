@@ -53,20 +53,20 @@ pnpm --dir playground traffic     # a few hundred demo requests
 
 <!-- antelopejs-docs-compat:start -->
 
-| Package                                     | Supported | Tested with |
-| ------------------------------------------- | --------- | ----------- |
-| `@antelopejs/interface-api`                 | `~0.4.0`  | `0.4.0`     |
-| `@antelopejs/interface-api-util`            | `~0.4.0`  | `0.4.0`     |
-| `@antelopejs/interface-core`                | `~0.5.2`  | `0.5.5`     |
-| `@antelopejs/interface-database`            | `~0.4.6`  | `0.4.6`     |
-| `@antelopejs/interface-database-decorators` | `~0.6.0`  | `0.6.0`     |
-| `@antelopejs/interface-dms`                 | `~0.22.0` | `0.22.0`    |
-| `@antelopejs/interface-dms-automation`      | `~0.7.0`  | `0.7.5`     |
-| `@antelopejs/interface-event-store`         | `~0.1.0`  | `0.1.0`     |
+| Package                                     | Supported                                                             | Tested with                                                           |
+| ------------------------------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `@antelopejs/interface-api`                 | `~0.4.0`                                                              | `0.4.0`                                                               |
+| `@antelopejs/interface-api-util`            | `~0.4.0`                                                              | `0.4.0`                                                               |
+| `@antelopejs/interface-core`                | `~0.5.2`                                                              | `0.5.5`                                                               |
+| `@antelopejs/interface-database`            | `~0.4.6`                                                              | `0.4.6`                                                               |
+| `@antelopejs/interface-database-decorators` | `~0.6.0`                                                              | `0.6.0`                                                               |
+| `@antelopejs/interface-dms`                 | `https://pkg.pr.new/AntelopeJS/dms/@antelopejs/interface-dms@87eb613` | `https://pkg.pr.new/AntelopeJS/dms/@antelopejs/interface-dms@87eb613` |
+| `@antelopejs/interface-dms-automation`      | `~0.7.0`                                                              | `0.7.5`                                                               |
+| `@antelopejs/interface-event-store`         | `~0.1.0`                                                              | `0.1.0`                                                               |
 
 <!-- antelopejs-docs-compat:end -->
 
-The module also needs a DMS backend in a release that implements the `@antelopejs/interface-dms` range above, `@antelopejs/dms` 0.25.10 or later, and the `@antelopejs/dms-frontend` renderer in the range its frontend module declares in `engines["@antelopejs/dms-frontend"]` of `frontend-vue/package.json`, 0.11.18 or later; the `ajs dms` CLI refuses to build it with a renderer outside that range. It runs on these providers:
+The module also needs a DMS backend in a release that implements the `@antelopejs/interface-dms` range above, `@antelopejs/dms` 0.25.10 or later, and the `@antelopejs/dms-frontend` renderer in the range its frontend module declares in `engines["@antelopejs/dms-frontend"]` of `frontend-vue/package.json`, 0.11.18 or later; the `ajs dms` CLI refuses to build it with a renderer outside that range. On a paused page, the "in 5xx" count includes a failed request that arrived just before the pause only with an `@antelopejs/dms` release that has `usePageLive().onMissed()`, later than 0.32.1; an older one counts the failed requests that arrive during the pause. It runs on these providers:
 
 - API provider: `@antelopejs/api`.
 - Database: an `@antelopejs/interface-database` implementation, such as `@antelopejs/mongodb`.
