@@ -31,6 +31,12 @@ const ATTENTION_VISIBLE_ROWS = 5;
 const SLOWEST_ROWS = 5;
 
 /**
+ * Direct / Pause over the live feed, each block read at most every 10 s,
+ * every minute over a week or a month.
+ */
+const LIVE = liveMode(10, 60);
+
+/**
  * Overview: is the API healthy, and where to look when it is not. The verdict
  * leads with its figures, what needs a look comes right under it, then the
  * trends; every row drills down to a route or to its requests. The blocks
@@ -46,11 +52,7 @@ export class OverviewPage extends PageController(
     module: "api",
     category: monitorCategory,
     order: 0,
-    /**
-     * Direct / Pause over the live feed, each block read at most every 10 s,
-     * every minute over a week or a month.
-     */
-    live: liveMode(10, 60),
+    live: LIVE,
   },
   DefaultLayout(),
 ) {
@@ -62,7 +64,7 @@ export class OverviewPage extends PageController(
    */
   static toolbar = monitoringToolbar({
     leading: {
-      scope: scopeChip(),
+      scope: scopeChip(LIVE),
       /** Still in beta: a pill beside the scope, its meaning in a tooltip. */
       beta: apiBlock("BetaBadge"),
     },

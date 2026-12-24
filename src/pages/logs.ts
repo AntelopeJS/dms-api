@@ -11,6 +11,9 @@ import { scopeChip } from "./scope-chip";
 
 const LOGS_PAGE_SIZE = 50;
 
+/** Direct / Pause over the live feed, each block read at most every 5 s. */
+const LIVE = liveMode(5);
+
 /**
  * The page's filters, read from its URL by the request table: a link sets
  * them (`?route=`, `?path=`, `?error=`, `?slow=`, an incident's
@@ -53,8 +56,7 @@ export class LogsPage extends PageController(
     module: "api",
     category: monitorCategory,
     order: 1,
-    /** Direct / Pause over the live feed, each block read at most every 5 s. */
-    live: liveMode(5),
+    live: LIVE,
   },
   DefaultLayout(),
 ) {
@@ -63,7 +65,7 @@ export class LogsPage extends PageController(
    * then the DMS Direct / Pause toggle and the period, with its "All time".
    */
   static toolbar = monitoringToolbar({
-    leading: { scope: scopeChip() },
+    leading: { scope: scopeChip(LIVE) },
     allTime: true,
   }).meta({ name: "$api.logs.toolbar", icon: "i-ph-sliders-horizontal" });
 

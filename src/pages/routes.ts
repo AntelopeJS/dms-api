@@ -42,6 +42,12 @@ const CHART_MIN_WIDTH = "340px";
 const FULL_WIDTH = { colSpan: 2 };
 
 /**
+ * Direct / Pause over the live feed, each block read at most every 15 s,
+ * every minute over a week or a month.
+ */
+const LIVE = liveMode(15, 60);
+
+/**
  * Calls, latency with its p95, error rate and slowest call of the route over
  * the page's period, as one DMS StatGroup strip. A route without a call over
  * the period never shows it: the tab's guard stands in for it.
@@ -301,17 +307,13 @@ export class RoutesPage extends PageController(
     module: "api",
     category: exploreCategory,
     order: 0,
-    /**
-     * Direct / Pause over the live feed, each block read at most every 15 s,
-     * every minute over a week or a month.
-     */
-    live: liveMode(15, 60),
+    live: LIVE,
   },
   DefaultLayout(),
 ) {
   /** The toolbar of every monitoring page (`monitoringToolbar`). */
   static toolbar = monitoringToolbar({
-    leading: { scope: scopeChip() },
+    leading: { scope: scopeChip(LIVE) },
     compare: true,
   }).meta({ name: "$api.routes.toolbar", icon: "i-ph-sliders-horizontal" });
 
