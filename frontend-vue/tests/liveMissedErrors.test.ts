@@ -18,27 +18,37 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+/** A live page whose request list is read at most every 5 seconds. */
+function livePage(pageLive: () => object = usePageLive) {
+  const handlers: Array<(message: Message) => void> = []
+  vi.stubGlobal('window', {})
+  vi.stubGlobal('isDmsHydrating', () => false)
+  vi.stubGlobal('usePageLive', pageLive)
+  vi.stubGlobal('useRealtimeTopic', (_topic: string, handler: () => void) =>
+    handlers.push(handler),
+  )
+  const controller = createPageLiveController('modules.api.logs', {
+    maxRate: 5,
+  })
+  setCurrentPageLive(controller)
+  const scope = effectScope()
+  scope.run(() => useLiveMissedErrors(TOPIC))
+  const block = controller.subscribe(() => {})
+  const tell = (statusCode: number) => {
+    const message = { topic: TOPIC, type: 'request', payload: { statusCode } }
+    for (const handler of handlers) handler(message)
+    block.trigger(message)
+  }
+  const stop = () => {
+    scope.stop()
+    controller.dispose()
+  }
+  return { controller, tell, stop }
+}
+
 describe('useLiveMissedErrors', () => {
   it('counts in 5xx the failed request a block had not read when the page paused (fails when only what arrives paused is tallied)', () => {
-    const handlers: Array<(message: Message) => void> = []
-    vi.stubGlobal('window', {})
-    vi.stubGlobal('isDmsHydrating', () => false)
-    vi.stubGlobal('usePageLive', usePageLive)
-    vi.stubGlobal('useRealtimeTopic', (_topic: string, handler: () => void) =>
-      handlers.push(handler),
-    )
-    const controller = createPageLiveController('modules.api.logs', {
-      maxRate: 5,
-    })
-    setCurrentPageLive(controller)
-    const scope = effectScope()
-    scope.run(() => useLiveMissedErrors(TOPIC))
-    const block = controller.subscribe(() => {})
-    const tell = (statusCode: number) => {
-      const message = { topic: TOPIC, type: 'request', payload: { statusCode } }
-      for (const handler of handlers) handler(message)
-      block.trigger(message)
-    }
+    const { controller, tell, stop } = livePage()
 
     tell(200)
     tell(500)
@@ -51,8 +61,20 @@ describe('useLiveMissedErrors', () => {
 
     expect(controller.missedCount.value).toBe(2)
     expect(controller.missedDetail.value?.params).toEqual({ count: 2 })
+    stop()
+  })
 
-    scope.stop()
-    controller.dispose()
+  it('still counts what arrives paused on a DMS without onMissed (fails when onMissed is called unguarded, or nothing replaces it)', () => {
+    const { controller, tell, stop } = livePage(() => ({
+      ...usePageLive(),
+      onMissed: undefined,
+    }))
+
+    tell(200)
+    controller.pause()
+    tell(503)
+
+    expect(controller.missedDetail.value?.params).toEqual({ count: 1 })
+    stop()
   })
 })
