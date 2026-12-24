@@ -11,6 +11,7 @@ import { validateSettings } from "@/services/settings-form";
 import { received, serveClientIp } from "./helpers/capture";
 import { serveEvents } from "./helpers/events";
 import {
+  registeredRoute,
   registerRoutes,
   routeHandler,
   unregisterRoutes,
@@ -29,11 +30,6 @@ beforeEach(() => {
     { AddFrontendModule },
     { AddFrontendModule: () => Promise.resolve() },
   );
-  registerRoutes(
-    routeHandler("get", "/reset/:token"),
-    routeHandler("get", "/xtoken/:token/:step"),
-    routeHandler("get", "/pay/:number/:step"),
-  );
 });
 
 afterEach(() => {
@@ -42,13 +38,17 @@ afterEach(() => {
   unregisterRoutes();
 });
 
+/** The log of a request to `path`, which the API answered with the route `location`. */
 async function storedFor(
+  location: string | undefined,
   path: string,
   headers: Record<string, string> = {},
   response = new HTTPResult(200),
 ) {
   const stored = serveEvents();
-  received(path, { headers })(response);
+  const [id] = location ? registerRoutes(routeHandler("get", location)) : [];
+  const matchedRoute = id ? registeredRoute(id) : undefined;
+  received(path, { headers, matchedRoute })(response);
   await drainCaptures();
   return stored[0];
 }
@@ -58,7 +58,7 @@ it("stores no header a credential profile sends, but those of the default list",
     ...PROFILE,
     requestLogCaptureHeaders: ["x-access-key", "accept", "x-tenant"],
   });
-  const log = await storedFor("/reset/1", {
+  const log = await storedFor("/reset/:token", "/reset/1", {
     "x-access-key": SECRET,
     accept: "application/json",
     "x-tenant": "acme",
@@ -101,7 +101,7 @@ it("starts without the credential headers it is set to capture, named in one war
   ]);
   expect(getConfig().requestLogCaptureHeaders).toEqual(["X-Tenant", "accept"]);
 
-  const log = await storedFor("/reset/1", {
+  const log = await storedFor("/reset/:token", "/reset/1", {
     "x-access-key": SECRET,
     authorization: `Bearer ${SECRET}`,
     accept: "application/json",
@@ -128,6 +128,7 @@ it("redacts the parameters of the links in the headers it keeps", async () => {
     `/home?tab=2&access%5Ftoken=${SECRET}#id_token=${SECRET}&page=1`,
   );
   const log = await storedFor(
+    "/reset/:token",
     "/reset/1",
     {
       referer: `https://shop.example/reset?step=2&token=${SECRET}&card=${CARD}`,
@@ -149,24 +150,63 @@ it("redacts the parameters of the links in the headers it keeps", async () => {
 });
 
 it("redacts the path parameters named like a secret, in the path too", async () => {
-  const log = await storedFor(`/reset//${SECRET}/`);
+  const log = await storedFor("/reset/:token", `/reset//${SECRET}/`);
   expect(log).toMatchObject({
     uri: "/reset/:token",
     rawPath: "/reset//[REDACTED]/",
     pathParams: { token: "[REDACTED]" },
   });
   expect(JSON.stringify(log)).not.toContain(SECRET);
-  expect(await storedFor(`/xtoken/${SECRET}/last`)).toMatchObject({
+  expect(
+    await storedFor("/xtoken/:token/:step", `/xtoken/${SECRET}/last`),
+  ).toMatchObject({
     rawPath: "/xtoken/[REDACTED]/last",
   });
 });
 
+it("redacts a parameter by name beside a partial or a catch-all one, and keeps theirs", async () => {
+  const cases = [
+    {
+      location: "/files/file-:id/:token",
+      path: `/files/file-42/${SECRET}`,
+      rawPath: "/files/file-42/[REDACTED]",
+      pathParams: { id: "42", token: "[REDACTED]" },
+    },
+    {
+      location: "/shared/:token/::rest",
+      path: `/shared/${SECRET}/docs//2026/a.pdf`,
+      rawPath: "/shared/[REDACTED]/docs//2026/a.pdf",
+      pathParams: { token: "[REDACTED]", rest: "docs/2026/a.pdf" },
+    },
+    {
+      location: "/mail/:list-:pin.:format",
+      path: "/mail/news-0042.html",
+      rawPath: "/mail/news-[REDACTED].html",
+      pathParams: { list: "news", pin: "[REDACTED]", format: "html" },
+    },
+    {
+      location: "/links/::token/open",
+      path: `/links/${SECRET}/part-2/open/`,
+      rawPath: "/links/[REDACTED]/open/",
+      pathParams: { token: "[REDACTED]" },
+    },
+  ];
+  for (const { location, path, ...stored } of cases) {
+    expect(await storedFor(location, path)).toMatchObject({
+      uri: location,
+      ...stored,
+    });
+  }
+});
+
 it("redacts a card number in a path, answered by a route or by none", async () => {
-  expect(await storedFor(`/pay/${CARD}/done`)).toMatchObject({
+  expect(
+    await storedFor("/pay/:number/:step", `/pay/${CARD}/done`),
+  ).toMatchObject({
     rawPath: "/pay/[REDACTED]/done",
     pathParams: { number: "[REDACTED]", step: "done" },
   });
-  expect(await storedFor(`/nowhere/${CARD}/`)).toMatchObject({
+  expect(await storedFor(undefined, `/nowhere/${CARD}/`)).toMatchObject({
     uri: "/nowhere/[REDACTED]",
     rawPath: "/nowhere/[REDACTED]/",
   });
@@ -178,10 +218,12 @@ it("stores the client address the DMS resolves, not the one the client claims", 
     forwardedFor === claimed ? "203.0.113.9" : "",
   );
   const sent = { "x-forwarded-for": claimed };
-  expect(await storedFor("/reset/1", sent)).toMatchObject({
+  expect(await storedFor("/reset/:token", "/reset/1", sent)).toMatchObject({
     ip: "203.0.113.9",
   });
 
   serveClientIp(() => "");
-  expect((await storedFor("/reset/1", sent)).ip).toBeUndefined();
+  expect(
+    (await storedFor("/reset/:token", "/reset/1", sent)).ip,
+  ).toBeUndefined();
 });

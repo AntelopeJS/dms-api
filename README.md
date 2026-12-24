@@ -68,7 +68,7 @@ pnpm --dir playground traffic     # a few hundred demo requests
 
 The module also needs a DMS backend in a release that implements the `@antelopejs/interface-dms` range above, and the `@antelopejs/dms-frontend` renderer in the range its frontend module declares in `engines["@antelopejs/dms-frontend"]` of `frontend-vue/package.json`. The `ajs dms` CLI refuses to build it with a renderer outside that range. It runs on these providers:
 
-- API provider: `@antelopejs/api`.
+- API provider: `@antelopejs/api` 1.10.0 or later. Another provider must set `RequestContext.matchedRoute`.
 - Database: an `@antelopejs/interface-database` implementation, such as `@antelopejs/mongodb`.
 - Event store, for the request logs: an `@antelopejs/interface-event-store` implementation, such as `@antelopejs/event-store-database`, which keeps them in the project's database.
 

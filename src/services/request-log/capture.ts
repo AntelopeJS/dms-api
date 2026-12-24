@@ -4,11 +4,11 @@ import type { IncomingHttpHeaders } from "node:http";
 import {
   Context,
   Controller,
-  getRegisteredRouteHandlers,
   HandlerPriority,
   type HTTPResult,
   Monitor,
   Prefix,
+  type RegisteredRouteHandler,
   type RequestContext,
 } from "@antelopejs/interface-api";
 import { Logging } from "@antelopejs/interface-core/logging";
@@ -34,6 +34,7 @@ import {
   markErasures,
   withoutMembersErasedSince,
 } from "./erasure";
+import { mapPathParams } from "./path-params";
 import { redactPath, redactSearchParams } from "./redaction";
 import {
   type CapturedBody,
@@ -383,37 +384,31 @@ function storedRoute({ matched, uri, rawPath }: RequestRoute) {
     const path = redactPath(rawPath);
     return { uri: unmatchedUri(path), rawPath: path, pathParams: {} };
   }
-  const pathParams = Object.fromEntries(
-    redactSearchParams(new URLSearchParams(matched.params)).value,
-  );
-  const names = matched.location.split("/").filter(Boolean).values();
-  const segments = rawPath.split("/").map((segment) => {
-    const part = segment ? names.next().value : undefined;
-    if (!part?.startsWith(":")) return segment;
-    const name = part.slice(1);
-    return pathParams[name] === matched.params[name]
-      ? segment
-      : pathParams[name];
+  const pathParams: Record<string, string> = {};
+  const path = mapPathParams(matched.location, rawPath, (name, value) => {
+    const param = redactSearchParams(new URLSearchParams([[name, value]]));
+    const stored = param.value.get(name) ?? "";
+    pathParams[name] = stored;
+    return stored;
   });
-  return { uri, rawPath: redactPath(segments.join("/")), pathParams };
+  return { uri, rawPath: redactPath(path), pathParams };
 }
 
 /**
- * Which route a request reached. @Monitor doesn't expose
- * `context.routeParameters`, so the raw path is matched against registered
- * handler patterns to recover the route id and canonical URI. Falls back to
- * the raw path when nothing matches — those entries show up in Logs but are
- * excluded from per-route aggregates. A HEAD with no handler of its own is
- * answered by the GET handler, as the router does it, so it belongs to the
- * GET route.
+ * The route a request reached, from the one the API provider selected: its id
+ * and canonical URI. Falls back to the raw path without one — those entries
+ * show up in Logs but are excluded from per-route aggregates, as are WebSocket
+ * upgrades. A HEAD answered by the GET handler belongs to the GET route.
  */
 export function resolveRequestRoute(
   method: string,
   rawPath: string,
+  route: RegisteredRouteHandler | undefined,
 ): RequestRoute {
-  const matched =
-    matchRoute(method, rawPath) ??
-    (method === "HEAD" ? matchRoute("GET", rawPath) : undefined);
+  const matched: MatchedRoute | undefined =
+    route?.handler.mode === "handler"
+      ? { id: route.id, ...route.handler }
+      : undefined;
   const handlerMethod = matched?.method.toUpperCase();
   return {
     matched,
@@ -433,7 +428,11 @@ async function persistLog(context: CaptureContext): Promise<void> {
   const config = getConfig();
   const responseTimeMs = elapsedMs(context.__dmsApiCaptureStart);
   const method = (context.rawRequest.method || "GET").toUpperCase();
-  const route = resolveRequestRoute(method, context.url.pathname);
+  const route = resolveRequestRoute(
+    method,
+    context.url.pathname,
+    context.matchedRoute,
+  );
   if (isInternalTraffic(route.rawPath, route.matched?.location)) return;
   if (route.matched && isDmsConsoleCall(route.matched)) return;
   if (!route.matched && isDmsConsolePage(method, route.rawPath)) return;
@@ -489,57 +488,8 @@ interface MatchedRoute {
   id: string;
   method: string;
   location: string;
-  params: Record<string, string>;
   /** Module that registered the handler, when known. */
   module?: string;
-}
-
-/**
- * Match a raw request path against registered handler patterns.
- * Returns the first handler whose pattern accepts the path (segment-by-segment,
- * with `:name` as a wildcard) and the extracted path params. Iterates the
- * full handler list each call — handler counts are in the hundreds at most
- * and this runs once per request, so a precomputed regex table isn't worth
- * the added complexity.
- */
-function matchRoute(method: string, rawPath: string): MatchedRoute | undefined {
-  const lcMethod = method.toLowerCase();
-  const pathSegs = rawPath.split("/").filter(Boolean);
-  for (const { id, handler } of getRegisteredRouteHandlers()) {
-    if (handler.mode !== "handler") continue;
-    if (handler.method !== "any" && handler.method.toLowerCase() !== lcMethod) {
-      continue;
-    }
-    const params = matchSegments(handler.location, pathSegs);
-    if (params) {
-      return {
-        id,
-        method: handler.method,
-        location: handler.location,
-        params,
-        module: handler.module,
-      };
-    }
-  }
-  return undefined;
-}
-
-function matchSegments(
-  pattern: string,
-  pathSegs: string[],
-): Record<string, string> | undefined {
-  const patSegs = pattern.split("/").filter(Boolean);
-  if (patSegs.length !== pathSegs.length) return undefined;
-  const params: Record<string, string> = {};
-  for (let i = 0; i < patSegs.length; i++) {
-    const p = patSegs[i];
-    if (p.startsWith(":")) {
-      params[p.slice(1)] = pathSegs[i];
-    } else if (p !== pathSegs[i]) {
-      return undefined;
-    }
-  }
-  return params;
 }
 
 const ERROR_STATUS_MIN = 400;

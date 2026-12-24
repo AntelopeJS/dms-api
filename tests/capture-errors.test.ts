@@ -12,7 +12,11 @@ import {
 } from "@/services/request-log/capture";
 import { captureBody, pickHeaders } from "@/services/request-log/util";
 import { parseBody } from "@/services/request-log/body";
-import { registerRoutes, routeHandler } from "./helpers/routes";
+import {
+  registeredRoute,
+  registerRoutes,
+  routeHandler,
+} from "./helpers/routes";
 
 let ids: string[] = [];
 
@@ -22,6 +26,7 @@ beforeAll(() => {
     routeHandler("post", "/api/orders/"),
     routeHandler("get", "/api/orders/:id"),
     routeHandler("any", "/webhooks/:provider"),
+    routeHandler("get", "/api/orders/live", { mode: "websocket" }),
   );
 });
 
@@ -85,8 +90,11 @@ describe("describeThrown", () => {
 });
 
 describe("resolveRequestRoute", () => {
+  const resolve = (method: string, path: string, index: number) =>
+    resolveRequestRoute(method, path, registeredRoute(ids[index]));
+
   it("stores the route path without its trailing slash", () => {
-    expect(resolveRequestRoute("GET", "/api/orders")).toMatchObject({
+    expect(resolve("GET", "/api/orders", 0)).toMatchObject({
       uri: "/api/orders",
       routeMethod: undefined,
       matched: { id: ids[0] },
@@ -94,7 +102,7 @@ describe("resolveRequestRoute", () => {
   });
 
   it("puts a HEAD answered by the GET handler on the GET route", () => {
-    expect(resolveRequestRoute("HEAD", "/api/orders/42")).toMatchObject({
+    expect(resolve("HEAD", "/api/orders/42", 2)).toMatchObject({
       method: "HEAD",
       routeMethod: "GET",
       uri: "/api/orders/:id",
@@ -103,17 +111,21 @@ describe("resolveRequestRoute", () => {
   });
 
   it("names the route of a handler on every method", () => {
-    expect(resolveRequestRoute("POST", "/webhooks/stripe")).toMatchObject({
+    expect(resolve("POST", "/webhooks/stripe", 3)).toMatchObject({
       routeMethod: "ANY",
       uri: "/webhooks/:provider",
     });
   });
 
-  it("falls back to the raw path, canonical too, when nothing matches", () => {
-    const route = resolveRequestRoute("GET", "/nope/xyz/");
+  it("falls back to the raw path, canonical too, without a matched route", () => {
+    const route = resolveRequestRoute("GET", "/nope/xyz/", undefined);
     expect(route.matched).toBeUndefined();
     expect(route.uri).toBe("/nope/xyz");
     expect(route.rawPath).toBe("/nope/xyz/");
+  });
+
+  it("leaves a WebSocket upgrade on no route", () => {
+    expect(resolve("GET", "/api/orders/live", 4).matched).toBeUndefined();
   });
 });
 
