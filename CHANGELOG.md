@@ -1,5 +1,35 @@
 # Changelog
 
+## v0.14.0
+
+[compare changes](https://github.com/AntelopeJS/dms-api/compare/v0.13.1...v0.14.0)
+
+### 🚀 Enhancements
+
+- Event store: logs and events in an opt-in database ([#258](https://github.com/AntelopeJS/dms-api/pull/258))
+
+### 🔥 Performance
+
+- A cheaper route list, faster dev reloads and a smaller package ([#254](https://github.com/AntelopeJS/dms-api/pull/254))
+
+### 🏡 Chore
+
+- **deps:** Update antelopejs packages ([#247](https://github.com/AntelopeJS/dms-api/pull/247))
+- **deps:** Update pnpm to v10.34.10 ([#249](https://github.com/AntelopeJS/dms-api/pull/249))
+- **deps:** Update node.js types ([#248](https://github.com/AntelopeJS/dms-api/pull/248))
+- **deps:** Update antelopejs packages ([#250](https://github.com/AntelopeJS/dms-api/pull/250))
+- **deps:** Update antelopejs packages ([#255](https://github.com/AntelopeJS/dms-api/pull/255))
+- **deps:** Update dependency @antelopejs/tooling-configs to ~0.12.0 ([#256](https://github.com/AntelopeJS/dms-api/pull/256))
+- **deps:** Update dependency @antelopejs/mongodb to v1.9.3 ([#261](https://github.com/AntelopeJS/dms-api/pull/261))
+
+#### ⚠️ Breaking Changes
+
+- Event store: logs and events in an opt-in database ([#258](https://github.com/AntelopeJS/dms-api/pull/258))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ### ⚠️ Breaking changes
 
 The request logs and the statistics moved to the project's event store. A project without one stops at start with `dms-api requires @antelopejs/interface-event-store`. Before you upgrade, run `ajs project modules add @antelopejs/event-store-database`, or add its entry to the `modules` map of `antelope.config.ts`:
