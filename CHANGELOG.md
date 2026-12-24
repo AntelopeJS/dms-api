@@ -46,6 +46,8 @@ The request logs and the statistics moved to the project's event store. A projec
 
 - The logs already captured stay in their `request_log` table, and the console reads them as before. No row moves.
 - The statistics are copied from the `routes_statistics` table in the background at each start. Nothing writes to that table any more, and a later release drops it.
+- The copy runs again an hour after each start. After a rolling deploy that lasted more than an hour, restart one instance to copy what the last old one counted.
+- A lower retention does not delete the days in the `routes_statistics` table. They come back if you raise the retention and restart the project, until the table is dropped.
 - Logs and statistics past their retention are deleted once a night instead of every hour.
 - A request can take a few seconds to show in the console.
 - Sorted by duration, slowest first, the logs end with the requests whose duration was not measured. PostgreSQL used to list them first.
