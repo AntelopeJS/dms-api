@@ -48,7 +48,7 @@ export const journeys = guarded([
     entryPoint: "POST /api/monitoring/settings scope",
     async run(/** @type {Ctx} */ ctx) {
       await traffic(ctx, "a project route", [{ path: "/fx/ok", count: 2 }]);
-      await ctx.api("a module route", { method: "GET", path: "/api/onboarding/informations", as: "anon" });
+      await ctx.api("a module route", { method: "GET", path: "/api/files/metadata", as: "anon" });
       const readScope = async (/** @type {string} */ scope) => {
         const saved = await saveSettings(ctx, `scope ${scope}`, { scope });
         const routes = await mon(ctx, `routes under ${scope}`, "/routes/list");
@@ -65,7 +65,7 @@ export const journeys = guarded([
         check("modules: no fixture route, the installed modules' routes", module.projectRoutes === 0 && module.moduleRoutes > 100, module.moduleRoutes),
         check("modules: no fixture request is logged", !module.logged.includes("/fx/ok"), module.logged),
         same("all: both", [all.projectRoutes + all.moduleRoutes, all.projectRoutes], [own.projectRoutes + own.moduleRoutes + module.moduleRoutes, 17]),
-        check("all: the project's and the module's requests are logged", all.logged.includes("/fx/ok") && all.logged.includes("/api/onboarding/informations"), all.logged),
+        check("all: the project's and the module's requests are logged", all.logged.includes("/fx/ok") && all.logged.includes("/api/files/metadata"), all.logged),
       ]);
       const tab = await ctx.tab("admin");
       await tab.signIn("admin");

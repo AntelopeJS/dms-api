@@ -9,10 +9,11 @@ export const comparisonAndSnippets = [
   {
     id: "a-route-from-an-installed-module-names-its-module",
     title: "under All routes a route registered by an installed module opens with its controller and the module that registered it where the project's routes read Project code, and the project's route still reads Project code",
-    entryPoint: "/modules/api/routes?route=GET /api/onboarding/informations",
+    entryPoint: "/modules/api/routes?route=GET /api/files/metadata",
     async run(/** @type {Ctx} */ ctx) {
       await saveSettings(ctx, "watch all routes", { scope: "all" });
-      const detailOf = await mon(ctx, "the module route", `/routes/detail?${named("GET /api/onboarding/informations")}`);
+      await traffic(ctx, "a call to the module route", [{ path: "/api/files/metadata", count: 1 }]);
+      const detailOf = await mon(ctx, "the module route", `/routes/detail?${named("GET /api/files/metadata")}`);
       const own = await mon(ctx, "the project route", `/routes/detail?${named("GET /fx/ok")}`);
       await ctx.verify("the API", [
         same("the module route is not the project's", [pick(detailOf.body, "own"), pick(own.body, "own")], [false, true]),
@@ -20,8 +21,8 @@ export const comparisonAndSnippets = [
       ]);
       const tab = await ctx.tab("admin");
       await tab.signIn("admin");
-      await openPage(tab, `/modules/api/routes?${named("GET /api/onboarding/informations")}`);
-      await ctx.verify("the header of the module route", [tab.shows(/PublicOnboardingController\.getInformations\s+Auth unknown\s+Module dms\s+First seen/), tab.shows(/Project code/, { not: true, timeoutMs: 2000 })]);
+      await openPage(tab, `/modules/api/routes?${named("GET /api/files/metadata")}`);
+      await ctx.verify("the header of the module route", [tab.shows(/FilesController\.getMetadata\s+Signed-in users\s+Module dms\s+First seen/), tab.shows(/Project code/, { not: true, timeoutMs: 2000 })]);
       await openPage(tab, `/modules/api/routes?${named("GET /fx/ok")}`);
       await ctx.verify("the header of the project route", [tab.shows(/FixtureController\.ok\s+Auth unknown\s+Project code/), tab.shows(/Module dms/, { not: true, timeoutMs: 2000 })]);
     },

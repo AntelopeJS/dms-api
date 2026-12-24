@@ -45,14 +45,14 @@ export const journeys = guarded([
     async run(/** @type {Ctx} */ ctx) {
       await saveSettings(ctx, "watch every route", { scope: "all" });
       await traffic(ctx, "a project request", [{ path: "/fx/ok", count: 1 }]);
-      await ctx.api("a module request", { method: "GET", path: "/api/onboarding/informations", as: "anon" });
+      await ctx.api("a module request", { method: "GET", path: "/api/files/metadata", as: "anon" });
       const token = text((await mon(ctx, "ask a token", "/tester/source")).body, "value");
-      await raw(ctx, "a module request the Tester sent", { path: "/api/onboarding/informations?from=tester", headers: { [TESTER_HEADER]: token } });
+      await raw(ctx, "a module request the Tester sent", { path: "/api/files/metadata?from=tester", headers: { [TESTER_HEADER]: token } });
       const logs = await settled(ctx, "the three requests are logged", "/logs?limit=50", (body) => list(body, "results").length === 3);
       const rows = list(logs.body, "results");
       const idOf = (/** @type {(row: Row) => boolean} */ match) => text(rows.find(match), "_id");
       const projectId = idOf((row) => text(row, "path") === "/fx/ok");
-      const moduleId = idOf((row) => text(row, "path") === "/api/onboarding/informations" && text(row, "source") !== "tester");
+      const moduleId = idOf((row) => text(row, "path") === "/api/files/metadata" && text(row, "source") !== "tester");
       const sentId = idOf((row) => text(row, "source") === "tester");
       await ctx.verify("the three requests", [check("each has an id", [projectId, moduleId, sentId].every((id) => id !== ""), { projectId, moduleId, sentId })]);
       await saveSettings(ctx, "watch the project's routes only", { scope: "own" });
