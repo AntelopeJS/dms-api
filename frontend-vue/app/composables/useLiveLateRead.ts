@@ -3,12 +3,8 @@ import { onMounted, onScopeDispose, watch } from 'vue'
 const MS_PER_SECOND = 1_000
 const MS_PER_DAY = 86_400_000
 
-/**
- * How long after the live feed told a request the page's blocks may still miss
- * it: the event store returns it within a few seconds, and the server may answer
- * with figures it read up to 5 seconds before.
- */
-const READABLE_MS = 10_000
+/** How long the event store may take to return a request the live feed told. */
+const READABLE_MS = 5_000
 
 /** The page's `live` option (`liveMode()`, server side): seconds between two reads. */
 export interface LiveRates {
@@ -21,6 +17,10 @@ export interface LiveRates {
  * told, or one sent just before the page opened, is surely readable. The feed
  * tells each request once: a paused page counts every message as a new
  * request, one that would only ask for a read included.
+ *
+ * It waits one interval of the page. The figures of the Overview and of the
+ * Routes may be up to 5 seconds old when the server answers, and their pages are
+ * read at most every 10 and 15 seconds. The request list is read from the store.
  *
  * The read waits until no block has to wait for its turn: the DMS counts a read
  * that still waits when the page pauses as a missed request. It is owed while
@@ -60,7 +60,7 @@ export function useLiveLateRead(topic: string, rates: LiveRates) {
   }
 
   function oweRead() {
-    readableAt = Date.now() + READABLE_MS
+    readableAt = Date.now() + Math.max(READABLE_MS, intervalMs())
     readOnceReadable()
   }
 
