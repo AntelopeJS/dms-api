@@ -73,7 +73,7 @@ const LOGS = {
     rawPath: "/nope/jane.doe%2Bapi%40example.com",
   },
   "long-url-cut-inside-the-email": {
-    uri: resolveRequestRoute("GET", LONG_PATH).uri,
+    uri: resolveRequestRoute("GET", LONG_PATH, undefined).uri,
     rawPath: LONG_PATH,
   },
   "request-header": {

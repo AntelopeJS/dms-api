@@ -4,7 +4,11 @@ import {
   ServerResponse,
 } from "node:http";
 import { Socket } from "node:net";
-import { HTTPResult, type RequestContext } from "@antelopejs/interface-api";
+import {
+  HTTPResult,
+  type RegisteredRouteHandler,
+  type RequestContext,
+} from "@antelopejs/interface-api";
 import { RequestLogCapture } from "@/services/request-log/capture";
 
 /** A GET to `path` answered with `status`, as the API hands it to its middlewares. */
@@ -28,6 +32,8 @@ export function answered(path: string, status: number): void {
 interface Sent {
   headers?: IncomingHttpHeaders;
   body?: Promise<Buffer>;
+  /** The route the API selected for the request. */
+  matchedRoute?: RegisteredRouteHandler;
 }
 
 /**
@@ -38,9 +44,9 @@ interface Sent {
  */
 export function received(
   path: string,
-  { headers = {}, body }: Sent = {},
+  { headers = {}, body, matchedRoute }: Sent = {},
 ): (response?: HTTPResult) => void {
-  const context = { ...exchange(path, 200), body };
+  const context = { ...exchange(path, 200), body, matchedRoute };
   Object.assign(context.rawRequest.headers, headers);
   const capture = new RequestLogCapture();
   capture.start(context);
