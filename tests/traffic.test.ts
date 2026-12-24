@@ -4,6 +4,7 @@ import type {
   RequestLogSample,
 } from "@/db/models/request_log.model";
 import { clearAggregateCache } from "@/services/aggregate-cache";
+import { routeErrorGroups } from "@/services/route-errors";
 import { evaluateRoutes } from "@/services/route-health";
 import {
   emptyHistogram,
@@ -291,6 +292,31 @@ describe("the last day, as the clock moves", () => {
     vi.setSystemTime(start + 10_000);
     getAll.mockClear();
     expect(await week()).toBe(before + 1);
+    expect(getAll.mock.calls).toEqual([[startOfDay(start)]]);
+  });
+});
+
+describe("the past days of statistics", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("stay in memory while the figures of many other routes come and go", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const start = pinnedNow(new Date("2026-10-10T12:00:02.000Z")).getTime();
+    vi.setSystemTime(start);
+    const { models: m } = models(history(start));
+    const getAll = vi.spyOn(m.stats, "getAll");
+    const week = () => presetRange("last-7-days", pinnedNow());
+    await loadTraffic(m, week(), "day", null);
+
+    const logs = { errorGroups: () => Promise.resolve([]) };
+    for (let index = 0; index < 100; index += 1) {
+      const route = { method: "GET", path: `/other/${index}` };
+      await routeErrorGroups({ logs }, route, week());
+    }
+    vi.setSystemTime(start + 10_000);
+    getAll.mockClear();
+    await loadTraffic(m, week(), "day", null);
+
     expect(getAll.mock.calls).toEqual([[startOfDay(start)]]);
   });
 });
