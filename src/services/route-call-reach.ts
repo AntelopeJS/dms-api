@@ -8,7 +8,6 @@ import {
   DMS_CONSOLE_PATHS,
   dmsModuleOf,
   type HandlerOwner,
-  isDmsConsoleCall,
   isInternalTraffic,
 } from "./request-log/capture";
 
@@ -17,8 +16,8 @@ const AUTOMATION_API_PREFIX = "/api/automation";
 
 /**
  * The DMS's account and onboarding endpoints: sign-in, password, two
- * factor, sessions, workspace switch. Refused on the DMS's own handlers, and
- * on any handler whose module is unknown.
+ * factor, sessions, workspace switch. Refused on any handler whose module is
+ * unknown.
  */
 const DMS_ACCOUNT_PATH_PREFIXES: readonly string[] = [
   "/api/auth",
@@ -40,10 +39,10 @@ function isAlwaysRefusedPath(path: string): boolean {
 }
 
 /**
- * Whether a handler is one a procedure may not reach: the console's, the
- * DMS's own console, account and onboarding endpoints, page layouts, the
- * automation API. A handler under a DMS prefix whose module is unknown is
- * refused too: it cannot be told from the DMS's.
+ * Whether a handler is one a procedure may not reach: the console's, any the
+ * DMS registers, page layouts, the automation API. When the modules cannot be
+ * told apart, a handler under a path of the DMS's console, account or
+ * onboarding endpoints is refused.
  */
 export function isRefusedHandler(
   handler: HandlerOwner,
@@ -52,14 +51,13 @@ export function isRefusedHandler(
   const path = normalizeRoutePath(handler.location);
   if (isAlwaysRefusedPath(path) || isInternalTraffic(path, handler.location))
     return true;
-  if (isDmsConsoleCall(handler, handlers)) return true;
-  const dmsPrefix =
+  const dms = dmsModuleOf(handlers());
+  if (handler.module && dms) return handler.module === dms;
+  return (
     DMS_CONSOLE_PATHS.includes(path) ||
     under(path, DMS_CONSOLE_PATH_PREFIXES) ||
-    under(path, DMS_ACCOUNT_PATH_PREFIXES);
-  if (!dmsPrefix) return false;
-  const dms = dmsModuleOf(handlers());
-  return !handler.module || !dms || handler.module === dms;
+    under(path, DMS_ACCOUNT_PATH_PREFIXES)
+  );
 }
 
 /**

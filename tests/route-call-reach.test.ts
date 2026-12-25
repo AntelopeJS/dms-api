@@ -7,6 +7,7 @@ import {
   readCapped,
 } from "@/services/route-call";
 import {
+  isRefusedHandler,
   patternMatches,
   reachesRefusedRoute,
 } from "@/services/route-call-reach";
@@ -97,6 +98,24 @@ describe("routes a procedure may not name", () => {
       expect(() => callableRoute(ref), ref).toThrow(/internal route/);
     }
     expect(callableRoute("GET /api/me").ref).toBe("GET /api/me");
+  });
+
+  it("refuses every route the DMS registers, wherever it lives, and no other module's beside it", () => {
+    const owned = (location: string, module: string, id: number) => ({
+      id: String(id),
+      handler: { ...routeHandler("post", location), module },
+    });
+    const registered = [
+      owned("/dms/permissions", "dms", 1),
+      owned("/api/files/presign", "dms", 2),
+      owned("/api/files/scan", "app", 3),
+    ];
+    const handlers = registered.map(({ handler }) => handler);
+    expect(
+      handlers.map((handler) => isRefusedHandler(handler, () => handlers)),
+    ).toEqual([true, true, false]);
+    expect(reachesRefusedRoute("/api/files/presign", registered)).toBe(true);
+    expect(reachesRefusedRoute("/api/files/scan", registered)).toBe(false);
   });
 
   it("refuses a route it cannot fill: a composite or a catch-all segment", () => {

@@ -79,8 +79,8 @@ function refuseInternal(method: string, path: string): never {
 
 /**
  * The registered handler a ref names, when a procedure may call it: not the
- * console's endpoints, not the DMS's own console, account or onboarding
- * endpoints, not a page layout, not the automation API. Anything else fails
+ * console's endpoints, not one the DMS registers, not a page layout, not the
+ * automation API. Anything else fails
  * the step. The filled path is checked again by {@link prepareRouteCall}.
  */
 export function callableRoute(ref: string) {
