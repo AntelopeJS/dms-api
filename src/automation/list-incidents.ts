@@ -6,6 +6,7 @@ import { logsLink } from "@/services/links";
 import { scopeRouteKey } from "@/services/scope";
 import { loadErrorSamples } from "@/services/traffic";
 import {
+  clampRange,
   horizonOf,
   pinnedNow,
   presetRange,
@@ -62,7 +63,7 @@ const SERVER_ERROR = 500;
 /**
  * The range a read covers: `since` to `until` (now by default) when `since`
  * is given, else the period up to now; never further back than the logs
- * are kept.
+ * are kept, nor past now.
  */
 export function readRange(
   input: { period?: WindowPreset; since?: string; until?: string },
@@ -74,11 +75,7 @@ export function readRange(
   const range = since
     ? { from: since, to: until }
     : presetRange(input.period ?? fallback, now);
-  const horizon = horizonOf("minute", now);
-  return {
-    from: range.from < horizon ? horizon : range.from,
-    to: range.to,
-  };
+  return clampRange(range, horizonOf("minute", now), now);
 }
 
 export function incidentOutput(incident: Incident): IncidentOutput {

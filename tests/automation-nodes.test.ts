@@ -1,5 +1,7 @@
+import { ImplementInterface } from "@antelopejs/interface-core";
+import { RunQuery } from "@antelopejs/interface-database/query";
 import { internal } from "@antelopejs/interface-dms-automation";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   API_ACTIONS,
   API_DATA_NODES,
@@ -11,9 +13,12 @@ import {
 import { healthOutput } from "@/automation/health-output";
 import { requestSummary, truncateMessage } from "@/automation/outputs";
 import { requestLogFilters } from "@/automation/query-request-logs";
+import { routeUnhealthyTrigger } from "@/automation/route-unhealthy";
 import type { RequestLogSummaryRow } from "@/db/models/request_log.model";
 import { queryRequestSummariesScoped } from "@/services/request-log/read";
 import type { HealthPayload } from "@/services/overview";
+import { MS_PER_HOUR, MS_PER_MINUTE } from "@/types";
+import { serveTable } from "./helpers/database";
 
 const WRITES = new Set(["api.call-route"]);
 
@@ -45,6 +50,37 @@ async function registeredDuring(
     for (const [proxy, lease] of leases) proxy.detach(lease);
   }
 }
+
+describe("api.route-unhealthy", () => {
+  it("polls once an hour at most, however long the interval it is given", async () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    await serveTable("api_settings");
+    let polls = 0;
+    ImplementInterface(
+      { RunQuery },
+      {
+        RunQuery: () => {
+          polls += 1;
+          return Promise.reject(new Error("the database stopped"));
+        },
+      },
+    );
+    const handle = await routeUnhealthyTrigger.activate(
+      { intervalSeconds: 2_147_484 },
+      () => undefined,
+    );
+    await vi.advanceTimersByTimeAsync(MS_PER_MINUTE);
+    expect(polls).toBe(1);
+    await vi.advanceTimersByTimeAsync(MS_PER_HOUR - MS_PER_MINUTE - 1);
+    expect(polls).toBe(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(polls).toBe(2);
+    await routeUnhealthyTrigger.deactivate(handle);
+  });
+});
 
 describe("the registration", () => {
   it("declares every node once in start() and withdraws each in stop()", async () => {

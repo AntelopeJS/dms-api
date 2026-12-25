@@ -49,8 +49,7 @@ export function isWindowPreset(value: unknown): value is WindowPreset {
  * What a request says about its window, as the DMS period scope sends it to
  * a chart, a card or a source table: `preset`, `from` / `to` (its own reading
  * of the preset), `comparison` and `compareFrom` / `compareTo`. A preset we
- * know wins over its range, rolling up to now; a custom range is taken as
- * given.
+ * know wins over its range, rolling up to now.
  */
 export interface WindowQuery {
   preset?: string;
@@ -189,6 +188,16 @@ function orderedRange(from: Date, to: Date): TimeRange {
   return from < to ? { from, to } : { from: to, to: from };
 }
 
+/** `range` held within `[oldest, now]`; empty when it lies wholly outside. */
+export function clampRange(
+  range: TimeRange,
+  oldest: Date,
+  now: Date,
+): TimeRange {
+  const clamp = (at: Date) => (at < oldest ? oldest : at > now ? now : at);
+  return { from: clamp(range.from), to: clamp(range.to) };
+}
+
 /**
  * The range a query names before any clamp: its preset up to `now`, else its
  * custom `from` / `to`, else the `fallback` preset.
@@ -221,25 +230,31 @@ function comparisonOf(query: WindowQuery): WindowComparison {
 /**
  * The range `range` is compared with, computed here rather than read from
  * `compareFrom` / `compareTo` (but for a custom comparison): the window rolls
- * up to our own pinned now, the selector's bounds to the browser's clock.
+ * up to our own pinned now, the selector's bounds to the browser's clock. A
+ * custom comparison ends at `now`, and is cut to the length of `range`: its
+ * buckets are laid on the window's one by one.
  */
 function comparisonRange(
   comparison: Exclude<WindowComparison, "none">,
   query: WindowQuery,
   range: TimeRange,
+  now: Date,
 ): TimeRange {
   const compareFrom = parseDate(query.compareFrom);
   const compareTo = parseDate(query.compareTo);
-  if (comparison === "custom" && compareFrom && compareTo) {
-    return orderedRange(compareFrom, compareTo);
-  }
   const span = range.to.getTime() - range.from.getTime();
+  if (comparison === "custom" && compareFrom && compareTo) {
+    const { from, to } = orderedRange(compareFrom, compareTo);
+    const start = Math.min(from.getTime(), now.getTime());
+    const end = Math.min(to.getTime(), now.getTime(), start + span);
+    return { from: new Date(start), to: new Date(end) };
+  }
   return { from: new Date(range.from.getTime() - span), to: range.from };
 }
 
 /**
- * The window a request names, clamped to what is still stored. Without any
- * window parameter, the `fallback` preset.
+ * The window a request names, clamped to what is still stored and to now.
+ * Without any window parameter, the `fallback` preset.
  */
 export function resolveWindow(
   query: WindowQuery,
@@ -253,13 +268,13 @@ export function resolveWindow(
     : customRange
       ? null
       : fallback;
-  const range = currentRange(query, preset, fallback, pinned);
-  const granularity = granularityOf(range);
+  const asked = currentRange(query, preset, fallback, pinned);
+  const granularity = granularityOf({
+    from: asked.from,
+    to: asked.to > pinned ? pinned : asked.to,
+  });
   const horizon = horizonOf(granularity, pinned);
-  const clamped: TimeRange = {
-    from: range.from < horizon ? horizon : range.from,
-    to: range.to,
-  };
+  const clamped = clampRange(asked, horizon, pinned);
   const comparison = comparisonOf(query);
   if (comparison === "none") {
     return {
@@ -271,7 +286,7 @@ export function resolveWindow(
       previousAvailable: false,
     };
   }
-  const previous = comparisonRange(comparison, query, clamped);
+  const previous = comparisonRange(comparison, query, clamped, pinned);
   const previousAvailable = previous.from >= horizon;
   return {
     ...clamped,

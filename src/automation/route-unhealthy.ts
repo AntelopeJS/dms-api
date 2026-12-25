@@ -6,7 +6,12 @@ import {
   type WatchListItem,
 } from "@/services/statistics-aggregate";
 import { fieldHint, fieldTitle, nodeText, titledProperties } from "./i18n";
-import { pollMinute } from "./outputs";
+import {
+  INTERVAL_CONFIG,
+  POLL_BOUNDS,
+  pollIntervalMs,
+  pollMinute,
+} from "./outputs";
 import { activeScopeKeys } from "./scope";
 
 type Flag = WatchListItem["flag"];
@@ -28,8 +33,6 @@ interface RouteUnhealthyHandle {
 }
 
 const NODE = "routeUnhealthy";
-const DEFAULT_INTERVAL_SECONDS = 60;
-const MIN_INTERVAL_SECONDS = 10;
 const DEFAULT_FLAGS: Flag[] = ["broken", "slow"];
 
 export const routeUnhealthyTrigger: TriggerType<
@@ -45,11 +48,7 @@ export const routeUnhealthyTrigger: TriggerType<
   configSchema: {
     type: "object",
     properties: titledProperties({
-      intervalSeconds: {
-        type: "number",
-        default: DEFAULT_INTERVAL_SECONDS,
-        minimum: MIN_INTERVAL_SECONDS,
-      },
+      intervalSeconds: INTERVAL_CONFIG,
       flags: {
         type: "array",
         title: fieldTitle(NODE, "flags"),
@@ -84,11 +83,6 @@ export const routeUnhealthyTrigger: TriggerType<
    * forgotten, so a relapse fires. A failing poll never kills the interval.
    */
   async activate(config, emit) {
-    const intervalMs =
-      Math.max(
-        config.intervalSeconds ?? DEFAULT_INTERVAL_SECONDS,
-        MIN_INTERVAL_SECONDS,
-      ) * 1000;
     const monitored = new Set<Flag>(
       config.flags?.length ? config.flags : DEFAULT_FLAGS,
     );
@@ -140,7 +134,10 @@ export const routeUnhealthyTrigger: TriggerType<
     };
 
     void poll();
-    handle.timer = setInterval(() => void poll(), intervalMs);
+    handle.timer = setInterval(
+      () => void poll(),
+      pollIntervalMs(config.intervalSeconds, POLL_BOUNDS),
+    );
     return handle;
   },
   async deactivate(handle) {

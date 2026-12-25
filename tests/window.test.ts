@@ -120,6 +120,70 @@ describe("resolveWindow", () => {
   });
 });
 
+describe("resolveWindow bounds", () => {
+  const FAR = "+275760-01-01T00:00:00.000Z";
+
+  it("ends a custom range at now, and picks its bucket size from what is left", () => {
+    const window = resolveWindow(
+      { from: "2026-10-06T15:00:00.000Z", to: FAR },
+      "last-7-days",
+      NOW,
+    );
+    expect(window.to).toEqual(PINNED);
+    expect(window.granularity).toBe("hour");
+    expect(bucketStarts(window, window.granularity)).toHaveLength(24);
+  });
+
+  it("covers nothing with a range wholly in the future", () => {
+    const window = resolveWindow(
+      { from: "2027-01-01T00:00:00.000Z", to: FAR },
+      "last-7-days",
+      NOW,
+    );
+    expect([window.from, window.to]).toEqual([PINNED, PINNED]);
+  });
+
+  it("covers nothing with a range wholly past the retention", () => {
+    const window = resolveWindow(
+      { from: "2019-01-01T00:00:00.000Z", to: "2020-01-01T00:00:00.000Z" },
+      "last-7-days",
+      NOW,
+    );
+    expect(window.to).toEqual(window.from);
+  });
+
+  it("holds a custom comparison to the length of the window it is drawn over", () => {
+    const window = resolveWindow(
+      {
+        preset: "last-hour",
+        comparison: "custom",
+        compareFrom: "2026-09-20T15:00:00.000Z",
+        compareTo: "2026-10-07T14:00:00.000Z",
+      },
+      "last-24h",
+      NOW,
+    );
+    expect(window.granularity).toBe("minute");
+    expect(window.previous).toEqual({
+      from: new Date("2026-09-20T15:00:00.000Z"),
+      to: new Date("2026-09-20T16:00:00.000Z"),
+    });
+  });
+
+  it("ends a custom comparison at now, and keeps one shorter than the window", () => {
+    const compare = (compareFrom: string, compareTo: string) =>
+      resolveWindow(
+        { preset: "last-24h", comparison: "custom", compareFrom, compareTo },
+        "last-24h",
+        NOW,
+      ).previous;
+    expect(compare("2026-10-07T12:00:00.000Z", FAR)?.to).toEqual(PINNED);
+    expect(
+      compare("2026-10-01T00:00:00.000Z", "2026-10-01T02:00:00.000Z")?.to,
+    ).toEqual(new Date("2026-10-01T02:00:00.000Z"));
+  });
+});
+
 describe("resolveWindow comparisons", () => {
   it("compares with nothing when the query names no comparison it offers", () => {
     for (const comparison of [undefined, "soon", "previous-year", "custom"]) {
