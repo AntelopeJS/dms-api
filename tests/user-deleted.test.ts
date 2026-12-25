@@ -25,7 +25,7 @@ import {
 import { startErasures, stopErasures } from "@/services/request-log/erasure";
 import { getRouteDetail } from "@/services/route-catalog";
 import { forgetRecentScan, type SampleSource } from "@/services/traffic";
-import { MS_PER_HOUR, MS_PER_MINUTE } from "@/types";
+import { INSTANCE_SYNC_MS, MS_PER_HOUR, MS_PER_MINUTE } from "@/types";
 import { received } from "./helpers/capture";
 import { serveTable } from "./helpers/database";
 import { serveEvents } from "./helpers/events";
@@ -377,6 +377,14 @@ it("names a deleted member in no example of a route opened just before the erasu
   unregisterRoutes();
 });
 
+/** Loses every message between instances. */
+function loseMessages(): void {
+  ImplementInterface(
+    { PublishMessage },
+    { PublishMessage: () => Promise.reject(new Error("the broker stopped")) },
+  );
+}
+
 /** Carries the messages between instances, and returns those it carried. */
 function serveMessages(): RealtimeMessage[] {
   const carried: RealtimeMessage[] = [];
@@ -414,16 +422,15 @@ function serveMessages(): RealtimeMessage[] {
   return carried;
 }
 
-it("has the other instances drop the errors they read, without telling them who was deleted", async () => {
-  const carried = serveMessages();
-  serveEvents([]);
+/** Another instance on the same stores, and its journal of incidents as text. */
+async function startOtherInstance() {
   vi.resetModules();
   const other = {
     ...(await import("@/db")),
     ...(await import("@/services/request-log/erasure")),
     ...(await import("@/services/activity")),
   };
-  const otherJournal = async () =>
+  const journal = async () =>
     JSON.stringify(
       await other.getActivity(
         {
@@ -434,12 +441,56 @@ it("has the other instances drop the errors they read, without telling them who 
       ),
     );
   other.startErasures();
+  return {
+    journal,
+    stop: other.stopErasures,
+    erasures: other.MemberErasureModel.prototype,
+  };
+}
+
+it("has the other instances drop the errors they read, without telling them who was deleted", async () => {
+  const carried = serveMessages();
+  serveEvents([]);
+  const other = await startOtherInstance();
   await requestLogs.append(failed(5));
-  expect(await otherJournal()).toContain(MEMBER.userId);
+  expect(await other.journal()).toContain(MEMBER.userId);
 
   await onUserDeleted(MEMBER);
 
-  expect(await otherJournal()).not.toContain(MEMBER.userId);
+  expect(await other.journal()).not.toContain(MEMBER.userId);
   expect(JSON.stringify(carried)).not.toMatch(/user-42|jane/);
-  other.stopErasures();
+  other.stop();
+});
+
+it("has the other instances drop them within a minute when no message reaches them", async () => {
+  loseMessages();
+  serveEvents([]);
+  const other = await startOtherInstance();
+  await requestLogs.append(failed(5));
+  expect(await other.journal()).toContain(MEMBER.userId);
+
+  await onUserDeleted(MEMBER);
+  await vi.advanceTimersByTimeAsync(MS_PER_MINUTE);
+
+  expect(await other.journal()).not.toContain(MEMBER.userId);
+  other.stop();
+});
+
+it("has another instance drop them when it could not read the erasure while it lasted", async () => {
+  loseMessages();
+  serveEvents([]);
+  const other = await startOtherInstance();
+  await requestLogs.append(failed(5));
+  expect(await other.journal()).toContain(MEMBER.userId);
+  const reads = vi
+    .spyOn(other.erasures, "getAll")
+    .mockRejectedValue(new Error("the database stopped"));
+
+  await onUserDeleted(MEMBER);
+  await vi.advanceTimersByTimeAsync(MS_PER_MINUTE);
+  reads.mockRestore();
+  await vi.advanceTimersByTimeAsync(INSTANCE_SYNC_MS);
+
+  expect(await other.journal()).not.toContain(MEMBER.userId);
+  other.stop();
 });

@@ -33,6 +33,13 @@ export const REQUEST_LOG_RETENTION_MS = 2_592_000_000;
  */
 export const LATE_LOG_MS = 30_000;
 
+/**
+ * How often an instance reads what another one may have changed: the saved
+ * settings and the erasures under way. Under {@link LATE_LOG_MS}, how long an
+ * erasure stays recorded at least, so each instance sees every one.
+ */
+export const INSTANCE_SYNC_MS = 10_000;
+
 /** Threshold in milliseconds to consider a request as slow (1 second) */
 export const SLOW_REQUEST_THRESHOLD_MS = 1000;
 

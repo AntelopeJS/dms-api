@@ -27,8 +27,10 @@ import { registerLiveTopics } from "./realtime";
 import {
   loadSettings,
   startBackgroundWork,
+  startSettingsSync,
   startStatisticsCopy,
   stopBackgroundWork,
+  stopSettingsSync,
   stopStatisticsCopy,
   syncRoutes,
 } from "./services";
@@ -100,18 +102,21 @@ export async function construct(config?: Partial<DmsApiConfig>): Promise<void> {
 }
 
 /**
- * Binds the schema, loads the settings, syncs the routes table, starts the copy
+ * Binds the schema, loads the settings and keeps them in step with the other
+ * instances, syncs the routes table, starts the copy
  * of the old statistics, takes up the erasures a stop cut, registers the
  * automation nodes, and has the live mode of the monitoring pages hear of new
  * requests. The event store applies the retentions.
  */
 export async function start(): Promise<void> {
   await RegisterSchema(SCHEMA_NAME);
-  await loadSettings(GetModel(ApiSettingsModel));
+  const settingsModel = GetModel(ApiSettingsModel);
+  await loadSettings(settingsModel);
   const routesModel = GetModel(RouteModel);
   await syncRoutes(routesModel, getRegisteredRoutes());
 
   startBackgroundWork();
+  startSettingsSync(settingsModel);
   startStatisticsCopy(routesModel);
   startErasures();
 
@@ -129,6 +134,7 @@ export async function stop(): Promise<void> {
   stopBackgroundWork();
   UnregisterHook(Hook.USER_DELETED, onUserDeleted);
   await unregisterAutomationNodes();
+  stopSettingsSync();
   stopStatisticsCopy();
   await drainCaptures();
   stopErasures();

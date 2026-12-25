@@ -5,9 +5,8 @@ import { getActiveScope, loadSettings } from "@/services/settings";
 
 /**
  * Reads the saved settings again. A node can run on an instance other than
- * the one the Settings page saved on, which keeps the scope and the
- * overrides it loaded at start: every poll and every action reads them
- * first.
+ * the one the Settings page saved on, which applies the saved values seconds
+ * later: every poll and every action reads them first.
  */
 export async function refreshSettings(): Promise<void> {
   await loadSettings(GetModel(ApiSettingsModel));
