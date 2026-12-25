@@ -422,7 +422,7 @@
       "truncated": "truncated",
       "redacted": "{count} value redacted: values under keys that look like secrets, and payment card numbers wherever they appear, are never stored. | {count} values redacted: values under keys that look like secrets, and payment card numbers wherever they appear, are never stored.",
       "redacted_query": "{count} query value redacted: parameters that look like secrets, and payment card numbers, are never stored. | {count} query values redacted: parameters that look like secrets, and payment card numbers, are never stored.",
-      "redacted_headers": "Left out because their name looks like a secret: {names}.",
+      "redacted_headers": "Left out because they carry a secret: {names}.",
       "invalid_title": "This link names no request",
       "invalid_description": "The address does not hold a valid request id. Check the link you followed.",
       "not_found_title": "This request is no longer stored",
@@ -851,7 +851,7 @@
         "invalid_header": "Not a header name: use letters, digits and dashes.",
         "sensitive_header": "Never stored, for your security",
         "redacted": "Always redacted",
-        "redacted_description": "Values under keys that match these words are replaced before storage, in bodies and query strings.",
+        "redacted_description": "Values under keys that match these words are replaced before storage, in bodies, query strings, path parameters and links.",
         "redacted_hint": "Example: “portal_token”: “abc” is stored as [REDACTED].",
         "always": "Not editable"
       },

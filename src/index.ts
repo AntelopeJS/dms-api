@@ -4,6 +4,7 @@ import { drainCaptures } from "./services/request-log/capture";
 import "./pages";
 
 import { getRegisteredRoutes } from "@antelopejs/interface-api";
+import { Logging } from "@antelopejs/interface-core/logging";
 import {
   GetModel,
   RegisterSchema,
@@ -58,18 +59,42 @@ export async function onUserDeleted({
 }
 
 /**
+ * Takes the headers that carry a credential out of the captured ones, and
+ * names them in one warning.
+ */
+function dropCredentialHeaders(): void {
+  const config = getBaseConfig();
+  const dropped = new Set<string>();
+  const requestLogCaptureHeaders = config.requestLogCaptureHeaders.filter(
+    (header) => {
+      const name = header.trim().toLowerCase();
+      if (!isSensitiveHeader(name)) return true;
+      dropped.add(name);
+      return false;
+    },
+  );
+  if (!dropped.size) return;
+  setConfig({ ...config, requestLogCaptureHeaders });
+  Logging.Warn(
+    `[dms-api] requestLogCaptureHeaders: not captured, as they carry a credential: ${[...dropped].join(", ")}`,
+  );
+}
+
+/**
  * Applies the module configuration, and refuses at start a value the
- * Settings form could not save back.
+ * Settings form could not save back, except a captured header that carries a
+ * credential, which is left out of the capture.
  */
 export async function construct(config?: Partial<DmsApiConfig>): Promise<void> {
   setConfig(config);
   const errors = [
-    ...configErrors(getBaseConfig(), isSensitiveHeader),
+    ...configErrors(getBaseConfig()),
     ...automationConfigErrors(getBaseConfig()),
   ];
   if (errors.length) {
     throw new Error(`[dms-api] invalid configuration: ${errors.join("; ")}`);
   }
+  dropCredentialHeaders();
 
   await AddFrontendModule(frontendModule());
 }

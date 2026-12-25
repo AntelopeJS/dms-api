@@ -12,14 +12,16 @@ import { HTTP_STATUS_OK } from "@/types/constants";
 import { type BodyValue, NO_BODY, parseBody } from "./body";
 import {
   isSensitiveHeader,
+  redactHeaderValue,
   redactSearchParams,
   sanitizeBody,
 } from "./redaction";
 
 /**
- * The allow-listed headers, lower-cased. Allow-listed names that look like a
- * secret are never stored; they are added to `dropped` when given, so the
- * console can say which headers it left out.
+ * The allow-listed headers, lower-cased, the links in them redacted.
+ * Allow-listed names that hold a secret (see {@link isSensitiveHeader}) are
+ * never stored; they are added to `dropped` when given, so the console can say
+ * which headers it left out.
  */
 export function pickHeaders(
   headers: IncomingHttpHeaders | Record<string, string | string[] | undefined>,
@@ -35,7 +37,9 @@ export function pickHeaders(
       dropped?.push(name.toLowerCase());
       continue;
     }
-    out[name.toLowerCase()] = Array.isArray(value) ? value.join(", ") : value;
+    out[name.toLowerCase()] = redactHeaderValue(
+      Array.isArray(value) ? value.join(", ") : value,
+    );
   }
   return out;
 }

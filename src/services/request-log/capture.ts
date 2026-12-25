@@ -34,6 +34,7 @@ import {
   markErasures,
   withoutMembersErasedSince,
 } from "./erasure";
+import { redactPath, redactSearchParams } from "./redaction";
 import {
   type CapturedBody,
   captureBody,
@@ -332,12 +333,13 @@ function assembleLogRecord(input: LogInputs) {
   const headers = context.rawRequest.headers;
   const thrown = context.error ? describeThrown(context.error) : undefined;
   const timestamp = new Date();
+  const stored = storedRoute(route);
   return {
     _id: randomUUID(),
     timestamp,
     method: route.method,
-    uri: route.uri,
-    rawPath: route.rawPath,
+    uri: stored.uri,
+    rawPath: stored.rawPath,
     statusCode: input.statusCode,
     responseTimeMs: input.responseTimeMs,
     error: thrown ?? responseError(input.statusCode, context.response),
@@ -348,7 +350,7 @@ function assembleLogRecord(input: LogInputs) {
     ...countedOn(input, timestamp),
     ip: clientIp(context),
     userAgent: headerValue(headers, "user-agent"),
-    pathParams: route.matched?.params ?? {},
+    pathParams: stored.pathParams,
     query: input.query.query,
     requestHeaders: request.headers,
     requestBody: request.body.body,
@@ -367,6 +369,30 @@ function assembleLogRecord(input: LogInputs) {
       headers: [...new Set(input.droppedHeaders)],
     },
   };
+}
+
+/**
+ * The route of a request as it is stored: the path parameters named like a
+ * secret and the card numbers are redacted, in `rawPath` as in `pathParams`.
+ */
+function storedRoute({ matched, uri, rawPath }: RequestRoute) {
+  if (!matched) {
+    const path = redactPath(rawPath);
+    return { uri: unmatchedUri(path), rawPath: path, pathParams: {} };
+  }
+  const pathParams = Object.fromEntries(
+    redactSearchParams(new URLSearchParams(matched.params)).value,
+  );
+  const names = matched.location.split("/").filter(Boolean).values();
+  const segments = rawPath.split("/").map((segment) => {
+    const part = segment ? names.next().value : undefined;
+    if (!part?.startsWith(":")) return segment;
+    const name = part.slice(1);
+    return pathParams[name] === matched.params[name]
+      ? segment
+      : pathParams[name];
+  });
+  return { uri, rawPath: redactPath(segments.join("/")), pathParams };
 }
 
 /**

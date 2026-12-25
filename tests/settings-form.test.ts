@@ -65,19 +65,16 @@ describe("the whole form body", () => {
 describe("configErrors", () => {
   it("accepts the module defaults", () => {
     const { scope: _scope, ...config } = settings;
-    expect(configErrors(config, neverSensitive)).toEqual([]);
+    expect(configErrors(config)).toEqual([]);
   });
 
   it("names what the form would refuse to save back", () => {
     const { scope: _scope, ...config } = settings;
-    const errors = configErrors(
-      {
-        ...config,
-        statisticsLifetime: 45 * MS_PER_DAY,
-        requestSlownessThreshold: 1001,
-      },
-      neverSensitive,
-    );
+    const errors = configErrors({
+      ...config,
+      statisticsLifetime: 45 * MS_PER_DAY,
+      requestSlownessThreshold: 1001,
+    });
     expect(errors).toHaveLength(2);
     expect(errors[0]).toMatch(/^statisticsLifetimeDays: /);
     expect(errors[1]).toMatch(/^requestSlownessThresholdMs: /);
@@ -87,10 +84,7 @@ describe("configErrors", () => {
     "names a request-log retention of %i ms, under the form's 1 day",
     (requestLogRetention) => {
       const { scope: _scope, ...config } = settings;
-      const errors = configErrors(
-        { ...config, requestLogRetention },
-        neverSensitive,
-      );
+      const errors = configErrors({ ...config, requestLogRetention });
       expect(errors).not.toEqual([]);
       expect(
         errors.every((error) => error.startsWith("requestLogRetentionDays: ")),
@@ -101,23 +95,8 @@ describe("configErrors", () => {
   it("accepts a request-log retention of 1 day", () => {
     const { scope: _scope, ...config } = settings;
     expect(
-      configErrors(
-        { ...config, requestLogRetention: MS_PER_DAY },
-        neverSensitive,
-      ),
+      configErrors({ ...config, requestLogRetention: MS_PER_DAY }),
     ).toEqual([]);
-  });
-
-  it("names a secret header set to be captured", () => {
-    const { scope: _scope, ...config } = settings;
-    expect(
-      configErrors(
-        { ...config, requestLogCaptureHeaders: ["authorization"] },
-        (name) => name === "authorization",
-      ),
-    ).toEqual([
-      `requestLogCaptureHeaders: ${SENSITIVE_HEADER_MESSAGE} (authorization)`,
-    ]);
   });
 });
 

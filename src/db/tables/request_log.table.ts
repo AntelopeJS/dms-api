@@ -60,7 +60,7 @@ export type RequestLogRedactions = {
   requestBody: number;
   /** Values replaced by `[REDACTED]` in the stored response body. */
   responseBody: number;
-  /** Allow-listed headers left out because their name looks like a secret. */
+  /** Allow-listed headers left out because they carry a secret. */
   headers: string[];
 };
 

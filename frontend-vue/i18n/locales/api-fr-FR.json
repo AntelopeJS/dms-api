@@ -422,7 +422,7 @@
       "truncated": "tronqué",
       "redacted": "{count} valeur masquée : les valeurs sous des clés qui ressemblent à des secrets, et les numéros de carte bancaire où qu'ils soient, ne sont jamais stockés. | {count} valeurs masquées : les valeurs sous des clés qui ressemblent à des secrets, et les numéros de carte bancaire où qu'ils soient, ne sont jamais stockés.",
       "redacted_query": "{count} paramètre de requête masqué : ceux qui ressemblent à des secrets, et les numéros de carte bancaire, ne sont jamais stockés. | {count} paramètres de requête masqués : ceux qui ressemblent à des secrets, et les numéros de carte bancaire, ne sont jamais stockés.",
-      "redacted_headers": "Écartés parce que leur nom ressemble à un secret : {names}.",
+      "redacted_headers": "Écartés parce qu'ils contiennent un secret : {names}.",
       "invalid_title": "Ce lien ne désigne aucune requête",
       "invalid_description": "L'adresse ne contient pas un ID de requête valide. Vérifiez le lien suivi.",
       "not_found_title": "Cette requête n'est plus conservée",
@@ -851,7 +851,7 @@
         "invalid_header": "Ce n'est pas un nom d'en-tête : utilisez des lettres, des chiffres et des tirets.",
         "sensitive_header": "Jamais stocké, pour votre sécurité",
         "redacted": "Toujours masqué",
-        "redacted_description": "Les valeurs sous des clés contenant ces mots sont remplacées avant stockage, dans les corps et les paramètres de requête.",
+        "redacted_description": "Les valeurs sous des clés contenant ces mots sont remplacées avant stockage, dans les corps, les paramètres de requête et de chemin, et les liens.",
         "redacted_hint": "Exemple : « portal_token » : « abc » est stocké comme [REDACTED].",
         "always": "Non modifiable"
       },

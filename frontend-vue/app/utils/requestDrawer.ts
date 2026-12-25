@@ -181,7 +181,7 @@ export interface Redactions {
   query: number
   requestBody: number
   responseBody: number
-  /** Allow-listed headers left out: their name looks like a secret. */
+  /** Allow-listed headers left out: they carry a secret. */
   headers: string[]
 }
 

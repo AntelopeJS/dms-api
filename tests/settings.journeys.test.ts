@@ -85,10 +85,6 @@ const REFUSED: { name: string; config: Fields }[] = [
     name: "requestLogRetention of 367 days",
     config: { requestLogRetention: 367 * DAY },
   },
-  {
-    name: "a secret header",
-    config: { requestLogCaptureHeaders: ["authorization"] },
-  },
 ];
 
 const thresholdsSchema = z.object({
@@ -223,6 +219,44 @@ async function assertTheModuleRefusesToStartWithAValueTheFormWouldRefuse(
   expect.soft(accepted.started, "the module starts").toBe(true);
 }
 
+async function assertTheModuleStartsWithoutTheCredentialHeadersOfItsCapture(
+  dms: Dms,
+): Promise<void> {
+  const { started, log } = await dms.startWith({
+    requestLogCaptureHeaders: [
+      "x-access-key",
+      "authorization",
+      "x-webhook-signature",
+    ],
+    automationCredentials: { ops: { headers: { "X-Access-Key": "k-ops" } } },
+  });
+  expect.soft(started, "the module starts").toBe(true);
+  expect
+    .soft(
+      log.split("\n").filter((line) => line.includes("not captured")),
+      "one warning names both headers",
+    )
+    .toEqual([expect.stringContaining("x-access-key, authorization")]);
+
+  const sent = await dms.sendAndRead({
+    path: "/fx/ok",
+    headers: {
+      "x-access-key": "k-ops",
+      authorization: "Bearer k-ops",
+      "x-webhook-signature": "sig-1",
+    },
+  });
+  expect
+    .soft(sent.log, "the other header is stored alone")
+    .toHaveProperty("requestHeaders", { "x-webhook-signature": "sig-1" });
+  expect
+    .soft(JSON.stringify(sent.log), "no credential is stored")
+    .not.toContain("k-ops");
+  expect
+    .soft((await dms.mon("/settings")).body, "the form shows what is captured")
+    .toMatchObject({ requestLogCaptureHeaders: ["x-webhook-signature"] });
+}
+
 async function assertALogRetentionOfNoDayIsRefusedAtStart(
   dms: Dms,
 ): Promise<void> {
@@ -242,6 +276,9 @@ describe("settings", () => {
   test("the-module-refuses-to-start-with-a-value-the-form-would-refuse", ({
     dms,
   }) => assertTheModuleRefusesToStartWithAValueTheFormWouldRefuse(dms));
+  test("the-module-starts-without-the-credential-headers-of-its-capture", ({
+    dms,
+  }) => assertTheModuleStartsWithoutTheCredentialHeadersOfItsCapture(dms));
   test("a-log-retention-of-no-day-is-refused-at-start", ({ dms }) =>
     assertALogRetentionOfNoDayIsRefusedAtStart(dms));
 });
