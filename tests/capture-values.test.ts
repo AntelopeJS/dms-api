@@ -8,7 +8,7 @@ import { construct } from "@/index";
 import { drainCaptures } from "@/services/request-log/capture";
 import { isSensitiveHeader } from "@/services/request-log/redaction";
 import { validateSettings } from "@/services/settings-form";
-import { received } from "./helpers/capture";
+import { received, serveClientIp } from "./helpers/capture";
 import { serveEvents } from "./helpers/events";
 import {
   registerRoutes,
@@ -170,4 +170,18 @@ it("redacts a card number in a path, answered by a route or by none", async () =
     uri: "/nowhere/[REDACTED]",
     rawPath: "/nowhere/[REDACTED]/",
   });
+});
+
+it("stores the client address the DMS resolves, not the one the client claims", async () => {
+  const claimed = "198.51.100.7, 203.0.113.9";
+  serveClientIp(({ forwardedFor }) =>
+    forwardedFor === claimed ? "203.0.113.9" : "",
+  );
+  const sent = { "x-forwarded-for": claimed };
+  expect(await storedFor("/reset/1", sent)).toMatchObject({
+    ip: "203.0.113.9",
+  });
+
+  serveClientIp(() => "");
+  expect((await storedFor("/reset/1", sent)).ip).toBeUndefined();
 });

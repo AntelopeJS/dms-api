@@ -12,6 +12,7 @@ import {
   type RequestContext,
 } from "@antelopejs/interface-api";
 import { Logging } from "@antelopejs/interface-core/logging";
+import { getClientIp } from "@antelopejs/interface-dms/client-ip";
 import { type DmsApiConfig, getConfig } from "@/config";
 import { requestLogs, unmatchedUri } from "@/db";
 import type {
@@ -270,6 +271,8 @@ interface LogInputs {
   request: BodyCapture;
   response: BodyCapture;
   query: ReturnType<typeof queryToRecord>;
+  /** As the DMS resolves it, empty when unknown. */
+  clientIp: string;
   droppedHeaders: string[];
 }
 
@@ -348,7 +351,7 @@ function assembleLogRecord(input: LogInputs) {
     sourceUser: input.mark?.sourceUser,
     requestId: requestIdOf(headers),
     ...countedOn(input, timestamp),
-    ip: clientIp(context),
+    ip: input.clientIp || undefined,
     userAgent: headerValue(headers, "user-agent"),
     pathParams: stored.pathParams,
     query: input.query.query,
@@ -439,7 +442,10 @@ async function persistLog(context: CaptureContext): Promise<void> {
   const mark = requestMark(context.rawRequest.headers);
 
   const droppedHeaders: string[] = [];
-  const request = await captureRequest(context, config, droppedHeaders);
+  const [request, clientIp] = await Promise.all([
+    captureRequest(context, config, droppedHeaders),
+    getClientIp(context),
+  ]);
   const response = captureResponse(context.response, config, droppedHeaders);
   const log = withoutMembersErasedSince(
     context.__dmsApiErasureMark,
@@ -452,6 +458,7 @@ async function persistLog(context: CaptureContext): Promise<void> {
       request,
       response,
       query: queryToRecord(context.url),
+      clientIp,
       droppedHeaders,
     }),
   );
@@ -571,15 +578,4 @@ function responseError(
   if (statusCode < ERROR_STATUS_MIN) return undefined;
   const message = bodyErrorMessage(extractBody(response));
   return message ? { message } : undefined;
-}
-
-function clientIp(context: CaptureContext): string | undefined {
-  const fwd = context.rawRequest.headers["x-forwarded-for"];
-  if (isString(fwd)) {
-    return fwd.split(",")[0].trim();
-  }
-  if (Array.isArray(fwd) && fwd.length > 0) {
-    return fwd[0];
-  }
-  return context.rawRequest.socket.remoteAddress ?? undefined;
 }
