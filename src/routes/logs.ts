@@ -10,7 +10,11 @@ import type { User } from "@antelopejs/interface-dms/auth/db";
 import { AuthUserWithPermission } from "@antelopejs/interface-dms/guards";
 import { getConfig } from "@/config";
 import { requestLogs, RouteModel, routeStatistics } from "@/db";
-import { type RequestLog, unmatchedUri } from "@/db/tables/request_log.table";
+import {
+  type RequestLog,
+  sourceUserOf,
+  unmatchedUri,
+} from "@/db/tables/request_log.table";
 import { LogsPage } from "@/pages/logs";
 import { OverviewPage } from "@/pages/overview";
 import { RoutesPage } from "@/pages/routes";
@@ -97,7 +101,7 @@ function capturedOf(log: RequestLog) {
  * One request in full, as its drawer shows it. A request out of reach is a
  * 404, not a 403: it is not told apart from a missing one.
  */
-async function logDetail(id: string, table: LogTable) {
+async function logDetail(id: string, table: LogTable, reader: User) {
   const log = await getRequestLog(requestLogs, id);
   ensure(log, 404, REFUSALS.logNotFound);
   const method = log.routeMethod ?? log.method;
@@ -105,7 +109,7 @@ async function logDetail(id: string, table: LogTable) {
   const route = findRoute(ref);
   const keys = table === "logs" ? null : await scopeKeys();
   ensure(
-    canReadLog(table, log, route !== undefined, keys),
+    canReadLog(table, log, route !== undefined, keys, sourceUserOf(reader._id)),
     404,
     REFUSALS.logNotFound,
   );
@@ -216,17 +220,17 @@ export class LogsController extends Controller("/api/monitoring/logs") {
   /**
    * The Tester's reads: the call it sent, by its `x-request-id`
    * (`?requestId=`, the "Captured" tab), by the Tester's permission. Only
-   * the Tester's own calls, to any route, and only by id.
+   * the calls of the user's own Tester, to any route, and only by id.
    */
   @Get("tester")
   async listForTester(
-    @AuthUserWithPermission(tester) _user: User,
+    @AuthUserWithPermission(tester) user: User,
     @Context() context: RequestContext,
   ) {
     const { requestId } = sourceQuery(context);
     ensure(requestId?.trim(), 400, REFUSALS.requestIdRequired);
     return listRequestLogs(requestLogs, { requestId }, null, {
-      testerOnly: true,
+      testerOf: sourceUserOf(user._id),
     });
   }
 
@@ -258,35 +262,35 @@ export class LogsController extends Controller("/api/monitoring/logs") {
    */
   @Get("recent/:id")
   async getRecentLog(
-    @AuthUserWithPermission(overviewTable) _user: User,
+    @AuthUserWithPermission(overviewTable) user: User,
     @Parameter("id", "param") id: string,
   ) {
-    return logDetail(id, "overview");
+    return logDetail(id, "overview", user);
   }
 
   /** One request for the Tester: the one it captured, or a replay. */
   @Get("tester/:id")
   async getTesterLog(
-    @AuthUserWithPermission(tester) _user: User,
+    @AuthUserWithPermission(tester) user: User,
     @Parameter("id", "param") id: string,
   ) {
-    return logDetail(id, "tester");
+    return logDetail(id, "tester", user);
   }
 
   /** One request for the panel the Routes page's recent requests open. */
   @Get("routes/:id")
   async getRoutesLog(
-    @AuthUserWithPermission(routesTable) _user: User,
+    @AuthUserWithPermission(routesTable) user: User,
     @Parameter("id", "param") id: string,
   ) {
-    return logDetail(id, "routes");
+    return logDetail(id, "routes", user);
   }
 
   @Get(":id")
   async getLog(
-    @AuthUserWithPermission(LogsPage.requests) _user: User,
+    @AuthUserWithPermission(LogsPage.requests) user: User,
     @Parameter("id", "param") id: string,
   ) {
-    return logDetail(id, "logs");
+    return logDetail(id, "logs", user);
   }
 }

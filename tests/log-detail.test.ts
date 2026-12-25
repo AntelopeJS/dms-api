@@ -25,7 +25,8 @@ beforeAll(() =>
 
 describe("a request opened by its id", () => {
   it("holds the path the panel's title reads, as a listed row does", async () => {
-    const detail = await new LogsController().getLog(new User(), "r1");
+    const reader = Object.assign(new User(), { _id: "user-1" });
+    const detail = await new LogsController().getLog(reader, "r1");
     expect(detail).toMatchObject({
       method: "GET",
       path: "/api/orders/42",

@@ -354,13 +354,13 @@ describe("listRequestLogs", () => {
     );
   });
 
-  it("lists the Tester's calls alone when asked", async () => {
+  it("lists the calls of one user's Tester alone when asked", async () => {
     const model = fakeModel();
     await listRequestLogs(model, { requestId: "6f1c" }, null, {
-      testerOnly: true,
+      testerOf: "digest",
     });
     expect(model.rows).toHaveBeenCalledWith(
-      { requestId: "6f1c", testerOnly: true },
+      { requestId: "6f1c", testerOf: "digest" },
       expect.anything(),
     );
   });

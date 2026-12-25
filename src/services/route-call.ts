@@ -206,7 +206,7 @@ export async function prepareRouteCall(
   const body = serializedBody(route.method, input.body);
   const headers = credentialHeaders(input.credential);
   const url = `${await baseUrl(origin)}${path}${queryString(input.query)}`;
-  const token = issueSourceToken("automation");
+  const token = issueSourceToken({ source: "automation" });
   if (body !== undefined) headers.set("content-type", "application/json");
   headers.set(token.header, token.value);
   headers.set(REQUEST_ID_HEADER, requestId);

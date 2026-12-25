@@ -17,14 +17,13 @@ import { requestLogs, unmatchedUri } from "@/db";
 import type {
   RequestLog,
   RequestLogError,
-  RequestLogSource,
 } from "@/db/tables/request_log.table";
 import {
   getRouteStatsKey,
   normalizeRoutePath,
 } from "@/db/tables/routes_statistics.table";
 import { recordLiveRequest } from "@/services/live-feed";
-import { requestSource } from "@/services/tester-source";
+import { type RequestMark, requestMark } from "@/services/tester-source";
 import { NS_TO_MS, REQUEST_ID_HEADER, REQUEST_ID_MAX_LENGTH } from "@/types";
 import { isStatusCarrier, isMessageBody, isString } from "@/guards";
 import { type BodyValue, bodyText, parseBody } from "./body";
@@ -267,7 +266,7 @@ interface LogInputs {
   route: RequestRoute;
   statusCode: number;
   responseTimeMs: number | null;
-  source: RequestLogSource | undefined;
+  mark: RequestMark | undefined;
   request: BodyCapture;
   response: BodyCapture;
   query: ReturnType<typeof queryToRecord>;
@@ -307,10 +306,10 @@ export function describeThrown(err: RequestContext["error"]): RequestLogError {
  * store.
  */
 function countedOn(
-  { route, responseTimeMs, source }: LogInputs,
+  { route, responseTimeMs, mark }: LogInputs,
   timestamp: Date,
 ): Pick<RequestLog, "countedRoute" | "countedDay"> {
-  if (!route.matched || responseTimeMs === null || source) return {};
+  if (!route.matched || responseTimeMs === null || mark) return {};
   return {
     countedRoute: getRouteStatsKey(
       route.routeMethod ?? route.method,
@@ -345,7 +344,8 @@ function assembleLogRecord(input: LogInputs) {
     error: thrown ?? responseError(input.statusCode, context.response),
     routeId: route.matched?.id,
     routeMethod: route.routeMethod,
-    source: input.source,
+    source: input.mark?.source,
+    sourceUser: input.mark?.sourceUser,
     requestId: requestIdOf(headers),
     ...countedOn(input, timestamp),
     ip: clientIp(context),
@@ -436,7 +436,7 @@ async function persistLog(context: CaptureContext): Promise<void> {
   if (!route.matched && isDmsConsolePage(method, route.rawPath)) return;
 
   const statusCode = extractStatusCode(context.response);
-  const source = requestSource(context.rawRequest.headers);
+  const mark = requestMark(context.rawRequest.headers);
 
   const droppedHeaders: string[] = [];
   const request = await captureRequest(context, config, droppedHeaders);
@@ -448,7 +448,7 @@ async function persistLog(context: CaptureContext): Promise<void> {
       route,
       statusCode,
       responseTimeMs,
-      source,
+      mark,
       request,
       response,
       query: queryToRecord(context.url),
@@ -474,7 +474,7 @@ async function persistLog(context: CaptureContext): Promise<void> {
     id: log._id,
     timestamp: log.timestamp,
     statusCode,
-    tester: source === "tester",
+    tester: mark?.source === "tester",
   });
 }
 

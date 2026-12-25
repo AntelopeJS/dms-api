@@ -9,7 +9,7 @@ import {
   prepareRouteCall,
   sendRouteCall,
 } from "@/services/route-call";
-import { requestSource } from "@/services/tester-source";
+import { requestMark } from "@/services/tester-source";
 import {
   registerRoutes,
   routeHandler,
@@ -101,7 +101,8 @@ describe("prepareRouteCall", () => {
     expect(call.headers.get("cookie")).toBeNull();
     expect(call.headers.get("x-request-id")).toBe("auto-run1-node1");
     expect(
-      requestSource({ [SOURCE_HEADER]: call.headers.get(SOURCE_HEADER) ?? "" }),
+      requestMark({ [SOURCE_HEADER]: call.headers.get(SOURCE_HEADER) ?? "" })
+        ?.source,
     ).toBe("automation");
     expect(call.logsPath).toBe(
       "/modules/api/logs?requestId=auto-run1-node1&requests.tab=all",

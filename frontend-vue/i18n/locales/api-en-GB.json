@@ -665,7 +665,7 @@
       "headers_hint": "A header named Authorization replaces your session. Credentials are never stored.",
       "marks_hint": "x-request-id and x-antelopejs-api-source are added to find the call in the logs.",
       "common_headers": "Headers for all routes",
-      "common_headers_hint": "Sent to every route, under the headers above. Kept in this browser; credentials only until the page reloads.",
+      "common_headers_hint": "Sent to every route, under the headers above. Kept in this browser until you sign out; credentials only until the page reloads.",
       "common_secret": "{names} goes to every route, in place of your session, and is forgotten when the page reloads.",
       "query_known": "Seen in captured requests: {names}",
       "query_none": "No query parameter in the requests of the last {days} days. Added ones are sent as-is.",
@@ -760,7 +760,7 @@
         "failed": "No answer: {title}"
       },
       "history": "History",
-      "history_hint": "Last 25 calls, stored in this browser · click to restore",
+      "history_hint": "Last 25 calls, kept in this browser until you sign out · click to restore",
       "history_empty": "Calls you send show up here.",
       "clear": "Clear",
       "history_cleared": "History cleared ({count} call) | History cleared ({count} calls)",

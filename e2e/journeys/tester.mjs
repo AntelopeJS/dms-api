@@ -20,6 +20,17 @@ async function tester(ctx, ref) {
   return tab;
 }
 
+/**
+ * Signs the tab's user out through the user menu.
+ *
+ * @param {Tab} tab The tab
+ */
+async function signOut(tab) {
+  await tab.page.locator("[data-dms-user-menu]").first().click();
+  await tab.click({ role: "menuitem", name: "Logout" });
+  await tab.page.waitForURL(/\/auth/);
+}
+
 export const journeys = guarded([
   {
     id: "a-tester-call-is-logged-and-marked-but-never-counted",
@@ -143,6 +154,41 @@ export const journeys = guarded([
       const other = await ctx.tab("admin", "other route");
       await other.goto(`/modules/api/routes?route=${encodeURIComponent("GET /fx/ok")}&tab=tester`);
       await ctx.verify("another route", [other.visible({ role: "textbox", name: "Name" }), same("the header kept for all routes", await other.value({ role: "textbox", name: "Name", nth: 0 }), "x-extra")]);
+    },
+  },
+  {
+    id: "signing-out-forgets-the-testers-calls-and-headers",
+    title: "a credential typed as a header is stored nowhere in the browser, and signing out from the Tester forgets the History and the headers for all routes, which stay gone once signed in again",
+    entryPoint: "/modules/api/routes?route=GET /fx/whoami&tab=tester",
+    async run(/** @type {Ctx} */ ctx) {
+      const tab = await tester(ctx, "GET /fx/whoami");
+      const stored = () =>
+        tab.page.evaluate(() =>
+          [localStorage, sessionStorage].flatMap((storage) =>
+            Object.entries(storage).flatMap(([key, value]) => (key.startsWith("dmsApi.tester.") ? [`${key}=${value}`] : [])),
+          ),
+        );
+      await tab.click({ role: "button", name: "Add header", nth: 1 });
+      await tab.fill({ role: "textbox", name: "Name", nth: 0 }, "x-extra");
+      await tab.fill({ role: "textbox", name: "Value", nth: 0 }, "for-all");
+      await tab.click({ role: "button", name: "Add header", nth: 1 });
+      await tab.fill({ role: "textbox", name: "Name", nth: 1 }, "X-Auth-Token");
+      await tab.fill({ role: "textbox", name: "Value", nth: 1 }, "typed-credential");
+      await tab.click({ role: "button", name: "Send" });
+      await ctx.verify("the call", [tab.shows(/"extra": "for-all"/), tab.count({ role: "button", name: /^GET 200 \/fx\/whoami/ }, 1)]);
+      const before = await stored();
+      await ctx.verify("signed in", [
+        check("the browser keeps the call and the header", before.some((entry) => entry.includes("tester.history.")) && before.some((entry) => entry.includes("for-all")), before.map((entry) => entry.split("=")[0])),
+        check("and never the credential", !before.some((entry) => entry.includes("typed-credential")), before.map((entry) => entry.split("=")[0])),
+      ]);
+      await tab.fill({ role: "textbox", name: "Value", nth: 0 }, "edited-just-before");
+      await signOut(tab);
+      await tab.page.waitForTimeout(1500);
+      await ctx.verify("signed out", [same("the browser keeps nothing of the Tester", await stored(), [])]);
+      await tab.signIn("admin");
+      await openPage(tab, `/modules/api/routes?route=${encodeURIComponent("GET /fx/whoami")}&tab=tester`);
+      await tab.visible({ role: "button", name: "Send" });
+      await ctx.verify("signed in again", [tab.count({ role: "button", name: /^GET 200 \/fx\/whoami/ }, 0), tab.count({ role: "textbox", name: "Name" }, 0)]);
     },
   },
   {

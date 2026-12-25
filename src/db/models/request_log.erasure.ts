@@ -1,6 +1,10 @@
 import { getBaseConfig } from "../../config";
 import type { MemberErasure } from "../tables/member_erasures.table";
-import { type RequestLog, unmatchedUri } from "../tables/request_log.table";
+import {
+  type RequestLog,
+  sourceUserOf,
+  unmatchedUri,
+} from "../tables/request_log.table";
 import { mentions } from "./request_log.search";
 
 const LOGS_WITH_BODIES_PER_PAGE = 1000;
@@ -16,6 +20,7 @@ export const PSEUDONYMISED = {
   ip: "",
   userAgent: "",
   requestId: "",
+  sourceUser: "",
   requestHeaders: {},
   query: {},
   pathParams: {},
@@ -40,7 +45,7 @@ function namesOf({ _id: userId, email }: DeletedMember): string[] {
 
 /**
  * Whether a request mentions a deleted member by their id or their email,
- * anywhere in what is stored, percent-encoded or not. The email no longer
+ * anywhere in what is stored, percent-encoded or not, or their Tester sent it. The email no longer
  * counts in a request that started after the deletion: a new account may use
  * it. The deletion's own request started before, whenever it was answered.
  */
@@ -51,7 +56,10 @@ export function mentionsMember(
   const known = startedBefore(log, member.deletedAt)
     ? member
     : { ...member, email: "" };
-  return mentions(JSON.stringify(log), namesOf(known));
+  return (
+    log.sourceUser === sourceUserOf(member._id) ||
+    mentions(JSON.stringify(log), namesOf(known))
+  );
 }
 
 /**

@@ -12,7 +12,7 @@ import {
 } from "@antelopejs/interface-dms/realtime";
 import { internal } from "@antelopejs/interface-event-store";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { requestLogs, RouteModel, routeStatistics } from "@/db";
+import { requestLogs, RouteModel, routeStatistics, sourceUserOf } from "@/db";
 import { PSEUDONYMISED } from "@/db/models/request_log.erasure";
 import type { RequestLog } from "@/db/tables/request_log.table";
 import { onUserDeleted } from "@/index";
@@ -85,6 +85,10 @@ const LOGS = {
   "request-body": {
     requestBody: JSON.stringify({ note: `"${MEMBER.email.toUpperCase()}"` }),
   },
+  "tester-call": {
+    source: "tester",
+    sourceUser: sourceUserOf(MEMBER.userId),
+  },
   "response-body": { responseBody: JSON.stringify({ id: MEMBER.userId }) },
   "someone-else": {
     requestBody: '{"id":"user-7"}',
@@ -133,6 +137,7 @@ it("leaves no trace of a deleted member in the stored logs, those readable 5 sec
   const text = decodeURIComponent(JSON.stringify(stored)).toLowerCase();
   expect(text).not.toContain(MEMBER.userId);
   expect(text).not.toContain("jane.doe");
+  expect(text).not.toContain(sourceUserOf(MEMBER.userId).toLowerCase());
   expect(stored.map(({ _id }) => _id)).toEqual(Object.keys(LOGS));
   expect(stored.at(-1)).toEqual(untouched);
   expect(recorded.size).toBe(0);

@@ -1,5 +1,5 @@
 import { computed } from 'vue'
-import { isSecretHeader } from '../../../utils/testerHistory'
+import { isSecretName } from '../../../utils/secretNames'
 import { neverSent } from '../../../utils/testerRequest'
 import { TESTER_CONSTANTS } from './testerConstants'
 import type { useTesterFields } from './useTesterFields'
@@ -43,7 +43,7 @@ export function useTesterView(
 
   const commonSecrets = computed(() =>
     commonHeaders
-      .filter((entry) => entry.value && isSecretHeader(entry.name))
+      .filter((entry) => entry.value && isSecretName(entry.name))
       .map((entry) => entry.name),
   )
 

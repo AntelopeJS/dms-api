@@ -102,7 +102,7 @@ it("counts a request that crosses midnight on the day of its stored date", async
 it("counts neither the Tester's requests nor those no route matched", async () => {
   registerRoutes(routeHandler("get", "/api/orders/:id"));
   const appends = serveAppends();
-  const { header, value } = issueTesterSourceToken();
+  const { header, value } = issueTesterSourceToken("user-1");
   handled("/api/orders/7", { headers: { [header]: value } });
   handled("/api/typo");
   handled("/api/orders/7");
