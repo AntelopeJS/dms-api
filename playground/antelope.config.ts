@@ -27,7 +27,7 @@ export default defineConfig({
       source: {
         type: "package",
         package: "@antelopejs/dms",
-        version: "0.32.1",
+        version: "0.33.0",
       },
       config: {
         homepage: "/home",
