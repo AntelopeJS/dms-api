@@ -1,3 +1,4 @@
+export * from "./background";
 export * from "./introspection";
 export * from "./routes-sync";
 export * from "./scope";

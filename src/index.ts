@@ -25,7 +25,9 @@ import { type DmsApiConfig, getBaseConfig, setConfig } from "./config";
 import { registerLiveTopics } from "./realtime";
 import {
   loadSettings,
+  startBackgroundWork,
   startStatisticsCopy,
+  stopBackgroundWork,
   stopStatisticsCopy,
   syncRoutes,
 } from "./services";
@@ -84,6 +86,7 @@ export async function start(): Promise<void> {
   const routesModel = GetModel(RouteModel);
   await syncRoutes(routesModel, getRegisteredRoutes());
 
+  startBackgroundWork();
   startStatisticsCopy(routesModel);
   startErasures();
 
@@ -98,6 +101,7 @@ export async function start(): Promise<void> {
 export function destroy(): void {}
 
 export async function stop(): Promise<void> {
+  stopBackgroundWork();
   UnregisterHook(Hook.USER_DELETED, onUserDeleted);
   await unregisterAutomationNodes();
   stopStatisticsCopy();

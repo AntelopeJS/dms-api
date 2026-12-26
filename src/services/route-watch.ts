@@ -3,6 +3,7 @@ import { Logging } from "@antelopejs/interface-core/logging";
 import { GetModel } from "@antelopejs/interface-database-decorators";
 import { RouteWatchModel } from "@/db/models/route_watch.model";
 import type { WatchedRoute } from "@/db/tables/route_watch.table";
+import { logBackgroundFailure } from "./background";
 import { routeLink } from "./links";
 import { listRoutes, parseRouteRef, type RouteRow } from "./route-catalog";
 import { getOwnRouteModules } from "./routes-sync";
@@ -151,7 +152,7 @@ export function createRouteWatch(store: () => RouteWatchStore): RouteWatch {
         }
       }
     } catch (err) {
-      Logging.Error("[dms-api] route watch poll failed:", err);
+      logBackgroundFailure("[dms-api] route watch poll failed:", err);
     } finally {
       polling = false;
     }
