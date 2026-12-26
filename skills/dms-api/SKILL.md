@@ -8,14 +8,14 @@ tags: [api, monitoring, request-logs, routes, tester, automation]
 
 # dms-api
 
-Monitors the project's own HTTP API: it captures each request of the routes in scope, rolls them into per-route statistics, and infers each route's contract from its handler and traffic. It is a dashboard, not the HTTP server: the project still needs `@antelopejs/api`. User docs: https://dms.antelopejs.com/docs/modules/api (source: `docs/` of this package).
+Monitors the project's own HTTP API: it captures each request of the routes in scope, rolls them into per-route statistics, and infers each route's contract from its handler and traffic. It is a dashboard, not the HTTP server: the project still needs `@antelopejs/api`. User docs: https://dms.antelopejs.com/docs/modules/api.
 
 ## When to reach for it
 
 - Debug a route: read its failed requests in `/modules/api/logs` (its drawer holds the error, stack, headers and bodies) or replay one in the route's Tester.
 - Alert on a broken route: an automation procedure on `api.route-unhealthy` (`flags`: `broken`, `slow`, `warn`; default `broken` + `slow`), its end on `api.route-recovered`, the API verdict on `api.health-changed`.
 - Synthetic check: `api.call-route` calls a registered route (anonymous, or a named profile of `automationCredentials`); its calls carry an Automation badge and stay out of the statistics.
-- The nodes hand on request summaries only: never IPs, headers, bodies or stacks (docs/5.extending.md, "What the nodes record").
+- The nodes hand on request summaries only: never IPs, headers, bodies or stacks (https://dms.antelopejs.com/docs/modules/api/extending#what-a-run-stores).
 
 ## Config (`antelope.config.ts`; the API settings page overrides it at runtime)
 
@@ -26,8 +26,8 @@ Monitors the project's own HTTP API: it captures each request of the routes in s
 - Scope defaults to **Own routes**: routes a module registers show only under Module routes or All routes.
 - Its own calls, the DMS's calls and Tester calls are never counted in statistics or health.
 - cURL snippets use the DMS `apiBaseUrl`: set it to the public API origin.
-- The Tester forwards calls through the module's own frontend server route `POST /api/_dms-api/tester` (`frontend-vue/dms.server.ts`); dms-frontend 0.6 has no built-in tester route.
-- It needs `@antelopejs/dms` 0.11 or later (`interface-dms` 0.9 or later) and `@antelopejs/dms-frontend` 0.9; 0.5.0 is the DMS 0.10 line.
+- The Tester forwards calls through the module's own frontend server route `POST /api/_dms-api/tester` (`frontend-vue/dms.server.ts`). dms-frontend has no tester route of its own.
+- The DMS and renderer versions it needs: https://github.com/AntelopeJS/dms-api#compatibility.
 - A route reads "Auth unknown" when the check happens inside the handler; guard with the DMS auth decorators or name the middleware in `authMiddlewareCallbacks`.
 - The console is owner-only: the DMS grants module-scoped permissions to the owner alone, so no role can be given the console or one of its blocks, and a member gets a 403 naming the block's permission.
 - Request logs can hold application data; secret-looking keys are always redacted.

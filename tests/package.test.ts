@@ -58,7 +58,7 @@ describe("the ranges the docs name", () => {
   });
 
   it("admit this version in the installation docs", () => {
-    const installation = readText("docs/2.installation.md");
+    const installation = readText("docs/1.introduction.md");
     const range = /version: "([^"]+)"/.exec(installation)?.[1] ?? "";
 
     expect(installation).toContain('package: "@antelopejs/dms-api"');
@@ -118,14 +118,10 @@ describe("the skill", () => {
 describe("the docs and the locales", () => {
   const pages = new Map([
     ["introduction", "1.introduction.md"],
-    ["installation", "2.installation.md"],
-    ["configuration", "3.configuration.md"],
+    ["monitoring", "2.monitoring.md"],
+    ["routes", "3.routes.md"],
+    ["configuration", "4.configuration.md"],
     ["extending", "5.extending.md"],
-    ["faq", "6.faq.md"],
-    ["usage/overview", "4.usage/1.overview.md"],
-    ["usage/request-logs", "4.usage/2.request-logs.md"],
-    ["usage/routes", "4.usage/3.routes.md"],
-    ["usage/settings", "4.usage/4.settings.md"],
   ]);
 
   it("link only console pages that exist", () => {
