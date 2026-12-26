@@ -1,5 +1,42 @@
 # Changelog
 
+## v0.15.0
+
+[compare changes](https://github.com/AntelopeJS/dms-api/compare/v0.14.0...v0.15.0)
+
+### 🔥 Performance
+
+- **traffic:** Judge only the hours of the log that changed on each step ([#269](https://github.com/AntelopeJS/dms-api/pull/269))
+- **logs:** Count the period of a request table once per load ([#270](https://github.com/AntelopeJS/dms-api/pull/270))
+- **request-log:** Read the matched route from the request context ([#266](https://github.com/AntelopeJS/dms-api/pull/266))
+
+### 🩹 Fixes
+
+- **stop:** Log no failure for the background work a stop cuts ([#271](https://github.com/AntelopeJS/dms-api/pull/271))
+- Bound periods, redact more of the request logs, and sync settings across instances ([#274](https://github.com/AntelopeJS/dms-api/pull/274))
+- **routes:** Drop the chart dot rule the DMS takes over ([#265](https://github.com/AntelopeJS/dms-api/pull/265))
+- **request-log:** Count in 5xx every request a paused page counts ([#267](https://github.com/AntelopeJS/dms-api/pull/267))
+
+### 📖 Documentation
+
+- Merge the nine pages into five ([#268](https://github.com/AntelopeJS/dms-api/pull/268))
+
+### 📦 Build
+
+- **deps:** Move to DMS 0.33 and core 1.27 ([#275](https://github.com/AntelopeJS/dms-api/pull/275))
+
+### 🏡 Chore
+
+- **deps:** Update antelopejs packages ([#273](https://github.com/AntelopeJS/dms-api/pull/273))
+
+#### ⚠️ Breaking Changes
+
+- **deps:** Move to DMS 0.33 and core 1.27 ([#275](https://github.com/AntelopeJS/dms-api/pull/275))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.14.0
 
 [compare changes](https://github.com/AntelopeJS/dms-api/compare/v0.13.1...v0.14.0)
