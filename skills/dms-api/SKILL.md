@@ -8,7 +8,7 @@ tags: [api, monitoring, request-logs, routes, tester, automation]
 
 # dms-api
 
-Monitors the project's own HTTP API: it captures each request of the routes in scope, rolls them into per-route statistics, and infers each route's contract from its handler and traffic. It is a dashboard, not the HTTP server: the project still needs `@antelopejs/api`. User docs: https://dms.antelopejs.com/docs/modules/api.
+Monitors the project's own HTTP API: it captures each request of the routes in scope, rolls them into per-route statistics, and infers each route's contract from its handler and traffic. It is a dashboard, not the HTTP server: the project still needs `@antelopejs/api` 1.10.0 or later. User docs: https://dms.antelopejs.com/docs/modules/api.
 
 ## When to reach for it
 
