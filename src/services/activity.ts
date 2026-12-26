@@ -4,8 +4,10 @@ import { MS_PER_MINUTE } from "@/types";
 import { HEALTH_THRESHOLDS } from "./health-rules";
 import { logsLink, routeLink, routeRef, routesLink } from "./links";
 import type { FeedItemPayload, OverviewModels } from "./overview";
+import { aggregateMemo } from "./aggregate-cache";
 import { scopeRouteKey } from "./scope";
 import { loadErrorSamples, type SampleSource, type ScopeKeys } from "./traffic";
+import { rangeKey, scopeId, timeOf } from "./traffic-samples";
 import {
   pinnedNow,
   presetRange,
@@ -57,9 +59,7 @@ function incidentOf(
     { status: number; message: string | null; count: number }
   >();
   for (const sample of errors) {
-    const minute = Math.floor(
-      new Date(sample.timestamp).getTime() / MS_PER_MINUTE,
-    );
+    const minute = Math.floor(timeOf(sample) / MS_PER_MINUTE);
     perMinute.set(minute, (perMinute.get(minute) ?? 0) + 1);
     const message = sample.errorMessage ?? null;
     const groupKey = `${sample.statusCode}|${message ?? ""}`;
@@ -105,20 +105,12 @@ export function findIncidents(
   }
   const incidents: Incident[] = [];
   for (const [key, errors] of byRoute) {
-    const sorted = errors.sort(
-      (a, b) =>
-        new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime(),
-    );
+    const sorted = errors.sort((a, b) => timeOf(a) - timeOf(b));
     const route = routeRef(sorted[0].method, sorted[0].uri);
     let run: RequestLogSample[] = [];
     for (const sample of sorted) {
       const previous = run[run.length - 1];
-      if (
-        previous &&
-        new Date(sample.timestamp).getTime() -
-          new Date(previous.timestamp).getTime() >=
-          INCIDENT_GAP_MS
-      ) {
+      if (previous && timeOf(sample) - timeOf(previous) >= INCIDENT_GAP_MS) {
         incidents.push(incidentOf(key, route, run, now));
         run = [];
       }
@@ -282,6 +274,9 @@ async function registeredItems(
   });
 }
 
+const MAX_JOURNALS = 4;
+const latestIncidents = aggregateMemo<Incident[]>(MAX_JOURNALS);
+
 /**
  * The incident journal of the last 7 days: one entry per incident (start,
  * end, peak, top error), and the routes registered meanwhile, newest first.
@@ -298,9 +293,15 @@ export async function getActivity(
 }> {
   const range: TimeRange = presetRange(ACTIVITY_WINDOW, pinnedNow(now));
   const at = range.to.getTime();
-  const errors = await loadErrorSamples(models.logs, range, keys, 500);
+  const incidents = await latestIncidents.cached(
+    `incidents:${rangeKey(range)}:${scopeId(keys)}`,
+    async () => {
+      const errors = await loadErrorSamples(models.logs, range, keys, 500);
+      return findIncidents(errors, at).slice(0, ACTIVITY_LIMIT);
+    },
+  );
   const items = [
-    ...findIncidents(errors, at).slice(0, ACTIVITY_LIMIT).map(incidentItem),
+    ...incidents.map(incidentItem),
     ...(await registeredItems(models, keys, range.from)),
   ]
     .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""))

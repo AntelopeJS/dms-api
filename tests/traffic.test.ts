@@ -4,6 +4,8 @@ import type {
   RequestLogSample,
 } from "@/db/models/request_log.model";
 import { clearAggregateCache } from "@/services/aggregate-cache";
+import { getLiveTraffic } from "@/services/live";
+import { getTrafficChart, loadRouteHealth } from "@/services/overview";
 import { routeErrorGroups } from "@/services/route-errors";
 import { evaluateRoutes } from "@/services/route-health";
 import {
@@ -21,11 +23,12 @@ import {
   sumBuckets,
   type TrafficModels,
 } from "@/services/traffic";
-import { pinnedNow, presetRange } from "@/services/window";
+import { pinnedNow, presetRange, resolveWindow } from "@/services/window";
 import {
   type DayStatistics,
   MS_PER_DAY,
   MS_PER_HOUR,
+  MS_PER_MINUTE,
   type RouteStatistics,
 } from "@/types";
 
@@ -296,6 +299,76 @@ describe("the last day, as the clock moves", () => {
   });
 });
 
+function recordStatusReads(rows: RequestLogSample[]) {
+  const seen = new Set<RequestLogSample>();
+  const recordedRows = rows.map((row) => {
+    const { statusCode } = row;
+    const copy = {
+      ...row,
+      get statusCode() {
+        seen.add(copy);
+        return statusCode;
+      },
+    };
+    return copy;
+  });
+  return { rows: recordedRows, seen };
+}
+
+describe("the requests of the last day", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
+
+  it("are gone through once, but those of the first and last hours", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const start = pinnedNow(new Date("2026-10-10T12:20:02.000Z")).getTime();
+    vi.setSystemTime(start);
+    const { rows, seen } = recordStatusReads(history(start));
+    const { logs, models: m } = models(rows);
+    const live = Object.assign(logs, { statusCounts: async () => [] });
+    const load = async () => {
+      const window = resolveWindow(
+        { preset: "last-24h", comparison: "previous-period" },
+        "last-24h",
+      );
+      await loadRouteHealth(m);
+      await getTrafficChart(m, window, null);
+      await getLiveTraffic(live, null, { preset: "last-24h" });
+    };
+    await load();
+    expect(seen.size).toBe(2 * 72);
+
+    seen.clear();
+    await load();
+    expect(seen.size, "Another load on the same step.").toBe(0);
+
+    vi.setSystemTime(start + 25 * MS_PER_MINUTE);
+    await load();
+    const { from, to } = presetRange("last-24h", pinnedNow());
+    const edges = [from, to, new Date(from.getTime() - MS_PER_DAY)];
+    const settled = [...seen].filter((row) =>
+      edges.every(
+        (edge) => Math.abs(+row.timestamp - edge.getTime()) >= MS_PER_HOUR,
+      ),
+    );
+    expect(settled).toEqual([]);
+  });
+
+  it("are all counted on the night the clock goes back", async () => {
+    vi.stubEnv("TZ", "Europe/Brussels");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-10-25T12:00:02.000Z"));
+    const { models: m } = models(history(Date.now()));
+    const range = presetRange("last-24h", pinnedNow());
+    const buckets = await loadTraffic(m, range, "hour", null);
+    expect(new Date(range.from).getTimezoneOffset()).toBe(-120);
+    expect(range.to.getTimezoneOffset()).toBe(-60);
+    expect(sumBuckets(buckets).requests).toBe(72);
+  });
+});
+
 describe("the past days of statistics", () => {
   afterEach(() => vi.useRealTimers());
 
@@ -366,7 +439,9 @@ describe("one p95 per route and window", () => {
     const { models: m } = models(rows);
     const range = presetRange("last-24h", now);
     const total = sumBuckets(await loadTraffic(m, range, "hour", null));
-    const health = evaluateRoutes(rows, range, 1000).get("GET:/pdf");
+    const health = evaluateRoutes([rows.toReversed()], range, 1000).get(
+      "GET:/pdf",
+    );
     expect(total.maxLatency).toBe(2313);
     expect(p95Latency(total)).toBe(health?.p95Ms);
     expect(p95Latency(total)).toBeLessThanOrEqual(total.maxLatency);

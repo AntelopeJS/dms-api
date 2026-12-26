@@ -9,7 +9,6 @@ import {
   type RouteStatisticsModel,
   routeStatistics,
 } from "@/db";
-import type { RequestLogSample } from "@/db/models/request_log.model";
 import { MS_PER_MINUTE } from "@/types";
 import { aggregateMemo } from "./aggregate-cache";
 import {
@@ -35,12 +34,10 @@ import {
   routesNeedingAttention,
 } from "./route-health";
 import {
-  addSample,
   averageLatency,
   clientErrorShare,
-  emptyBucket,
   errorShare,
-  loadSamples,
+  loadTraffic,
   p95Latency,
   RECENT_SPAN_MS,
   type SampleSource,
@@ -52,7 +49,7 @@ import {
   type TrafficModels,
   windowTraffic,
 } from "./traffic";
-import { rangeKey } from "./traffic-samples";
+import { rangeKey, samplesIn, scopeId } from "./traffic-samples";
 import {
   describeWindow,
   pinnedNow,
@@ -221,7 +218,7 @@ export async function loadRouteHealth(
   const routes = await routeHealth.cached(
     `route-health:${+lookback.from}:${+lookback.to}`,
     async () =>
-      evaluateRoutes(await loadSamples(models.logs, lookback, null), lookback),
+      evaluateRoutes(await samplesIn(models.logs, lookback), lookback),
   );
   return { lookback, routes };
 }
@@ -233,28 +230,12 @@ export function inScopeRoutes(
   return [...routes.values()].filter((route) => !keys || keys.has(route.key));
 }
 
-function scopeId(keys: ScopeKeys): string {
-  return keys ? [...keys].join() : "*";
-}
-
 async function hasAnyRequest(models: OverviewModels): Promise<boolean> {
   const page = await models.logs.query({ limit: 1 });
   return page.results.length > 0;
 }
 
-function totalOf(samples: RequestLogSample[]): TrafficBucket {
-  const total = emptyBucket(0);
-  for (const sample of samples) addSample(total, sample);
-  return total;
-}
-
-function shortWindowMetrics(
-  samples: RequestLogSample[],
-  range: TimeRange,
-): HealthMetrics {
-  const from = range.from.getTime();
-  const recent = samples.filter((sample) => sample.timestamp.getTime() >= from);
-  const traffic = totalOf(recent);
+function shortWindowMetrics(traffic: TrafficBucket): HealthMetrics {
   const p95 = p95Latency(traffic);
   return {
     serverErrorRate: roundTo(serverErrorShare(traffic) * PERCENT, TWO_DECIMALS),
@@ -285,22 +266,26 @@ async function judgeHealth(
     to: lookback.from,
   };
   const slowThresholdMs = getConfig().requestSlownessThreshold;
-  const [samples, previousSamples, routeHealth] = await Promise.all([
-    loadSamples(models.logs, lookback, keys),
-    loadSamples(models.logs, previous, keys),
-    loadRouteHealth(models, now),
-  ]);
-  const traffic = totalOf(samples);
-  const health = evaluateHealth(samples, lookback, slowThresholdMs, true);
-  const routes = inScopeRoutes(routeHealth.routes, keys);
-  const count = (state: RouteState) =>
-    routes.filter((route) => route.state === state).length;
   const metricsWindow: TimeRange = {
     from: new Date(
       lookback.to.getTime() - HEALTH_THRESHOLDS.windowMinutes * MS_PER_MINUTE,
     ),
     to: lookback.to,
   };
+  const [routeHealth, previousTraffic, recentTraffic] = await Promise.all([
+    loadRouteHealth(models, now),
+    loadTraffic(models, previous, "hour", keys),
+    loadTraffic(models, metricsWindow, "minute", keys),
+  ]);
+  const routes = inScopeRoutes(routeHealth.routes, keys);
+  const traffic = sumBuckets(routes.map((route) => route.traffic));
+  const health = evaluateHealth(
+    routes.flatMap((route) => route.minutes),
+    lookback,
+    true,
+  );
+  const count = (state: RouteState) =>
+    routes.filter((route) => route.state === state).length;
   const incidentStart = health.incident?.start?.toISOString() ?? null;
   const p95 = p95Latency(traffic);
   return {
@@ -308,7 +293,7 @@ async function judgeHealth(
     incidentStart,
     incidentEnd: health.incident?.end?.toISOString() ?? null,
     durationMs: health.durationMs,
-    metrics: shortWindowMetrics(samples, metricsWindow),
+    metrics: shortWindowMetrics(sumBuckets(recentTraffic)),
     metricsWindow: rangeInfo(metricsWindow),
     ruleWindows: ruleWindowsInfo(health.windows),
     thresholds: { ...HEALTH_THRESHOLDS, slowThresholdMs },
@@ -322,7 +307,10 @@ async function judgeHealth(
     serverErrors: traffic.serverErrors,
     calls: {
       value: traffic.requests,
-      delta: percentChange(traffic.requests, previousSamples.length),
+      delta: percentChange(
+        traffic.requests,
+        sumBuckets(previousTraffic).requests,
+      ),
     },
     errors: {
       value: traffic.clientErrors + traffic.serverErrors,

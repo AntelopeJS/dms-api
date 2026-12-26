@@ -1,10 +1,10 @@
 import { MS_PER_DAY, MS_PER_HOUR, MS_PER_MINUTE } from "@/types";
 import { getMaxLogDays } from "./period";
+import { aggregateMemo } from "./aggregate-cache";
 import {
-  addSample,
   type CountSource,
   emptyBucket,
-  loadSamples,
+  loggedMinutes,
   minuteCounts,
   RECENT_SPAN_MS,
   type SampleSource,
@@ -12,6 +12,7 @@ import {
   sumBuckets,
   type TrafficBucket,
 } from "./traffic";
+import { rangeKey, scopeId } from "./traffic-samples";
 import {
   CACHE_QUANTUM_MS,
   currentRange,
@@ -190,14 +191,41 @@ export function barOf(at: number, bucketMs: number): number {
   return Math.floor((at + offset) / bucketMs) * bucketMs - offset;
 }
 
+const MAX_DRAWN_PERIODS = 8;
+const drawnBars = aggregateMemo<TrafficBucket[]>(MAX_DRAWN_PERIODS);
+
+async function drawBars(
+  model: SampleSource & CountSource,
+  drawn: DrawnRange,
+  bucketMs: number,
+  keys: ScopeKeys,
+): Promise<TrafficBucket[]> {
+  const { last, count: barCount } = barsOver(drawn, bucketMs);
+  const count = Math.min(barCount, MAX_BARS);
+  const start = last - (count - 1) * bucketMs;
+  const bars = Array.from({ length: count }, (_, index) =>
+    emptyBucket(start + index * bucketMs),
+  );
+  const range = { from: new Date(drawn.from), to: new Date(drawn.to) };
+  const isRecent = drawn.to - drawn.from <= RECENT_SPAN_MS;
+  const minutes = await (isRecent
+    ? loggedMinutes(model, range, keys)
+    : minuteCounts(model, range, keys));
+  for (const minute of minutes) {
+    const bar = bars[Math.floor((minute.minute - start) / bucketMs)];
+    if (!bar) continue;
+    bar.requests += minute.requests;
+    bar.clientErrors += minute.clientErrors;
+    bar.serverErrors += minute.serverErrors;
+  }
+  return bars;
+}
+
 /**
  * Requests per bar over the page's period, split by status class: every
- * route in scope, whatever the table's filters. A period of a day at most
- * is read from the logs, which the live blocks share; a longer one from the
- * calls per minute of each day, so a month does not read every request. A
- * period reaching now ends on the bar still running, and keeps its count of
- * bars (the last hour: 60) as the clock moves; a past one covers its range
- * with whole bars.
+ * route in scope, whatever the table's filters. A period reaching now ends on
+ * the bar still running, and keeps its count of bars (the last hour: 60) as
+ * the clock moves; a past one covers its range with whole bars.
  */
 export async function getLiveTraffic(
   model: SampleSource & CountSource,
@@ -212,28 +240,10 @@ export async function getLiveTraffic(
   const live = to >= pinned.getTime() - CACHE_QUANTUM_MS;
   const drawn = { from, to, live };
   const bucketMs = resolveBucketMs(query.bucket, drawn);
-  const { last, count: barCount } = barsOver(drawn, bucketMs);
-  const count = Math.min(barCount, MAX_BARS);
-  const start = last - (count - 1) * bucketMs;
-  const bars = Array.from({ length: count }, (_, index) =>
-    emptyBucket(start + index * bucketMs),
+  const bars = await drawnBars.cached(
+    `bars:${rangeKey(range)}:${live}:${bucketMs}:${scopeId(keys)}`,
+    () => drawBars(model, drawn, bucketMs, keys),
   );
-  const barAt = (at: number): TrafficBucket | undefined =>
-    bars[Math.floor((at - start) / bucketMs)];
-  if (to - from <= RECENT_SPAN_MS) {
-    for (const sample of await loadSamples(model, range, keys)) {
-      const bar = barAt(new Date(sample.timestamp).getTime());
-      if (bar) addSample(bar, sample);
-    }
-  } else {
-    for (const minute of await minuteCounts(model, range, keys)) {
-      const bar = barAt(minute.minute);
-      if (!bar) continue;
-      bar.requests += minute.requests;
-      bar.clientErrors += minute.clientErrors;
-      bar.serverErrors += minute.serverErrors;
-    }
-  }
   const total = sumBuckets(bars);
   return {
     buckets: bars.map((bar) => ({

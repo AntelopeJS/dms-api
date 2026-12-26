@@ -5,9 +5,16 @@ import type {
 } from "@/db/models/request_log.model";
 import { createMemo } from "@/memo";
 import { getConfig } from "@/config";
-import { isNumber } from "@/guards";
 import { type DayStatistics, LATE_LOG_MS, type RouteStatistics } from "@/types";
 import { aggregateMemo, CACHE_TTL_MS } from "./aggregate-cache";
+import {
+  callsByRoute,
+  durationOf,
+  keptWith,
+  type MinuteCount,
+  minutesOf,
+  type RouteCalls,
+} from "./route-calls";
 import { scopeRouteKey } from "./scope";
 import {
   emptyHistogram,
@@ -16,7 +23,9 @@ import {
   latencyBucketIndex,
 } from "./statistics-utils";
 import {
+  chunksBetween,
   rangeKey,
+  type SampleChunk,
   samplesIn,
   type SampleSource,
   type ScopeKeys,
@@ -36,7 +45,6 @@ import {
 export {
   forgetRecentScan,
   loadErrorSamples,
-  loadSamples,
   RECENT_SPAN_MS,
   type SampleSource,
   type ScopeKeys,
@@ -72,8 +80,10 @@ export interface TrafficBucket {
   /**
    * Every measured duration, while every part of the bucket comes from the
    * logs: the p95 is then exact. Null (or absent) once a day rollup is in.
+   * The first list is the bucket's own; the others belong to the buckets
+   * folded into it, shared rather than copied.
    */
-  durations?: number[] | null;
+  durations?: number[][] | null;
 }
 
 export function emptyBucket(start: number): TrafficBucket {
@@ -87,7 +97,7 @@ export function emptyBucket(start: number): TrafficBucket {
     minLatency: 0,
     timed: 0,
     histogram: emptyHistogram(),
-    durations: [],
+    durations: [[]],
   };
 }
 
@@ -95,14 +105,6 @@ function addLatency(bucket: TrafficBucket, min: number, max: number): void {
   bucket.minLatency =
     bucket.timed === 0 ? min : Math.min(bucket.minLatency, min);
   bucket.maxLatency = Math.max(bucket.maxLatency, max);
-}
-
-/** The duration of a logged call, or null when it was not measured. */
-export function durationOf(
-  sample: Pick<RequestLogSample, "responseTimeMs">,
-): number | null {
-  const ms = sample.responseTimeMs;
-  return isNumber(ms) && Number.isFinite(ms) ? ms : null;
 }
 
 /** Fold one logged request into its bucket. */
@@ -115,7 +117,7 @@ export function addSample(
     addLatency(bucket, ms, ms);
     bucket.totalLatency += ms;
     bucket.histogram[latencyBucketIndex(ms)] += 1;
-    bucket.durations?.push(ms);
+    bucket.durations?.[0].push(ms);
     bucket.timed += 1;
   }
   bucket.requests += 1;
@@ -133,7 +135,7 @@ function addHistogram(target: TrafficBucket, histogram: number[]): void {
 /** Add the durations of a part holding `timed` measured calls. */
 function addDurations(
   target: TrafficBucket,
-  durations: number[] | null | undefined,
+  durations: number[][] | null | undefined,
   timed: number,
 ): void {
   if (timed === 0 || !target.durations) return;
@@ -141,7 +143,9 @@ function addDurations(
     target.durations = null;
     return;
   }
-  for (const ms of durations) target.durations.push(ms);
+  for (const list of durations) {
+    if (list.length > 0) target.durations.push(list);
+  }
 }
 
 /** Fold one day rollup into its bucket. */
@@ -197,11 +201,14 @@ const P95 = 0.95;
  */
 export function p95Latency(bucket: TrafficBucket): number | null {
   if (bucket.timed === 0) return null;
-  if (bucket.durations?.length) return exactQuantile(bucket.durations, P95);
-  return histogramQuantile(bucket.histogram, P95, {
-    min: bucket.minLatency,
-    max: bucket.maxLatency,
-  });
+  const exact = bucket.durations && exactQuantile(bucket.durations, P95);
+  return (
+    exact ??
+    histogramQuantile(bucket.histogram, P95, {
+      min: bucket.minLatency,
+      max: bucket.maxLatency,
+    })
+  );
 }
 
 /** Share (0-1) of the calls answered with a 4xx or a 5xx. */
@@ -231,22 +238,29 @@ function emptyBuckets(starts: number[]): TrafficBucket[] {
   return starts.map(emptyBucket);
 }
 
-/** Per-route traffic of the samples bucketed on `starts`. */
-function bucketSamplesByRoute(
-  samplesByTime: RequestLogSample[],
+export const trafficOf = keptWith((calls: RouteCalls) => {
+  const bucket = emptyBucket(0);
+  for (const sample of calls.samples) addSample(bucket, sample);
+  return bucket;
+});
+
+function bucketByRoute(
+  chunks: SampleChunk[],
   starts: number[],
 ): Map<string, TrafficBucket[]> {
   const routes = new Map<string, TrafficBucket[]>();
-  let position = 0;
-  for (const sample of samplesByTime) {
-    while (timeOf(sample) >= starts[position + 1]) position += 1;
-    const key = scopeRouteKey(sample.method, sample.uri);
-    let buckets = routes.get(key);
-    if (!buckets) {
-      buckets = emptyBuckets(starts);
-      routes.set(key, buckets);
+  for (const [position, start] of starts.entries()) {
+    const end = starts[position + 1] ?? Infinity;
+    for (const chunk of chunksBetween(chunks, start, end)) {
+      for (const [key, calls] of callsByRoute(chunk)) {
+        let buckets = routes.get(key);
+        if (!buckets) {
+          buckets = emptyBuckets(starts);
+          routes.set(key, buckets);
+        }
+        addBucket(buckets[position], trafficOf(calls));
+      }
     }
-    addSample(buckets[position], sample);
   }
   return routes;
 }
@@ -309,9 +323,9 @@ function dayProfile(
         from: new Date(dayStart),
         to: new Date(nextDay(dayStart)),
       };
-      const { samples } = await scanSamples(model, range);
+      const chunks = await scanSamples(model, range);
       const profile: DayProfile = new Map();
-      for (const sample of samples) {
+      for (const sample of chunks.flat()) {
         const key = scopeRouteKey(sample.method, sample.uri);
         const minute = bucketOf(timeOf(sample), "minute");
         const minutes = profile.get(key) ?? [];
@@ -329,12 +343,25 @@ function dayProfile(
   );
 }
 
-/** The calls of one route in one minute, by outcome. */
-export interface MinuteCount {
-  minute: number;
-  requests: number;
-  clientErrors: number;
-  serverErrors: number;
+/**
+ * The calls per minute of the routes in scope over `range`, from the logs: one
+ * entry per route and per minute that saw any.
+ */
+export async function loggedMinutes(
+  model: SampleSource,
+  range: TimeRange,
+  keys: ScopeKeys,
+): Promise<MinuteCount[]> {
+  if (keys && keys.size === 0) return [];
+  const { requestSlownessThreshold } = getConfig();
+  const minutes: MinuteCount[] = [];
+  for (const chunk of await samplesIn(model, range)) {
+    for (const [key, calls] of callsByRoute(chunk)) {
+      if (keys && !keys.has(key)) continue;
+      minutes.push(...minutesOf(calls, requestSlownessThreshold));
+    }
+  }
+  return minutes;
 }
 
 /** A past day of logs, per route and per minute, counts only. */
@@ -351,27 +378,6 @@ const countedDays = createMemo<DayCounts>(MAX_COUNTED_DAYS, PAST_DAY_TTL_MS);
 /** Forget the counted days: for tests, with the aggregate cache. */
 export function forgetDayCounts(): void {
   countedDays.clear();
-}
-
-/** Fold one logged request into the minutes of its route. */
-function countSample(
-  routes: DayCounts,
-  sample: RequestLogSample,
-  keys: ScopeKeys,
-): void {
-  const key = scopeRouteKey(sample.method, sample.uri);
-  if (keys && !keys.has(key)) return;
-  const minute = bucketOf(timeOf(sample), "minute");
-  const minutes = routes.get(key) ?? [];
-  let last = minutes[minutes.length - 1];
-  if (!last || last.minute !== minute) {
-    last = { minute, requests: 0, clientErrors: 0, serverErrors: 0 };
-    minutes.push(last);
-    routes.set(key, minutes);
-  }
-  last.requests += 1;
-  if (sample.statusCode >= 500) last.serverErrors += 1;
-  else if (sample.statusCode >= 400) last.clientErrors += 1;
 }
 
 /** Fold the calls the database counted per status code into their minute. */
@@ -452,13 +458,8 @@ export async function minuteCounts(
     }
   }
   if (to > today) {
-    const recent: DayCounts = new Map();
-    const samples = await samplesIn(model, {
-      from: new Date(Math.max(from, today)),
-      to: range.to,
-    });
-    for (const sample of samples) countSample(recent, sample, keys);
-    for (const minutes of recent.values()) minutes.forEach(keep);
+    const recent = { from: new Date(Math.max(from, today)), to: range.to };
+    (await loggedMinutes(model, recent, keys)).forEach(keep);
   }
   return counts;
 }
@@ -596,11 +597,8 @@ export function windowTraffic(
     async () => {
       if (granularity === "day") return dayTraffic(models, range);
       const starts = bucketStarts(range, granularity);
-      const samples = await samplesIn(models.logs, range);
-      return {
-        starts,
-        routes: bucketSamplesByRoute(samples, starts),
-      };
+      const chunks = await samplesIn(models.logs, range);
+      return { starts, routes: bucketByRoute(chunks, starts) };
     },
   );
 }

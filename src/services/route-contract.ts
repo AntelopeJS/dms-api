@@ -237,8 +237,8 @@ function latencyOf(
     .filter((sample) => sample.statusCode < 400)
     .map((sample) => sample.responseTimeMs)
     .filter((ms): ms is number => typeof ms === "number");
-  const p50 = exactQuantile(durations, 0.5);
-  const p95 = exactQuantile(durations, 0.95);
+  const p50 = exactQuantile([durations], 0.5);
+  const p95 = exactQuantile([durations], 0.95);
   return p50 === null || p95 === null ? null : { p50, p95 };
 }
 

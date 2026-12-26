@@ -3,7 +3,7 @@ import type {
   RequestLogFilters,
   RequestLogSample,
 } from "@/db/models/request_log.model";
-import { LATE_LOG_MS, MS_PER_DAY } from "@/types";
+import { LATE_LOG_MS, MS_PER_DAY, MS_PER_HOUR, MS_PER_MINUTE } from "@/types";
 import { aggregateMemo } from "./aggregate-cache";
 import { scopeRouteKey } from "./scope";
 import { CACHE_QUANTUM_MS, pinnedNow, type TimeRange } from "./window";
@@ -24,20 +24,43 @@ function inScope(keys: ScopeKeys, method: string, uri: string): boolean {
   return !keys || keys.has(scopeRouteKey(method, uri));
 }
 
+export function scopeId(keys: ScopeKeys): string {
+  return keys ? [...keys].join() : "*";
+}
+
 /**
  * Health, "Needs attention", the routes tree and the 24h charts all read the
  * last day of requests: it is loaded once and the others slice it.
  */
 export const RECENT_SPAN_MS = MS_PER_DAY;
 
-/** Samples sorted by time, with their timestamps for a binary search. */
-interface SampleSet {
-  samples: RequestLogSample[];
-  times: number[];
-}
+/**
+ * Requests of one hour of the clock, sorted by time. The scan of a rolling
+ * range keeps the chunk of a past hour as it is, the same array on every live
+ * tick, so what is computed from a chunk can be kept with it: a tick then
+ * costs the hours that changed, not the whole day.
+ */
+export type SampleChunk = readonly RequestLogSample[];
 
 export function timeOf(sample: RequestLogSample): number {
   return sample.timestamp.getTime();
+}
+
+function elapsedHourOf(at: number): number {
+  const minutes = new Date(at).getMinutes();
+  return at - minutes * MS_PER_MINUTE - (at % MS_PER_MINUTE);
+}
+
+function splitByHour(samples: RequestLogSample[]): SampleChunk[] {
+  const chunks: SampleChunk[] = [];
+  let start = 0;
+  while (start < samples.length) {
+    const hour = elapsedHourOf(timeOf(samples[start]));
+    const end = lowerBound(samples, hour + MS_PER_HOUR);
+    chunks.push(samples.slice(start, end));
+    start = end;
+  }
+  return chunks;
 }
 
 /** `[range.from, range.to)` of the logs, by one scan, sorted by time. */
@@ -45,45 +68,68 @@ export async function scanSamples(
   model: SampleSource,
   range: TimeRange,
   filters: RequestLogFilters = {},
-): Promise<SampleSet> {
+): Promise<SampleChunk[]> {
   const to = range.to.getTime();
   const rows = await model.samples({
     ...filters,
     since: range.from,
     until: range.to,
   });
-  const samples = rows
-    .filter((sample) => timeOf(sample) < to)
-    .sort((a, b) => timeOf(a) - timeOf(b));
-  return { samples, times: samples.map(timeOf) };
+  return splitByHour(
+    rows
+      .filter((sample) => timeOf(sample) < to)
+      .sort((a, b) => timeOf(a) - timeOf(b)),
+  );
 }
 
-/** First index of `times` at or after `at`. */
-function lowerBound(times: number[], at: number): number {
+function lowerBound(samples: SampleChunk, at: number): number {
   let low = 0;
-  let high = times.length;
+  let high = samples.length;
   while (low < high) {
     const middle = (low + high) >> 1;
-    if (times[middle] < at) low = middle + 1;
+    if (timeOf(samples[middle]) < at) low = middle + 1;
     else high = middle;
   }
   return low;
 }
 
-const sampleSets = aggregateMemo<SampleSet>();
-const errorSets = aggregateMemo<SampleSet>();
+const sampleSets = aggregateMemo<SampleChunk[]>();
+const errorSets = aggregateMemo<SampleChunk[]>();
 
-function sliceSet(set: SampleSet, range: TimeRange): SampleSet {
-  const start = lowerBound(set.times, range.from.getTime());
-  const end = lowerBound(set.times, range.to.getTime());
-  return {
-    samples: set.samples.slice(start, end),
-    times: set.times.slice(start, end),
-  };
+/** The requests of `[from, to)`: a chunk wholly inside is the same array. */
+export function chunksBetween(
+  chunks: readonly SampleChunk[],
+  from: number,
+  to: number,
+): SampleChunk[] {
+  const inside: SampleChunk[] = [];
+  for (const chunk of chunks) {
+    const start = lowerBound(chunk, from);
+    const end = lowerBound(chunk, to);
+    if (end - start === chunk.length) inside.push(chunk);
+    else if (end > start) inside.push(chunk.slice(start, end));
+  }
+  return inside;
 }
 
-function slice(set: SampleSet, range: TimeRange): RequestLogSample[] {
-  return sliceSet(set, range).samples;
+function slice(chunks: SampleChunk[], range: TimeRange): SampleChunk[] {
+  return chunksBetween(chunks, range.from.getTime(), range.to.getTime());
+}
+
+function joinAtSharedHour(
+  earlier: SampleChunk[],
+  later: SampleChunk[],
+): SampleChunk[] {
+  const last = earlier.at(-1);
+  const first = later.at(0);
+  if (
+    !last ||
+    !first ||
+    elapsedHourOf(timeOf(last[0])) !== elapsedHourOf(timeOf(first[0]))
+  ) {
+    return [...earlier, ...later];
+  }
+  return [...earlier.slice(0, -1), last.concat(first), ...later.slice(1)];
 }
 
 export function rangeKey(range: TimeRange): string {
@@ -95,7 +141,7 @@ interface RollingScan {
   model: SampleSource;
   from: number;
   to: number;
-  set: SampleSet;
+  chunks: SampleChunk[];
 }
 
 /**
@@ -111,7 +157,7 @@ async function extendScan(
   model: SampleSource,
   range: TimeRange,
   filters: RequestLogFilters = {},
-): Promise<SampleSet> {
+): Promise<SampleChunk[]> {
   const from = range.from.getTime();
   if (
     !previous ||
@@ -123,19 +169,12 @@ async function extendScan(
     return scanSamples(model, range, filters);
   }
   const tail = previous.to - LATE_LOG_MS;
-  const kept = sliceSet(previous.set, {
-    from: range.from,
-    to: new Date(tail),
-  });
   const fresh = await scanSamples(
     model,
     { from: new Date(tail), to: range.to },
     filters,
   );
-  return {
-    samples: kept.samples.concat(fresh.samples),
-    times: kept.times.concat(fresh.times),
-  };
+  return joinAtSharedHour(chunksBetween(previous.chunks, from, tail), fresh);
 }
 
 /** Keeps `scan` under `key` unless a later one of the same range is there. */
@@ -156,16 +195,16 @@ async function scanRolling(
   model: SampleSource,
   range: TimeRange,
   filters?: RequestLogFilters,
-): Promise<SampleSet> {
+): Promise<SampleChunk[]> {
   const scans = rollingScans;
-  const set = await extendScan(scans.get(key), model, range, filters);
+  const chunks = await extendScan(scans.get(key), model, range, filters);
   keepScan(scans, key, {
     model,
     from: range.from.getTime(),
     to: range.to.getTime(),
-    set,
+    chunks,
   });
-  return set;
+  return chunks;
 }
 
 function isDayBefore(range: TimeRange, recent: TimeRange): boolean {
@@ -187,7 +226,7 @@ export function forgetRecentScan(): void {
 }
 
 /**
- * Every logged request of `range`, every route, sorted by time. A range
+ * Every logged request of `range`, every route, hour by hour. A range
  * inside the last day is sliced out of the shared recent scan; any other is
  * scanned once and cached under its bounds. A caller with its own clock asks
  * up to a few seconds past the pinned "now": those requests are left for the
@@ -196,7 +235,7 @@ export function forgetRecentScan(): void {
 export async function samplesIn(
   model: SampleSource,
   range: TimeRange,
-): Promise<RequestLogSample[]> {
+): Promise<SampleChunk[]> {
   const now = pinnedNow();
   const recent: TimeRange = {
     from: new Date(now.getTime() - RECENT_SPAN_MS),
@@ -206,30 +245,17 @@ export async function samplesIn(
     range.from >= recent.from &&
     range.to.getTime() <= now.getTime() + CACHE_QUANTUM_MS
   ) {
-    const set = await sampleSets.cached(`samples:${rangeKey(recent)}`, () =>
+    const chunks = await sampleSets.cached(`samples:${rangeKey(recent)}`, () =>
       scanRolling("recent", model, recent),
     );
-    return slice(set, range);
+    return slice(chunks, range);
   }
-  const set = await sampleSets.cached(`samples:${rangeKey(range)}`, () =>
+  const chunks = await sampleSets.cached(`samples:${rangeKey(range)}`, () =>
     isDayBefore(range, recent)
       ? scanRolling("day-before", model, range)
       : scanSamples(model, range),
   );
-  return slice(set, range);
-}
-
-/** Logged requests in scope over `range`, reduced to what aggregations read. */
-export async function loadSamples(
-  model: SampleSource,
-  range: TimeRange,
-  keys: ScopeKeys,
-): Promise<RequestLogSample[]> {
-  if (keys && keys.size === 0) return [];
-  const samples = await samplesIn(model, range);
-  return keys
-    ? samples.filter((sample) => inScope(keys, sample.method, sample.uri))
-    : samples;
+  return slice(chunks, range);
 }
 
 /**
@@ -240,7 +266,7 @@ async function scanErrors(
   model: SampleSource,
   range: TimeRange,
   minStatus: 400 | 500,
-): Promise<SampleSet> {
+): Promise<SampleChunk[]> {
   const filters = { statusMin: minStatus };
   const to = range.to.getTime();
   if (to < pinnedNow().getTime() - CACHE_QUANTUM_MS)
@@ -263,11 +289,11 @@ export async function loadErrorSamples(
   minStatus: 400 | 500,
 ): Promise<RequestLogSample[]> {
   if (keys && keys.size === 0) return [];
-  const set = await errorSets.cached(
+  const chunks = await errorSets.cached(
     `errors:${minStatus}:${rangeKey(range)}`,
     () => scanErrors(model, range, minStatus),
   );
-  const samples = slice(set, range);
+  const samples = slice(chunks, range).flat();
   return keys
     ? samples.filter((sample) => inScope(keys, sample.method, sample.uri))
     : samples;

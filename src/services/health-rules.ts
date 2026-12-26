@@ -1,10 +1,9 @@
-import type { RequestLogSample } from "@/db/models/request_log.model";
 import {
   CRITICAL_ERROR_RATE,
   ELEVATED_ERROR_RATE,
   MS_PER_MINUTE,
 } from "@/types";
-import { durationOf } from "./traffic";
+import type { MinuteCalls } from "./route-calls";
 import type { TimeRange } from "./window";
 
 /**
@@ -111,12 +110,12 @@ interface MinuteSeries {
   serverErrors: Uint32Array;
   slowCalls: Uint32Array;
   timed: Uint32Array;
+  latestStartWithMinRequests: Int32Array;
 }
 
 function prefixSeries(
-  samples: RequestLogSample[],
+  calls: readonly MinuteCalls[][],
   lookback: TimeRange,
-  slowThresholdMs: number,
 ): MinuteSeries {
   const start =
     Math.floor(lookback.from.getTime() / MS_PER_MINUTE) * MS_PER_MINUTE;
@@ -128,23 +127,36 @@ function prefixSeries(
   const serverErrors = new Uint32Array(minutes + 1);
   const slowCalls = new Uint32Array(minutes + 1);
   const timed = new Uint32Array(minutes + 1);
-  for (const sample of samples) {
-    const index = Math.floor(
-      (sample.timestamp.getTime() - start) / MS_PER_MINUTE,
-    );
-    if (index < 0 || index >= minutes) continue;
-    requests[index + 1] += 1;
-    if (sample.statusCode >= 500) serverErrors[index + 1] += 1;
-    const ms = durationOf(sample);
-    if (ms !== null) {
-      timed[index + 1] += 1;
-      if (ms >= slowThresholdMs) slowCalls[index + 1] += 1;
+  for (const list of calls) {
+    for (const minute of list) {
+      const index = (minute.minute - start) / MS_PER_MINUTE;
+      if (index < 0 || index >= minutes) continue;
+      requests[index + 1] += minute.requests;
+      serverErrors[index + 1] += minute.serverErrors;
+      slowCalls[index + 1] += minute.slowCalls;
+      timed[index + 1] += minute.timed;
     }
   }
   for (const sums of [requests, serverErrors, slowCalls, timed]) {
     for (let end = 1; end <= minutes; end += 1) sums[end] += sums[end - 1];
   }
-  return { start, minutes, requests, serverErrors, slowCalls, timed };
+  const latestStartWithMinRequests = new Int32Array(minutes);
+  let from = -1;
+  for (let at = 0; at < minutes; at += 1) {
+    while (between(requests, from + 1, at) >= HEALTH_THRESHOLDS.minRequests) {
+      from += 1;
+    }
+    latestStartWithMinRequests[at] = from;
+  }
+  return {
+    start,
+    minutes,
+    requests,
+    serverErrors,
+    slowCalls,
+    timed,
+    latestStartWithMinRequests,
+  };
 }
 
 /** Sum of `sums` over the minutes `[from, to]` (indices, inclusive). */
@@ -154,8 +166,7 @@ function between(sums: Uint32Array, from: number, to: number): number {
 
 /**
  * First minute of the window ending at minute `at`: `span` minutes back,
- * then further until it holds `minRequests` calls, never before `floor`: the
- * latest start that holds enough calls, found by binary search.
+ * then further until it holds `minRequests` calls, never before `floor`.
  */
 function windowStart(
   series: MinuteSeries,
@@ -163,21 +174,10 @@ function windowStart(
   span: number,
   floor: number,
 ): number {
-  const from = Math.max(floor, at - span + 1);
-  if (between(series.requests, from, at) >= HEALTH_THRESHOLDS.minRequests) {
-    return from;
-  }
-  let low = floor;
-  let high = from;
-  while (low < high) {
-    const middle = (low + high + 1) >> 1;
-    if (between(series.requests, middle, at) >= HEALTH_THRESHOLDS.minRequests) {
-      low = middle;
-    } else {
-      high = middle - 1;
-    }
-  }
-  return low;
+  return Math.max(
+    floor,
+    Math.min(at - span + 1, series.latestStartWithMinRequests[at]),
+  );
 }
 
 /** First minutes of the windows the degraded and the down rules read at `at`. */
@@ -246,47 +246,46 @@ function minuteTime(series: MinuteSeries, index: number): Date {
  * never before the previous incident ended.
  */
 function incidentStartOf(
-  samples: RequestLogSample[],
+  calls: readonly MinuteCalls[][],
   series: MinuteSeries,
   runStart: number,
   floor: number,
-  rule: { slowThresholdMs: number; withSlow: boolean },
+  withSlow: boolean,
 ): Date {
   const from = minuteTime(
     series,
     windowStart(series, runStart, HEALTH_THRESHOLDS.windowMinutes, floor),
   ).getTime();
   const to = minuteTime(series, runStart + 1).getTime();
-  let first: number | null = null;
-  for (const sample of samples) {
-    const at = sample.timestamp.getTime();
-    if (at < from || at >= to || (first !== null && at >= first)) continue;
-    const ms = durationOf(sample);
-    const bad =
-      sample.statusCode >= 500 ||
-      (rule.withSlow && ms !== null && ms >= rule.slowThresholdMs);
-    if (bad) first = at;
+  let first = Infinity;
+  for (const list of calls) {
+    for (const minute of list) {
+      if (minute.minute < from || minute.minute >= to) continue;
+      first = Math.min(first, minute.firstServerError ?? Infinity);
+      if (withSlow) first = Math.min(first, minute.firstSlowCall ?? Infinity);
+    }
   }
-  return first === null ? minuteTime(series, runStart) : new Date(first);
+  return first === Infinity ? minuteTime(series, runStart) : new Date(first);
 }
 
 /**
- * The verdict the rules give `samples` (one route's, or the whole scope's)
- * at the end of `lookback`, with the incident it belongs to.
+ * The verdict the rules give `calls` (one route's, or the whole scope's), as
+ * lists in any order, at the end of `lookback`, with the incident it belongs
+ * to.
  */
 export function evaluateHealth(
-  samples: RequestLogSample[],
+  calls: readonly MinuteCalls[][],
   lookback: TimeRange,
-  slowThresholdMs: number,
   withSlow: boolean,
 ): HealthEvaluation {
-  if (samples.length === 0) {
+  if (calls.length === 0) {
     return { verdict: "idle", incident: null, durationMs: null, windows: null };
   }
-  const series = prefixSeries(samples, lookback, slowThresholdMs);
-  const states = Array.from({ length: series.minutes }, (_, at) =>
-    stateAt(series, at, withSlow),
-  );
+  const series = prefixSeries(calls, lookback);
+  const states = new Uint8Array(series.minutes);
+  for (let at = 0; at < states.length; at += 1) {
+    states[at] = stateAt(series, at, withSlow);
+  }
   const now = lookback.to.getTime();
   const last = series.minutes - 1;
   const current = states[last];
@@ -308,10 +307,7 @@ export function evaluateHealth(
   const start =
     runStart === 0
       ? null
-      : incidentStartOf(samples, series, runStart, previousEnd + 1, {
-          slowThresholdMs,
-          withSlow,
-        });
+      : incidentStartOf(calls, series, runStart, previousEnd + 1, withSlow);
   if (current !== OK) {
     let stateStart = last;
     while (stateStart > 0 && states[stateStart - 1] === current) stateStart--;

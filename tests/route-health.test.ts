@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { RequestLogSample } from "@/db/models/request_log.model";
 import { evaluateHealth } from "@/services/health-rules";
+import { callsByRoute, minutesOf } from "@/services/route-calls";
 import {
   computeRouteHealth,
   evaluateRoutes,
@@ -52,12 +53,21 @@ function steady(
   );
 }
 
+function byTime(samples: RequestLogSample[]): RequestLogSample[] {
+  return samples.toSorted((a, b) => +a.timestamp - +b.timestamp);
+}
+
+function judge(samples: RequestLogSample[], withSlow = true) {
+  const minutes = [...callsByRoute(byTime(samples)).values()].map((calls) =>
+    minutesOf(calls, SLOW_MS),
+  );
+  return evaluateHealth(minutes, LOOKBACK, withSlow);
+}
+
 describe("evaluateHealth", () => {
   it("is idle without a call and operational on clean traffic", () => {
-    expect(evaluateHealth([], LOOKBACK, SLOW_MS, true).verdict).toBe("idle");
-    expect(
-      evaluateHealth(steady("/a", 100, 0), LOOKBACK, SLOW_MS, true).verdict,
-    ).toBe("operational");
+    expect(judge([]).verdict).toBe("idle");
+    expect(judge(steady("/a", 100, 0)).verdict).toBe("operational");
   });
 
   it("shrugs off one 500 among thousands of calls", () => {
@@ -65,9 +75,7 @@ describe("evaluateHealth", () => {
       ...steady("/a", 2000, 0, 0.005),
       sample("/a", 500, ago(3)),
     ];
-    expect(evaluateHealth(samples, LOOKBACK, SLOW_MS, true).verdict).toBe(
-      "operational",
-    );
+    expect(judge(samples).verdict).toBe("operational");
   });
 
   it("is degraded from 1 % of 5xx, since the first of them", () => {
@@ -77,7 +85,7 @@ describe("evaluateHealth", () => {
       sample("/a", 500, ago(5)),
       sample("/a", 500, ago(2)),
     ];
-    const health = evaluateHealth(samples, LOOKBACK, SLOW_MS, true);
+    const health = judge(samples);
     expect(health.verdict).toBe("degraded");
     expect(health.incident?.start).toEqual(ago(10));
     expect(health.incident?.end).toBeNull();
@@ -89,9 +97,7 @@ describe("evaluateHealth", () => {
       ...steady("/a", 40, 0, 0.1),
       ...steady("/a", 20, 0, 0.2, { statusCode: 500 }),
     ];
-    expect(evaluateHealth(samples, LOOKBACK, SLOW_MS, true).verdict).toBe(
-      "down",
-    );
+    expect(judge(samples).verdict).toBe("down");
   });
 
   it("recovers for 15 minutes once the errors stop, then is operational", () => {
@@ -99,15 +105,13 @@ describe("evaluateHealth", () => {
       ...steady("/a", 600, 0, 0.1),
       ...steady("/a", 10, minutesAgo, 0.1, { statusCode: 500 }),
     ];
-    const recovered = evaluateHealth(burst(20), LOOKBACK, SLOW_MS, true);
+    const recovered = judge(burst(20));
     expect(
       recovered.verdict,
       "The burst leaves the 15-minute window 15 minutes after it ended.",
     ).toBe("recovered");
     expect(recovered.incident?.end).not.toBeNull();
-    expect(evaluateHealth(burst(45), LOOKBACK, SLOW_MS, true).verdict).toBe(
-      "operational",
-    );
+    expect(judge(burst(45)).verdict).toBe("operational");
   });
 
   it("is degraded when the p95 reaches the slow threshold", () => {
@@ -115,19 +119,13 @@ describe("evaluateHealth", () => {
       ...steady("/a", 90, 0, 0.1),
       ...steady("/a", 10, 0, 0.1, { responseTimeMs: 1500 }),
     ];
-    expect(evaluateHealth(samples, LOOKBACK, SLOW_MS, true).verdict).toBe(
-      "degraded",
-    );
-    expect(evaluateHealth(samples, LOOKBACK, SLOW_MS, false).verdict).toBe(
-      "operational",
-    );
+    expect(judge(samples).verdict).toBe("degraded");
+    expect(judge(samples, false).verdict).toBe("operational");
   });
 
   it("never reads a rate off fewer calls than the minimum", () => {
     const samples = [sample("/a", 500, ago(1)), sample("/a", 200, ago(2))];
-    expect(evaluateHealth(samples, LOOKBACK, SLOW_MS, true).verdict).toBe(
-      "operational",
-    );
+    expect(judge(samples).verdict).toBe("operational");
   });
 });
 
@@ -156,17 +154,19 @@ describe("computeRouteHealth", () => {
   it("groups errors by status and message, the most frequent first", () => {
     const health = computeRouteHealth(
       [
-        ...Array.from({ length: 3 }, () =>
-          sample("/orders", 422, ago(1), 50, {
-            errorMessage: "Out of stock",
-            method: "post",
+        [
+          ...Array.from({ length: 3 }, () =>
+            sample("/orders", 422, ago(1), 50, {
+              errorMessage: "Out of stock",
+              method: "post",
+            }),
+          ),
+          sample("/orders", 400, ago(1), 50, {
+            errorMessage: "Cart is empty",
+            method: "POST",
           }),
-        ),
-        sample("/orders", 400, ago(1), 50, {
-          errorMessage: "Cart is empty",
-          method: "POST",
-        }),
-        sample("/orders", 201, ago(1), 50, { method: "POST" }),
+          sample("/orders", 201, ago(1), 50, { method: "POST" }),
+        ],
       ],
       SLOW_MS,
     );
@@ -180,7 +180,7 @@ describe("computeRouteHealth", () => {
 
   it("counts an unmeasured call without a 0 ms duration", () => {
     const route = computeRouteHealth(
-      [sample("/a", 200, ago(1), 100), sample("/a", 500, ago(1), null)],
+      [[sample("/a", 200, ago(1), 100), sample("/a", 500, ago(1), null)]],
       SLOW_MS,
     ).get("GET:/a");
     expect(route?.traffic.requests).toBe(2);
@@ -201,7 +201,7 @@ describe("evaluateRoutes and routesNeedingAttention", () => {
       ...steady("/fine", 30, 0, 1),
       sample("/rare", 404, ago(1)),
     ];
-    const routes = evaluateRoutes(samples, LOOKBACK, SLOW_MS);
+    const routes = evaluateRoutes([byTime(samples)], LOOKBACK, SLOW_MS);
     expect(routes.get("GET:/old")?.state).toBe("recovered");
     expect(routes.get("GET:/fine")?.state).toBe("healthy");
     expect(
@@ -230,10 +230,18 @@ function trickleAfterBurst(quietMinutes: number): RequestLogSample[] {
 
 describe("a route called a few times an hour", () => {
   it("is recovered 15 minutes after its last 5xx, then healthy, like the API", () => {
-    const failing = evaluateRoutes(trickleAfterBurst(10), LOOKBACK, SLOW_MS);
+    const failing = evaluateRoutes(
+      [byTime(trickleAfterBurst(10))],
+      LOOKBACK,
+      SLOW_MS,
+    );
     expect(failing.get("GET:/refund")?.state).toBe("failing");
 
-    const recovered = evaluateRoutes(trickleAfterBurst(20), LOOKBACK, SLOW_MS);
+    const recovered = evaluateRoutes(
+      [byTime(trickleAfterBurst(20))],
+      LOOKBACK,
+      SLOW_MS,
+    );
     const route = recovered.get("GET:/refund");
     expect(route?.state).toBe("recovered");
     expect(route?.verdict).toBe("recovered");
@@ -242,15 +250,21 @@ describe("a route called a few times an hour", () => {
       "Back the minute the last 5xx left the 15-minute span.",
     ).toEqual(ago(20 - 15));
 
-    const healthy = evaluateRoutes(trickleAfterBurst(35), LOOKBACK, SLOW_MS);
+    const healthy = evaluateRoutes(
+      [byTime(trickleAfterBurst(35))],
+      LOOKBACK,
+      SLOW_MS,
+    );
     expect(healthy.get("GET:/refund")?.state).toBe("healthy");
     expect(healthy.get("GET:/refund")?.incident?.end).toEqual(ago(35 - 15));
   });
 
   it("gives the windows its verdict was read over", () => {
-    const route = evaluateRoutes(trickleAfterBurst(3), LOOKBACK, SLOW_MS).get(
-      "GET:/refund",
-    );
+    const route = evaluateRoutes(
+      [byTime(trickleAfterBurst(3))],
+      LOOKBACK,
+      SLOW_MS,
+    ).get("GET:/refund");
     expect(route?.verdict).toBe("down");
     const windows = route?.windows;
     expect(windows?.down.to).toEqual(NOW);

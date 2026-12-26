@@ -13,14 +13,20 @@ import {
   isSlowShare,
   percentOf,
 } from "./health-rules";
-import { scopeRouteKey } from "./scope";
 import {
-  addSample,
-  durationOf,
-  emptyBucket,
+  callsByRoute,
+  keptWith,
+  type MinuteCalls,
+  minutesOf,
+  type RouteCalls,
+} from "./route-calls";
+import {
   p95Latency,
+  sumBuckets,
   type TrafficBucket,
+  trafficOf,
 } from "./traffic";
+import { type SampleChunk, timeOf } from "./traffic-samples";
 import type { TimeRange } from "./window";
 
 /**
@@ -66,6 +72,8 @@ export interface RouteHealthState extends RouteHealth {
   p95Ms: number | null;
   /** Its latest call over the lookback. */
   lastCall: Date;
+  /** Its calls per minute over the lookback, hour by hour: what the rules read. */
+  minutes: MinuteCalls[][];
 }
 
 function addErrors(groups: Map<string, ErrorGroup>, added: ErrorGroup): void {
@@ -151,62 +159,63 @@ export function mergeErrorGroups(counted: readonly ErrorGroup[]): ErrorGroup[] {
   return sortErrorGroups(groups.values());
 }
 
-interface RouteGroup {
-  key: string;
-  method: string;
-  uri: string;
-  samples: RequestLogSample[];
-}
+const errorsOf = keptWith((calls: RouteCalls) => {
+  const groups = new Map<string, ErrorGroup>();
+  for (const sample of calls.samples) addError(groups, sample);
+  return groups;
+});
 
-function groupByRoute(samples: RequestLogSample[]): Map<string, RouteGroup> {
-  const routes = new Map<string, RouteGroup>();
-  for (const sample of samples) {
-    const key = scopeRouteKey(sample.method, sample.uri);
-    let route = routes.get(key);
-    if (!route) {
-      route = {
-        key,
-        method: sample.method.toUpperCase(),
-        uri: sample.uri,
-        samples: [],
-      };
-      routes.set(key, route);
+function groupByRoute(
+  chunks: readonly SampleChunk[],
+): Map<string, RouteCalls[]> {
+  const routes = new Map<string, RouteCalls[]>();
+  for (const chunk of chunks) {
+    for (const [key, calls] of callsByRoute(chunk)) {
+      const parts = routes.get(key);
+      if (parts) parts.push(calls);
+      else routes.set(key, [calls]);
     }
-    route.samples.push(sample);
   }
   return routes;
 }
 
-function summarizeRoute(route: RouteGroup): Omit<RouteHealth, "issue"> {
-  const traffic = emptyBucket(0);
+function summarizeRoute(parts: RouteCalls[]): Omit<RouteHealth, "issue"> {
+  const { key, method, uri } = parts[0];
   const groups = new Map<string, ErrorGroup>();
-  for (const sample of route.samples) {
-    addSample(traffic, sample);
-    addError(groups, sample);
+  for (const calls of parts) {
+    for (const group of errorsOf(calls).values()) addErrors(groups, group);
   }
   return {
-    key: route.key,
-    method: route.method,
-    uri: route.uri,
-    traffic,
+    key,
+    method,
+    uri,
+    traffic: sumBuckets(parts.map(trafficOf)),
     errors: sortErrorGroups(groups.values()),
   };
 }
 
-/** Per-route traffic, errors and issue of the logged `samples`. */
+/** Per-route traffic, errors and issue of the logged requests. */
 export function computeRouteHealth(
-  samples: RequestLogSample[],
+  chunks: readonly SampleChunk[],
   slowThresholdMs: number = getConfig().requestSlownessThreshold,
 ): Map<string, RouteHealth> {
   return new Map(
-    [...groupByRoute(samples)].map(([key, route]) => {
-      const summary = summarizeRoute(route);
+    [...groupByRoute(chunks)].map(([key, parts]) => {
+      const summary = summarizeRoute(parts);
       return [
         key,
         { ...summary, issue: issueOf(summary.traffic, slowThresholdMs) },
       ];
     }),
   );
+}
+
+function countSlowCalls(minutes: readonly MinuteCalls[][]): number {
+  let slowCalls = 0;
+  for (const list of minutes) {
+    for (const minute of list) slowCalls += minute.slowCalls;
+  }
+  return slowCalls;
 }
 
 function routeStateOf(
@@ -229,34 +238,35 @@ function routeStateOf(
 }
 
 /**
- * Every route of `samples` judged by the health rules at the end of
+ * Every route of `chunks` judged by the health rules at the end of
  * `lookback`: whether it fails now or recovered lately (minute by minute,
  * on its 5xx), and over the whole lookback whether it is slow (p95) or
  * answers many 4xx. Without a single 5xx a route can be neither failing nor
  * recovered: it skips the minute-by-minute pass.
  */
 export function evaluateRoutes(
-  samples: RequestLogSample[],
+  chunks: readonly SampleChunk[],
   lookback: TimeRange,
   slowThresholdMs: number = getConfig().requestSlownessThreshold,
 ): Map<string, RouteHealthState> {
   const routes = new Map<string, RouteHealthState>();
-  for (const [key, route] of groupByRoute(samples)) {
-    const summary = summarizeRoute(route);
+  for (const [key, parts] of groupByRoute(chunks)) {
+    const summary = summarizeRoute(parts);
+    const minutes = parts.map((calls) => minutesOf(calls, slowThresholdMs));
     const health: HealthEvaluation =
       summary.traffic.serverErrors > 0
-        ? evaluateHealth(route.samples, lookback, slowThresholdMs, false)
+        ? evaluateHealth(minutes, lookback, false)
         : {
             verdict: "operational",
             incident: null,
             durationMs: null,
             windows: null,
           };
-    const slowCalls = route.samples.filter((sample) => {
-      const ms = durationOf(sample);
-      return ms !== null && ms >= slowThresholdMs;
-    }).length;
-    const state = routeStateOf(health.verdict, summary.traffic, slowCalls);
+    const state = routeStateOf(
+      health.verdict,
+      summary.traffic,
+      countSlowCalls(minutes),
+    );
     routes.set(key, {
       ...summary,
       ...health,
@@ -267,11 +277,11 @@ export function evaluateRoutes(
           : null,
       p95Ms: p95Latency(summary.traffic),
       lastCall: new Date(
-        route.samples.reduce(
-          (latest, sample) => Math.max(latest, sample.timestamp.getTime()),
-          0,
+        Math.max(
+          ...parts.flatMap(({ samples }) => samples.slice(-1).map(timeOf)),
         ),
       ),
+      minutes,
     });
   }
   return routes;
