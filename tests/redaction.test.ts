@@ -58,6 +58,12 @@ describe("isSensitiveKey", () => {
   });
 });
 
+it("splits a key of 64,000 capitals in time linear in its length", () => {
+  const started = performance.now();
+  expect(isSensitiveKey(`${"A".repeat(64_000)}_password`)).toBe(true);
+  expect(performance.now() - started).toBeLessThan(500);
+});
+
 describe("card numbers", () => {
   it("checks the Luhn digit", () => {
     expect(passesLuhn("4242424242424242")).toBe(true);

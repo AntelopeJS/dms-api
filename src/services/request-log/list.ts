@@ -262,8 +262,8 @@ export interface RequestLogListOptions {
    * keep to the scope.
    */
   findOutsideScope?: boolean;
-  /** The Tester's requests only: what the Tester finds its calls among. */
-  testerOnly?: boolean;
+  /** The requests of one user's Tester only: what it finds its calls among. */
+  testerOf?: string;
 }
 
 /** Whether no request can match: a scope, a route or a missing route. */
@@ -348,7 +348,7 @@ export async function listRequestLogs(
     return { results: [], total: 0 };
   }
   if (scope) filters.routeKeys = [...scope];
-  if (options.testerOnly) filters.testerOnly = true;
+  if (options.testerOf !== undefined) filters.testerOf = options.testerOf;
   const [rows, total] = await Promise.all([
     model.rows(filters, {
       offset: positiveInt(query.offset),

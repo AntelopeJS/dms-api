@@ -219,19 +219,19 @@ export function validateSettings(
 
 /**
  * What the module configuration sets that the Settings form refuses (45 days
- * of statistics, a 1001 ms threshold, a secret header to capture), as
- * `field: reason` lines: the form could not save such a value back, so the
- * module does not start with it.
+ * of statistics, a 1001 ms threshold), as `field: reason` lines: the form
+ * could not save such a value back, so the module does not start with it. A
+ * header that carries a credential is no error: the module takes it out of the
+ * list at start.
  */
 export function configErrors(
   config: Omit<ApiSettingsPayload, "scope">,
-  isSensitiveHeader: (name: string) => boolean,
 ): string[] {
   const { [SETTINGS_FIELDS.scope]: _scope, ...values } = editableValues({
     ...config,
     scope: "all",
   });
-  const result = validateSettings(values, isSensitiveHeader);
+  const result = validateSettings(values, () => false);
   if (result.ok) return [];
   if (!Array.isArray(result.error)) {
     const { field, message, values: names } = result.error;

@@ -8,7 +8,10 @@ import { scopeRouteKey } from "../scope";
  */
 export type LogTable = "logs" | "overview" | "routes" | "tester";
 
-type ReadLog = Pick<RequestLog, "method" | "routeMethod" | "uri" | "source">;
+type ReadLog = Pick<
+  RequestLog,
+  "method" | "routeMethod" | "uri" | "source" | "sourceUser"
+>;
 
 function inScope(log: ReadLog, keys: Set<string> | null): boolean {
   return (
@@ -20,11 +23,12 @@ function inScope(log: ReadLog, keys: Set<string> | null): boolean {
 /**
  * Whether a panel opened from `table` may read `log` in full, headers and
  * bodies: only a request that table can list. `registered` says whether a
- * route of the API answers it, `keys` is the active scope (null: all).
+ * route of the API answers it, `keys` is the active scope (null: all) and
+ * `reader` the `sourceUserOf` who opens the panel.
  *  - the request logs page lists every request;
  *  - the Overview lists the requests of the scope;
  *  - the Routes page lists the requests of a route of the scope;
- *  - the Tester reads back its own calls, to any route, and replays a
+ *  - the Tester reads back the reader's own calls, to any route, and replays a
  *    request the Routes page lists.
  */
 export function canReadLog(
@@ -32,6 +36,7 @@ export function canReadLog(
   log: ReadLog,
   registered: boolean,
   keys: Set<string> | null,
+  reader: string,
 ): boolean {
   switch (table) {
     case "logs":
@@ -41,6 +46,9 @@ export function canReadLog(
     case "routes":
       return registered && inScope(log, keys);
     case "tester":
-      return log.source === "tester" || (registered && inScope(log, keys));
+      return (
+        (log.source === "tester" && log.sourceUser === reader) ||
+        (registered && inScope(log, keys))
+      );
   }
 }

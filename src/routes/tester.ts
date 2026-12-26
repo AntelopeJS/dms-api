@@ -12,10 +12,11 @@ export class TesterController extends Controller("/api/monitoring/tester") {
   /**
    * `{ header, value, expiresAt }`: the header the Tester sends its next
    * calls with, so the capture logs them as the Tester's and leaves them out
-   * of the statistics and the health. Valid 15 minutes; ask before each call.
+   * of the statistics and the health, and lets this user alone read them back.
+   * Valid 15 minutes; ask before each call.
    */
   @Get("source")
-  getSourceToken(@AuthUserWithPermission(testerBlock) _user: User) {
-    return issueTesterSourceToken();
+  getSourceToken(@AuthUserWithPermission(testerBlock) user: User) {
+    return issueTesterSourceToken(user._id);
   }
 }

@@ -56,10 +56,10 @@ export interface TesterSourceToken {
 }
 
 /**
- * A stand-in as long as a real token (`tester.<ms>.<base64url SHA-256>`), to
+ * A stand-in as long as a real token (`tester.<ms>.<base64url SHA-256>` twice), to
  * size a request before one is asked for.
  */
-export const SIZE_PROBE_SOURCE = `tester.${'0'.repeat(13)}.${'0'.repeat(43)}`
+export const SIZE_PROBE_SOURCE = `tester.${'0'.repeat(13)}.${'0'.repeat(43)}.${'0'.repeat(43)}`
 
 /** A token is asked again this long before it expires. */
 const SOURCE_RENEW_MARGIN_MS = 60_000

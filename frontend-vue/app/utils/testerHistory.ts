@@ -10,6 +10,8 @@ import {
   isStringRecord,
 } from './guards'
 import { startsWithRequestBody } from './http'
+import { isSecretName } from './secretNames'
+import { maskJson, maskPath, maskRecord, maskRows } from './testerMasks'
 import {
   AUTH_MODES,
   type BodyMode,
@@ -73,16 +75,56 @@ export const HISTORY_MAX = 25
 /** A stored response is cut here: the history is a reminder, not an archive. */
 const STORED_BODY_MAX = 4096
 
+const KEY_PREFIX = 'dmsApi.tester.'
 const HISTORY_PREFIX = 'dmsApi.tester.history.'
 const DRAFT_PREFIX = 'dmsApi.tester.draft.'
 const COMMON_HEADERS_KEY = 'dmsApi.tester.commonHeaders'
 const CONFIRMED_WRITES_KEY = 'dmsApi.tester.confirmedWrites'
 
-/** Headers a credential travels in: typed in the tester, never stored. */
-const SECRET_HEADERS = new Set(['authorization', 'cookie', 'x-api-key'])
+/** The id of the user whose data the browser holds. */
+const OWNER_KEY = 'dmsApi.tester.owner'
 
 /** The credentials of the drafts and the common headers, until reload. */
 const secrets = new Map<string, KeyValue[]>()
+
+/** No user is signed in: a late answer or a draft saved on leaving stays out. */
+let closed = false
+
+function forgetKeys(storage: StorageName): void {
+  const stored = window[storage]
+  const keys = Array.from({ length: stored.length }, (_, at) => stored.key(at))
+  for (const key of keys)
+    if (key?.startsWith(KEY_PREFIX)) stored.removeItem(key)
+}
+
+/**
+ * Keeps what this browser holds for `userId`, null once signed out: anything
+ * another user left, or an earlier version without saying whose, is forgotten.
+ */
+export function keepTesterDataOf(userId: string | null): void {
+  closed = userId === null
+  try {
+    if (userId && window.localStorage.getItem(OWNER_KEY) === userId) return
+    secrets.clear()
+    forgetKeys('sessionStorage')
+    forgetKeys('localStorage')
+    if (userId) window.localStorage.setItem(OWNER_KEY, userId)
+  } catch {
+    secrets.clear()
+  }
+}
+
+/** Forgets what this tab alone holds once another tab changed the user. */
+export function followOtherTabs(event: StorageEvent): void {
+  if (event.key !== OWNER_KEY) return
+  closed = event.newValue === null
+  secrets.clear()
+  forgetKeys('sessionStorage')
+}
+
+function remember(key: string, credentials: KeyValue[]): void {
+  if (!closed) secrets.set(key, credentials)
+}
 
 type StorageName = 'localStorage' | 'sessionStorage'
 
@@ -109,7 +151,7 @@ function write(
   key: string,
   value: Storable | null,
 ): void {
-  if (typeof window === 'undefined') return
+  if (typeof window === 'undefined' || closed) return
   try {
     if (value === null) window[storage].removeItem(key)
     else window[storage].setItem(key, JSON.stringify(value))
@@ -291,10 +333,6 @@ function isEntry(value: unknown): value is HistoryEntry {
   )
 }
 
-export function isSecretHeader(name: string): boolean {
-  return SECRET_HEADERS.has(name.toLowerCase())
-}
-
 interface SplitHeaders {
   kept: KeyValue[]
   removed: KeyValue[]
@@ -303,14 +341,14 @@ interface SplitHeaders {
 /** `headers` split into what may be stored and the credentials. */
 function splitSecrets(headers: KeyValue[]): SplitHeaders {
   return {
-    kept: headers.filter((entry) => !isSecretHeader(entry.name)),
-    removed: headers.filter((entry) => isSecretHeader(entry.name)),
+    kept: headers.filter((entry) => !isSecretName(entry.name)),
+    removed: headers.filter((entry) => isSecretName(entry.name)),
   }
 }
 
 /** Names of the credential headers a request sends. */
 export function secretNames(headers: Record<string, string>): string[] {
-  return Object.keys(headers).filter(isSecretHeader)
+  return Object.keys(headers).filter(isSecretName)
 }
 
 /**
@@ -352,24 +390,32 @@ export function patchResult(
 
 /**
  * Store the calls made to `route`. A response body is cut short, with its
- * real size kept, and credentials are never part of an entry: `useSession`
- * only says the session was on.
+ * real size kept, and credentials are never part of an entry: the headers are
+ * left out, the other values masked, and `useSession` only says the session
+ * was on.
  */
 export function saveHistory(route: string, entries: HistoryEntry[]): void {
   const trimmed = entries.slice(0, HISTORY_MAX).map((entry) => {
-    const { body } = entry.result
+    const { request, result } = entry
+    const body = maskJson(result.body)
     const cut = body.length > STORED_BODY_MAX
     return {
       ...entry,
+      path: maskPath(entry.path, request.pathValues),
       request: {
-        ...entry.request,
-        headers: splitSecrets(entry.request.headers).kept,
+        ...request,
+        headers: splitSecrets(request.headers).kept,
+        query: maskRows(request.query),
+        form: maskRows(request.form),
+        pathValues: maskRecord(request.pathValues),
+        body: maskJson(request.body),
       },
       result: {
-        ...entry.result,
+        ...result,
+        headers: maskRecord(result.headers),
         body: cut ? body.slice(0, STORED_BODY_MAX) : body,
-        bodySize: entry.result.bodySize ?? byteLength(body),
-        bodyTruncated: entry.result.bodyTruncated || cut,
+        bodySize: result.bodySize ?? byteLength(result.body),
+        bodyTruncated: result.bodyTruncated || cut,
       },
     }
   })
@@ -437,7 +483,7 @@ export function saveDraft(route: string, draft: TesterDraft | null): void {
     return
   }
   const { kept, removed } = splitSecrets(draft.request.headers)
-  secrets.set(key, removed)
+  remember(key, removed)
   write('sessionStorage', key, {
     ...draft,
     request: { ...draft.request, headers: kept },
@@ -519,7 +565,7 @@ export function saveCommonHeaders(headers: KeyValue[]): void {
   const { kept, removed } = splitSecrets(
     headers.filter((entry) => entry.name || entry.value),
   )
-  secrets.set(COMMON_HEADERS_KEY, removed)
+  remember(COMMON_HEADERS_KEY, removed)
   write('localStorage', COMMON_HEADERS_KEY, kept.length ? kept : null)
 }
 

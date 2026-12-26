@@ -6,6 +6,7 @@ import {
   hasConfirmedWrite,
   type HistoryEntry,
   historyEntry,
+  keepTesterDataOf,
   lastSuccessfulPathValues,
   loadCommonHeaders,
   loadDraft,
@@ -163,6 +164,131 @@ describe('tester history', () => {
         { name: 'x-api-key', value: '' },
       ]),
     ).toEqual(['X-Api-Key'])
+  })
+})
+
+describe('the credentials of a stored call', () => {
+  beforeEach(() => {
+    local.clear()
+    session.clear()
+  })
+
+  it('masks them wherever the call holds one, and leaves the rest as sent', () => {
+    const secret = 's3cr3t'
+    const token = { name: 'access_token', value: secret }
+    saveHistory('POST /reset/:token/:step', [
+      {
+        at: 1,
+        method: 'POST',
+        path: `/reset/${secret}/last?access_token=${secret}&page=2`,
+        request: request({
+          headers: [
+            { name: 'X-Auth-Token', value: secret },
+            { name: 'x-env', value: 'qa' },
+          ],
+          query: [token, { name: 'page', value: '2' }],
+          form: [token],
+          pathValues: { token: secret, step: 'last' },
+          body: `{"user":{"password":"${secret}","name":"Jane"}}`,
+        }),
+        result: result({
+          headers: { 'x-auth-token': secret, 'x-env': 'qa' },
+          body: `{"accessToken":"${secret}","note":"${'x'.repeat(5000)}"}`,
+        }),
+      },
+    ])
+    const stored = local.get('dmsApi.tester.history.POST /reset/:token/:step')
+    expect(stored).not.toContain(secret)
+    const [saved] = loadHistory('POST /reset/:token/:step')
+    expect(saved).toMatchObject({
+      path: '/reset/[REDACTED]/last?access_token=[REDACTED]&page=2',
+      request: {
+        headers: [{ name: 'x-env', value: 'qa' }],
+        query: [
+          { name: 'access_token', value: '[REDACTED]' },
+          { name: 'page', value: '2' },
+        ],
+        pathValues: { token: '[REDACTED]', step: 'last' },
+      },
+      result: { headers: { 'x-auth-token': '[REDACTED]', 'x-env': 'qa' } },
+    })
+    expect(JSON.parse(saved.request.body)).toEqual({
+      user: { password: '[REDACTED]', name: 'Jane' },
+    })
+  })
+
+  it('stores a body without any as it was typed', () => {
+    const body = '{ "id": 12345678901234567890 }'
+    saveHistory('POST /x', [{ ...entry(1), request: request({ body }) }])
+    expect(loadHistory('POST /x')[0].request.body).toBe(body)
+  })
+})
+
+describe('the end of a session', () => {
+  const headers = [
+    { name: 'x-env', value: 'qa' },
+    { name: 'X-Auth-Token', value: 's3cr3t' },
+  ]
+  const draft = {
+    request: request({ headers }),
+    origin: 'edited',
+    replay: null,
+    result: null,
+  } as const
+
+  function fillTester() {
+    saveHistory('GET /x', [entry(1)])
+    saveDraft('GET /x', draft)
+    saveCommonHeaders(headers)
+    rememberConfirmedWrite('GET /x')
+  }
+
+  function kept() {
+    return [...local.keys(), ...session.keys()].filter((key) =>
+      key.startsWith('dmsApi.tester.'),
+    )
+  }
+
+  beforeEach(() => {
+    local.clear()
+    session.clear()
+    keepTesterDataOf('user-1')
+  })
+
+  it('forgets the calls, the drafts and the headers, in memory too, and nothing else', () => {
+    fillTester()
+    local.set('dmsApi.other', 'kept')
+    keepTesterDataOf(null)
+    expect(kept()).toEqual([])
+    expect(local.get('dmsApi.other')).toBe('kept')
+    keepTesterDataOf('user-1')
+    expect(loadCommonHeaders()).toEqual([])
+    expect(loadDraft('GET /x')).toBeNull()
+  })
+
+  it('stores nothing until someone signs in: a call answered late, a draft saved on leaving', () => {
+    keepTesterDataOf(null)
+    fillTester()
+    expect(kept()).toEqual([])
+    keepTesterDataOf('user-1')
+    expect(loadCommonHeaders()).toEqual([])
+  })
+
+  it('keeps everything over a reload, and nothing for another account', () => {
+    fillTester()
+    keepTesterDataOf('user-1')
+    expect(loadHistory('GET /x')).toHaveLength(1)
+    expect(loadCommonHeaders()).toEqual(headers)
+    keepTesterDataOf('user-2')
+    expect(loadHistory('GET /x')).toEqual([])
+    expect(loadCommonHeaders()).toEqual([])
+  })
+
+  it('forgets what an earlier version stored without saying whose it was', () => {
+    local.clear()
+    local.set('dmsApi.tester.commonHeaders', JSON.stringify(headers))
+    keepTesterDataOf('user-1')
+    expect(loadCommonHeaders()).toEqual([])
   })
 })
 

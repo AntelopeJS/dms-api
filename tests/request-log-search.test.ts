@@ -6,6 +6,9 @@ import {
 } from "@/db/tables/routes_statistics.table";
 import { scopeRouteKey } from "@/services/scope";
 
+/** Far above a linear read of 64,000 characters, far below a quadratic one. */
+const LINEAR_MS = 500;
+
 describe("requestIdPrefix", () => {
   it("reads a request id or its first digits as an id", () => {
     expect(requestIdPrefix("60035cef")).toBe("60035cef");
@@ -38,6 +41,13 @@ describe("canonical route paths", () => {
     expect(normalizeRoutePath("/api/orders")).toBe("/api/orders");
     expect(normalizeRoutePath("/")).toBe("/");
     expect(normalizeRoutePath("//")).toBe("/");
+  });
+
+  it("reads a path of 64,000 slashes in time linear in its length", () => {
+    const path = `${"/".repeat(64_000)}a`;
+    const started = performance.now();
+    expect(normalizeRoutePath(`${path}/`)).toBe(path);
+    expect(performance.now() - started).toBeLessThan(LINEAR_MS);
   });
 
   it("keys a route the same with or without it", () => {

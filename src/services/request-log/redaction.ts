@@ -1,6 +1,10 @@
 import type { JsonValue } from "@antelopejs/interface-dms/base/types/json";
+import { getConfig } from "@/config";
 import { isJsonValue, isNumber, isObject, isString } from "@/guards";
-import { TESTER_SOURCE_HEADER } from "@/types/constants";
+import {
+  REQUEST_LOG_DEFAULT_HEADERS,
+  TESTER_SOURCE_HEADER,
+} from "@/types/constants";
 import { type BodyValue, bodyText } from "./body";
 
 const REDACTED = "[REDACTED]";
@@ -62,7 +66,7 @@ function keyWords(key: string): string[] {
   return (
     key
       .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
-      .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
+      .replace(/([A-Z])(?=[A-Z][a-z])/g, "$1 ")
       .toLowerCase()
       .match(/[a-z]+|[0-9]+/g) ?? []
   );
@@ -87,11 +91,32 @@ export function isSensitiveKey(key: string): boolean {
 }
 
 /**
- * Headers never stored: the ones named like a credential, and the Tester's
- * token, which would let a reader of the logs pass for the Tester.
+ * Whether a credential profile of the configuration sends the header, in lower
+ * case. A profile may also send an `accept` or a `user-agent`: the headers
+ * captured by default say nothing secret.
+ */
+function isProfileHeader(name: string): boolean {
+  if (REQUEST_LOG_DEFAULT_HEADERS.some((header) => header === name)) {
+    return false;
+  }
+  return Object.values(getConfig().automationCredentials ?? {}).some(
+    ({ headers }) =>
+      Object.keys(headers).some((header) => header.toLowerCase() === name),
+  );
+}
+
+/**
+ * Headers never stored: the ones named like a credential, the ones a
+ * credential profile sends, and the Tester's token, which would let a reader
+ * of the logs pass for the Tester.
  */
 export function isSensitiveHeader(name: string): boolean {
-  return name.toLowerCase() === TESTER_SOURCE_HEADER || isSensitiveKey(name);
+  const header = name.toLowerCase();
+  return (
+    header === TESTER_SOURCE_HEADER ||
+    isSensitiveKey(name) ||
+    isProfileHeader(header)
+  );
 }
 
 /**
@@ -145,6 +170,17 @@ export function isCardNumber(digits: string): boolean {
   );
 }
 
+/** A `name=value` of the query or the fragment of a link. */
+const LINK_PARAMETER = /([?&#])([^?&#=\s]+)=([^&#\s"<>]+)/g;
+
+function percentDecoded(text: string): string {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
+  }
+}
+
 /** Counts what one redaction pass replaced. */
 class Redactor {
   count = 0;
@@ -168,6 +204,17 @@ class Redactor {
       this.count++;
       return REDACTED;
     });
+  }
+
+  /** {@link text}, with the parameters of the links in it redacted by name. */
+  links(text: string): string {
+    return this.text(
+      text.replace(LINK_PARAMETER, (parameter, mark: string, name: string) => {
+        if (!this.isSensitive(percentDecoded(name))) return parameter;
+        this.count++;
+        return `${mark}${name}=${REDACTED}`;
+      }),
+    );
   }
 
   value(value: JsonValue, depth = 0): JsonValue {
@@ -229,6 +276,16 @@ export function redactSearchParams(
   params: URLSearchParams,
 ): Redacted<URLSearchParams> {
   return redactWith((redactor) => redactor.params(params));
+}
+
+/** A header's value without the secrets of the links in it, nor card numbers. */
+export function redactHeaderValue(value: string): string {
+  return redactWith((redactor) => redactor.links(value)).value;
+}
+
+/** `path` without the card numbers in it. */
+export function redactPath(path: string): string {
+  return redactWith((redactor) => redactor.text(path)).value;
 }
 
 /** A body as stored, or why it is not. */

@@ -12,6 +12,7 @@ const tokenSchema = z.object({
   expiresAt: z.string(),
   value: z.string(),
 });
+const idSchema = z.object({ _id: z.string() });
 const sourceSchema = z.object({ source: z.string().nullable() });
 
 describe("tester", () => {
@@ -51,6 +52,24 @@ describe("tester", () => {
           "under the same secret the call is the Tester's",
         )
         .toBe("tester");
+      await dms.raw({
+        path: "/fx/nowhere",
+        headers: {
+          [TESTER_HEADER]: signedWithSecret,
+          "x-request-id": "own-call",
+        },
+      });
+      const own = await dms.settled(
+        "/logs/tester?requestId=own-call",
+        (body) => resultsOf(body, idSchema).length === 1,
+      );
+      const [call] = resultsOf(own.body, idSchema);
+      expect
+        .soft(
+          (await dms.mon(`/logs/tester/${call?._id}`)).status,
+          "the user who asked for the token reads the call back, to any path",
+        )
+        .toBe(200);
     });
 
     await dms.raw({
@@ -59,7 +78,7 @@ describe("tester", () => {
     });
     const logs = await dms.settled(
       "/logs?limit=5",
-      (body) => resultsOf(body, sourceSchema).length === 2,
+      (body) => resultsOf(body, sourceSchema).length === 3,
     );
     expect
       .soft(

@@ -108,6 +108,24 @@ async function assertACallRouteIsLoggedAsTheAutomationsAndNeverFeedsRequestCaptu
   });
 }
 
+async function assertACallRouteReachesNoRouteOfTheDms(dms: Dms): Promise<void> {
+  await dms.withEnv(WITH_NODES, async () => {
+    for (const route of [
+      "POST /api/files/presign",
+      "GET /api/mockup/schema",
+      "DELETE /api/mockup/:name",
+    ]) {
+      const answer = await dms.runAction("api.call-route", {
+        route,
+        pathParams: { name: "home" },
+      });
+      expect
+        .soft(JSON.stringify(answer.body), route)
+        .toContain("internal route");
+    }
+  });
+}
+
 async function assertRouteRegisteredReportsTheChangeSinceTheStoredSetOnce(
   dms: Dms,
 ): Promise<void> {
@@ -157,6 +175,8 @@ describe("automation calls", () => {
     dms,
   }) =>
     assertACallRouteIsLoggedAsTheAutomationsAndNeverFeedsRequestCaptured(dms));
+  test("a-call-route-reaches-no-route-of-the-dms", ({ dms }) =>
+    assertACallRouteReachesNoRouteOfTheDms(dms));
   test("route-registered-reports-the-change-since-the-stored-set-once", ({
     dms,
   }) => assertRouteRegisteredReportsTheChangeSinceTheStoredSetOnce(dms));

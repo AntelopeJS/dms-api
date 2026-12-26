@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   EventField,
   Filterable,
@@ -52,6 +53,14 @@ export type RequestLogBodyOmission =
  */
 export type RequestLogSource = "tester" | "automation";
 
+/**
+ * How a request names the user whose Tester sent it: a digest of their id, so
+ * neither the token of a call nor its log holds the id itself.
+ */
+export function sourceUserOf(userId: string): string {
+  return createHash("sha256").update(userId).digest("base64url");
+}
+
 /** What the capture redacted from a request, section by section. */
 export type RequestLogRedactions = {
   /** Query parameter values replaced by `[REDACTED]`. */
@@ -60,7 +69,7 @@ export type RequestLogRedactions = {
   requestBody: number;
   /** Values replaced by `[REDACTED]` in the stored response body. */
   responseBody: number;
-  /** Allow-listed headers left out because their name looks like a secret. */
+  /** Allow-listed headers left out because they carry a secret. */
   headers: string[];
 };
 
@@ -129,6 +138,11 @@ export class RequestLog extends ProjectEvent {
   @Filterable({ index: false })
   @EventField("string")
   declare source?: RequestLogSource;
+
+  /** {@link sourceUserOf} the user whose Tester sent the request. */
+  @Filterable({ index: false })
+  @EventField("string")
+  declare sourceUser?: string;
 
   /** The request's `x-request-id` header, to find a request its sender knows. */
   @Filterable()

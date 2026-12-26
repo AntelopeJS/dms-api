@@ -8,17 +8,20 @@ async function loadModule() {
   const [
     { default: frontendModule },
     { default: displays },
+    { default: testerSession },
     { default: defaultRoute },
   ] = await Promise.all([
     import('../dms.frontend'),
     import('../app/plugins/displays'),
+    import('../app/plugins/testerSession'),
     import('../app/middleware/defaultRoute'),
   ])
-  return { frontendModule, displays, defaultRoute }
+  return { frontendModule, displays, testerSession, defaultRoute }
 }
 
 it('registers the blocks the backend pages name, and nothing else', async () => {
-  const { frontendModule, displays, defaultRoute } = await loadModule()
+  const { frontendModule, displays, testerSession, defaultRoute } =
+    await loadModule()
   const registerComponent = vi.fn<(name: string, block: Component) => void>()
   const registerPlugin = vi.fn()
   const registerMiddleware = vi.fn()
@@ -54,8 +57,10 @@ it('registers the blocks the backend pages name, and nothing else', async () => 
   )
   expect(names).not.toContain('ApiMethodBadge')
   expect(new Set(names).size).toBe(names.length)
-  expect(registerPlugin).toHaveBeenCalledTimes(1)
-  expect(registerPlugin).toHaveBeenCalledWith(displays, { clientOnly: false })
+  expect(registerPlugin.mock.calls).toEqual([
+    [displays, { clientOnly: false }],
+    [testerSession, { clientOnly: true }],
+  ])
   expect(registerMiddleware).toHaveBeenCalledTimes(1)
   expect(registerMiddleware).toHaveBeenCalledWith(
     'dms-api-default-route',

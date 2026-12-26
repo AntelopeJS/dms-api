@@ -1,9 +1,4 @@
-import {
-  type EventCondition,
-  type EventMatch,
-  type EventPath,
-  GetEventStream,
-} from "@antelopejs/interface-event-store";
+import { GetEventStream } from "@antelopejs/interface-event-store";
 import { isString } from "../../guards";
 import { REQUEST_LOG_LIST_MAX_ROWS } from "../../types/constants";
 import {
@@ -13,71 +8,13 @@ import {
   pathWithoutMember,
   pseudonymisedFields,
 } from "./request_log.erasure";
-import {
-  ID_PREFIX_END,
-  pathEncoded,
-  requestIdPrefix,
-} from "./request_log.search";
-import {
-  type RequestLogStatusClass,
-  STATUS_CLASS_RANGES,
-} from "./request_log.status";
+import { matchOf, type RequestLogFilters } from "./request_log.filters";
 import { RequestLog } from "../tables/request_log.table";
-import { normalizeRoutePath } from "../tables/routes_statistics.table";
 
 export { type DeletedMember, withoutMember } from "./request_log.erasure";
+export { type RequestLogFilters } from "./request_log.filters";
 export { pathEncoded, requestIdPrefix } from "./request_log.search";
 export { type RequestLogStatusClass } from "./request_log.status";
-
-export interface RequestLogFilters {
-  routeId?: string;
-  /**
-   * The route's path. Stored paths are canonical: a handler location with its
-   * trailing slash names the same route.
-   */
-  uri?: string;
-  /** The path exactly as requested: one resource of a route. */
-  rawPath?: string;
-  method?: string;
-  /** Any of these request methods. */
-  methods?: string[];
-  /**
-   * Method of the route the request reached (`routeMethod ?? method`): a
-   * route filter, which keeps a HEAD served by the GET handler on its GET
-   * route.
-   */
-  routeMethod?: string;
-  /** Substring of the error message, case-insensitive. */
-  errorMessage?: string;
-  statusClass?: RequestLogStatusClass;
-  statusMin?: number;
-  statusMax?: number;
-  slowThresholdMs?: number;
-  search?: string;
-  /** The request's own `x-request-id`. */
-  requestId?: string;
-  since?: Date;
-  /**
-   * Strictly before this instant: windows are half-open, `[since, until)`,
-   * so two adjacent windows never count the same request twice.
-   */
-  until?: Date;
-  /**
-   * API traffic only: leaves out the requests a source marked (the Tester's),
-   * as the statistics and the health do. The request table keeps them.
-   */
-  apiTrafficOnly?: boolean;
-  /** The Tester's requests only. */
-  testerOnly?: boolean;
-  cursor?: string;
-  limit?: number;
-  /**
-   * Route scope: `METHOD:uri` keys the result is restricted to (see
-   * `getScopedRouteKeys`). Absent means no scope filtering; an empty list
-   * matches nothing, which is what an empty scope should return.
-   */
-  routeKeys?: string[];
-}
 
 export interface RequestLogPage {
   results: RequestLog[];
@@ -186,8 +123,6 @@ export interface RequestLogErrorGroup {
 }
 
 const DEFAULT_LIMIT = 50;
-/** `source` of a request the console's Tester sent. */
-const TESTER_SOURCE = "tester";
 const CURSOR_SEPARATOR = "|";
 
 const SAMPLES_PER_PAGE = 5000;
@@ -198,9 +133,6 @@ interface LogBatch {
   logs: RequestLog[];
   stored: Promise<boolean>;
 }
-
-type LogMatch = EventMatch<RequestLog>;
-type LogCondition = EventCondition<EventPath<RequestLog>>;
 
 const SUMMARY_FIELDS = [
   "timestamp",
@@ -270,118 +202,6 @@ function asRow<
     ...event,
     responseTimeMs: event.responseTimeMs ?? null,
     errorMessage: error?.message ?? null,
-  };
-}
-
-function reachesMethod(method: string): LogCondition {
-  return {
-    any: [
-      { field: "routeMethod", op: "eq", value: method },
-      {
-        all: [
-          { field: "routeMethod", op: "eq", value: null },
-          { field: "method", op: "eq", value: method },
-        ],
-      },
-    ],
-  };
-}
-
-/**
- * The route is one of the `METHOD:uri` keys. A condition of the read, not a
- * filter after it: pages then count scoped rows, and one can never come back
- * short, or empty with a cursor, because other traffic crowded it out.
- */
-function reachesRoute(routeKeys: readonly string[]): LogCondition {
-  const uris = new Map<string, string[]>();
-  for (const key of routeKeys) {
-    const separator = key.indexOf(":");
-    const method = key.slice(0, separator);
-    const known = uris.get(method) ?? [];
-    known.push(key.slice(separator + 1));
-    uris.set(method, known);
-  }
-  return {
-    any: [...uris].map(([method, value]) => ({
-      all: [reachesMethod(method), { field: "uri", op: "in", value }],
-    })),
-  };
-}
-
-/**
- * A request id, or its first digits, is looked up as a range of ids. Any
- * other search reads the path, as typed or as stored percent-encoded, and the
- * error message of every request of the period.
- */
-function* searchConditions(search: string): Generator<LogCondition> {
-  const prefix = requestIdPrefix(search);
-  if (prefix) {
-    yield { field: "_id", op: "gte", value: prefix };
-    yield { field: "_id", op: "lt", value: `${prefix}${ID_PREFIX_END}` };
-    return;
-  }
-  yield {
-    any: [...new Set([search, pathEncoded(search)])].flatMap(
-      (value): LogCondition[] => [
-        { field: "rawPath", op: "contains", value },
-        { field: "error.message", op: "contains", value },
-      ],
-    ),
-  };
-}
-
-function* statusConditions(
-  filters: RequestLogFilters,
-): Generator<LogCondition> {
-  const { statusClass, statusMin, statusMax, slowThresholdMs } = filters;
-  if (statusClass) {
-    const { min, max } = STATUS_CLASS_RANGES[statusClass];
-    yield { field: "statusCode", op: "gte", value: min };
-    if (max !== undefined) yield { field: "statusCode", op: "lt", value: max };
-  }
-  if (statusMin !== undefined) {
-    yield { field: "statusCode", op: "gte", value: statusMin };
-  }
-  if (statusMax !== undefined) {
-    yield { field: "statusCode", op: "lte", value: statusMax };
-  }
-  if (slowThresholdMs !== undefined) {
-    yield { field: "responseTimeMs", op: "gte", value: slowThresholdMs };
-  }
-}
-
-function* conditionsOf(filters: RequestLogFilters): Generator<LogCondition> {
-  const { routeId, uri, method, methods, routeMethod, rawPath } = filters;
-  if (filters.apiTrafficOnly) yield { field: "source", op: "eq", value: null };
-  if (filters.testerOnly) {
-    yield { field: "source", op: "eq", value: TESTER_SOURCE };
-  }
-  if (routeId) yield { field: "routeId", op: "eq", value: routeId };
-  if (uri) yield { field: "uri", op: "eq", value: normalizeRoutePath(uri) };
-  if (method) yield { field: "method", op: "eq", value: method.toUpperCase() };
-  if (methods) {
-    const value = methods.map((each) => each.toUpperCase());
-    yield { field: "method", op: "in", value };
-  }
-  if (routeMethod) yield reachesMethod(routeMethod.toUpperCase());
-  if (rawPath) yield { field: "rawPath", op: "eq", value: rawPath };
-  if (filters.requestId) {
-    yield { field: "requestId", op: "eq", value: filters.requestId };
-  }
-  if (filters.errorMessage) {
-    const value = filters.errorMessage;
-    yield { field: "error.message", op: "contains", value };
-  }
-  if (filters.routeKeys) yield reachesRoute(filters.routeKeys);
-  if (filters.search) yield* searchConditions(filters.search);
-  yield* statusConditions(filters);
-}
-
-function matchOf(filters: RequestLogFilters): LogMatch {
-  return {
-    from: filters.since,
-    to: filters.until,
-    filter: [...conditionsOf(filters)],
   };
 }
 
@@ -616,11 +436,11 @@ export class RequestLogModel {
   /**
    * Keeps the requests that mention a deleted member (see
    * {@link mentionsMember}) and replaces what identifies them: the client
-   * address and agent, the request id, the headers, the query, the path
-   * parameters, the raw path (back to its route; a path no route matched is
-   * replaced as is its `uri`) and the bodies and error. The store cannot search
-   * inside headers and queries, so the requests are read here, from `since`
-   * when given. Returns the requests changed.
+   * address and agent, the request id, the Tester's user, the headers, the
+   * query, the path parameters, the raw path (back to its route; a path no
+   * route matched is replaced as is its `uri`) and the bodies and error. The
+   * store cannot search inside headers and queries, so the requests are read
+   * here, from `since` when given. Returns the requests changed.
    */
   async pseudonymiseMember(
     member: DeletedMember,

@@ -5,7 +5,24 @@ import {
 } from "node:http";
 import { Socket } from "node:net";
 import { HTTPResult, type RequestContext } from "@antelopejs/interface-api";
+import { ImplementInterface } from "@antelopejs/interface-core";
+import {
+  type ClientAddressSource,
+  ResolveClientIp,
+} from "@antelopejs/interface-dms/client-ip";
 import { RequestLogCapture } from "@/services/request-log/capture";
+
+/** Answers the client address of each request with `resolve`, for the DMS. */
+export function serveClientIp(
+  resolve: (source: ClientAddressSource) => string,
+): void {
+  ImplementInterface(
+    { ResolveClientIp },
+    { ResolveClientIp: (source: ClientAddressSource) => resolve(source) },
+  );
+}
+
+serveClientIp(({ socketAddress }) => socketAddress ?? "");
 
 /** A GET to `path` answered with `status`, as the API hands it to its middlewares. */
 function exchange(path: string, status: number): RequestContext {

@@ -15,6 +15,7 @@ const apiOptions = z.object({
   authMiddlewareNamePatterns: z.array(z.string()).optional(),
   authMiddlewareCallbacks: z.array(z.string()).optional(),
   testerSourceSecret: z.string().optional(),
+  automationCredentials: z.record(z.string(), z.object({ headers: z.record(z.string(), z.string()) })).optional(),
 });
 
 /**

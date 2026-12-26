@@ -12,19 +12,19 @@ import {
   type RequestContext,
 } from "@antelopejs/interface-api";
 import { Logging } from "@antelopejs/interface-core/logging";
+import { getClientIp } from "@antelopejs/interface-dms/client-ip";
 import { type DmsApiConfig, getConfig } from "@/config";
 import { requestLogs, unmatchedUri } from "@/db";
 import type {
   RequestLog,
   RequestLogError,
-  RequestLogSource,
 } from "@/db/tables/request_log.table";
 import {
   getRouteStatsKey,
   normalizeRoutePath,
 } from "@/db/tables/routes_statistics.table";
 import { recordLiveRequest } from "@/services/live-feed";
-import { requestSource } from "@/services/tester-source";
+import { type RequestMark, requestMark } from "@/services/tester-source";
 import { NS_TO_MS, REQUEST_ID_HEADER, REQUEST_ID_MAX_LENGTH } from "@/types";
 import { isStatusCarrier, isMessageBody, isString } from "@/guards";
 import { type BodyValue, bodyText, parseBody } from "./body";
@@ -34,6 +34,7 @@ import {
   markErasures,
   withoutMembersErasedSince,
 } from "./erasure";
+import { redactPath, redactSearchParams } from "./redaction";
 import {
   type CapturedBody,
   captureBody,
@@ -266,10 +267,12 @@ interface LogInputs {
   route: RequestRoute;
   statusCode: number;
   responseTimeMs: number | null;
-  source: RequestLogSource | undefined;
+  mark: RequestMark | undefined;
   request: BodyCapture;
   response: BodyCapture;
   query: ReturnType<typeof queryToRecord>;
+  /** As the DMS resolves it, empty when unknown. */
+  clientIp: string;
   droppedHeaders: string[];
 }
 
@@ -306,10 +309,10 @@ export function describeThrown(err: RequestContext["error"]): RequestLogError {
  * store.
  */
 function countedOn(
-  { route, responseTimeMs, source }: LogInputs,
+  { route, responseTimeMs, mark }: LogInputs,
   timestamp: Date,
 ): Pick<RequestLog, "countedRoute" | "countedDay"> {
-  if (!route.matched || responseTimeMs === null || source) return {};
+  if (!route.matched || responseTimeMs === null || mark) return {};
   return {
     countedRoute: getRouteStatsKey(
       route.routeMethod ?? route.method,
@@ -332,23 +335,25 @@ function assembleLogRecord(input: LogInputs) {
   const headers = context.rawRequest.headers;
   const thrown = context.error ? describeThrown(context.error) : undefined;
   const timestamp = new Date();
+  const stored = storedRoute(route);
   return {
     _id: randomUUID(),
     timestamp,
     method: route.method,
-    uri: route.uri,
-    rawPath: route.rawPath,
+    uri: stored.uri,
+    rawPath: stored.rawPath,
     statusCode: input.statusCode,
     responseTimeMs: input.responseTimeMs,
     error: thrown ?? responseError(input.statusCode, context.response),
     routeId: route.matched?.id,
     routeMethod: route.routeMethod,
-    source: input.source,
+    source: input.mark?.source,
+    sourceUser: input.mark?.sourceUser,
     requestId: requestIdOf(headers),
     ...countedOn(input, timestamp),
-    ip: clientIp(context),
+    ip: input.clientIp || undefined,
     userAgent: headerValue(headers, "user-agent"),
-    pathParams: route.matched?.params ?? {},
+    pathParams: stored.pathParams,
     query: input.query.query,
     requestHeaders: request.headers,
     requestBody: request.body.body,
@@ -367,6 +372,30 @@ function assembleLogRecord(input: LogInputs) {
       headers: [...new Set(input.droppedHeaders)],
     },
   };
+}
+
+/**
+ * The route of a request as it is stored: the path parameters named like a
+ * secret and the card numbers are redacted, in `rawPath` as in `pathParams`.
+ */
+function storedRoute({ matched, uri, rawPath }: RequestRoute) {
+  if (!matched) {
+    const path = redactPath(rawPath);
+    return { uri: unmatchedUri(path), rawPath: path, pathParams: {} };
+  }
+  const pathParams = Object.fromEntries(
+    redactSearchParams(new URLSearchParams(matched.params)).value,
+  );
+  const names = matched.location.split("/").filter(Boolean).values();
+  const segments = rawPath.split("/").map((segment) => {
+    const part = segment ? names.next().value : undefined;
+    if (!part?.startsWith(":")) return segment;
+    const name = part.slice(1);
+    return pathParams[name] === matched.params[name]
+      ? segment
+      : pathParams[name];
+  });
+  return { uri, rawPath: redactPath(segments.join("/")), pathParams };
 }
 
 /**
@@ -410,10 +439,13 @@ async function persistLog(context: CaptureContext): Promise<void> {
   if (!route.matched && isDmsConsolePage(method, route.rawPath)) return;
 
   const statusCode = extractStatusCode(context.response);
-  const source = requestSource(context.rawRequest.headers);
+  const mark = requestMark(context.rawRequest.headers);
 
   const droppedHeaders: string[] = [];
-  const request = await captureRequest(context, config, droppedHeaders);
+  const [request, clientIp] = await Promise.all([
+    captureRequest(context, config, droppedHeaders),
+    getClientIp(context),
+  ]);
   const response = captureResponse(context.response, config, droppedHeaders);
   const log = withoutMembersErasedSince(
     context.__dmsApiErasureMark,
@@ -422,10 +454,11 @@ async function persistLog(context: CaptureContext): Promise<void> {
       route,
       statusCode,
       responseTimeMs,
-      source,
+      mark,
       request,
       response,
       query: queryToRecord(context.url),
+      clientIp,
       droppedHeaders,
     }),
   );
@@ -448,7 +481,7 @@ async function persistLog(context: CaptureContext): Promise<void> {
     id: log._id,
     timestamp: log.timestamp,
     statusCode,
-    tester: source === "tester",
+    tester: mark?.source === "tester",
   });
 }
 
@@ -545,15 +578,4 @@ function responseError(
   if (statusCode < ERROR_STATUS_MIN) return undefined;
   const message = bodyErrorMessage(extractBody(response));
   return message ? { message } : undefined;
-}
-
-function clientIp(context: CaptureContext): string | undefined {
-  const fwd = context.rawRequest.headers["x-forwarded-for"];
-  if (isString(fwd)) {
-    return fwd.split(",")[0].trim();
-  }
-  if (Array.isArray(fwd) && fwd.length > 0) {
-    return fwd[0];
-  }
-  return context.rawRequest.socket.remoteAddress ?? undefined;
 }

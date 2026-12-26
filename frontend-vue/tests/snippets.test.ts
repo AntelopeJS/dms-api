@@ -191,6 +191,96 @@ describe('masked values in snippets', () => {
   })
 })
 
+describe('text of the request in snippets', () => {
+  it('keeps each key on one line of the comments, quoted unless plain', () => {
+    const snippet = capturedSnippetRequest(
+      {
+        method: 'POST',
+        rawPath: '/api/orders',
+        query: {
+          'token\r\none': '[REDACTED]',
+          'token $(two)': '[REDACTED]',
+          'card[number]': '[REDACTED]',
+        },
+        requestHeaders: { 'x-token`three`': '[REDACTED]' },
+        requestBody: JSON.stringify({
+          "token'\u2028;four": '[REDACTED]',
+          'note\u2029|five': 'paid with [REDACTED]',
+        }),
+      },
+      'http://api.test',
+    )
+    const masked = 'masked as [REDACTED] when the request was captured'
+    const notes = [
+      ['TOKEN_ONE', `query parameter token  one, ${masked}`],
+      ['TOKEN_TWO', `query parameter 'token $(two)', ${masked}`],
+      ['CARD_NUMBER', `query parameter card[number], ${masked}`],
+      ['X_TOKEN_THREE', `header 'x-token\`three\`', ${masked}`],
+      ['TOKEN_FOUR', `body field 'token'\\'' ;four', ${masked}`],
+      [
+        'CARD_NUMBER_2',
+        `a card number in the text of body field 'note |five', ${masked}`,
+      ],
+    ]
+    const before = (text: string, call: string) =>
+      text.slice(0, text.indexOf(call)).split(/[\r\n\u2028\u2029]/)
+    expect(before(toCurl(snippet), 'curl -X POST ')).toEqual([
+      ...notes.map(([name, note]) => `# ${name}: ${note}`),
+      '',
+    ])
+    expect(before(toFetch(snippet), 'await fetch(')).toEqual([
+      ...notes.map(([name, note]) => `const ${name} = '' // ${note}`),
+      '',
+    ])
+  })
+
+  it('sends private-use characters of a body as they are', () => {
+    const key = '\uE0000\uE001'
+    const text = '\uE0020\uE003 one'
+    const snippet = capturedSnippetRequest(
+      {
+        method: 'POST',
+        rawPath: '/api/orders',
+        requestBody: `{"password":"[REDACTED]","${key}":"${key}","icon":"${text}"}`,
+      },
+      'http://api.test',
+    )
+    expect(toFetch(snippet)).toContain(
+      `body: JSON.stringify({"password":PASSWORD,"${key}":"${key}","icon":"${text}"}),`,
+    )
+    expect(toCurl(snippet)).toContain(
+      `  -d '{"password":"'"$PASSWORD"'","${key}":"${key}","icon":"${text}"}'`,
+    )
+  })
+})
+
+describe('control characters of the request in snippets', () => {
+  const snippet = capturedSnippetRequest(
+    {
+      method: 'POST',
+      rawPath: '/api/orders',
+      requestHeaders: { 'user-agent': 'a\tb', 'x-note': 'c\t[REDACTED]' },
+      requestBody: '{"note":"\x7Fd"}',
+    },
+    'http://api.test',
+  )
+
+  it('spells them out, since a terminal takes them as keystrokes', () => {
+    const curl = toCurl(snippet)
+    expect(curl).toContain(`  -H 'user-agent: a'$'\\x09''b'`)
+    expect(curl).toContain(`  -H 'x-note: ''c'$'\\x09'''"$X_NOTE"`)
+    expect(curl).toContain(`  -d '{"note":"'$'\\x7f''d"}'`)
+    expect(toFetch(snippet)).toContain(
+      'body: JSON.stringify({"note":"\\x7fd"}),',
+    )
+  })
+
+  it('leaves the line breaks and the indentation of a typed body', () => {
+    const body = '{\n\t"note": {\n\t\t"a": 1\n\t}\n}'
+    expect(toCurl({ ...snippet, body })).toContain(`  -d '${body}'`)
+  })
+})
+
 describe('snippets of a route and a text', () => {
   it('turns a card number masked in a text into a variable of its own', () => {
     const snippet = capturedSnippetRequest(

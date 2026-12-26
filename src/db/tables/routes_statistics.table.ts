@@ -23,7 +23,9 @@ export function normalizeRouteMethod(method: string): string {
  * call `/api/orders`; both name the same route.
  */
 export function normalizeRoutePath(uri: string): string {
-  return uri.endsWith("/") ? uri.replace(/\/+$/, "") || "/" : uri;
+  let end = uri.length;
+  while (end > 1 && uri[end - 1] === "/") end -= 1;
+  return uri.slice(0, end);
 }
 
 /**

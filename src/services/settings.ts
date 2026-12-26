@@ -6,6 +6,8 @@ import {
 } from "@/config";
 import type { ApiSettingsModel } from "@/db";
 import type { ApiSettings } from "@/db/tables/api_settings.table";
+import { INSTANCE_SYNC_MS } from "@/types";
+import { logBackgroundFailure } from "./background";
 import { isRouteScope, type RouteScope } from "./scope";
 
 /**
@@ -13,8 +15,9 @@ import { isRouteScope, type RouteScope } from "./scope";
  *
  * The `api_settings` singleton document stores the Settings-page values:
  * the route scope plus numeric overrides of the code-level config. On load
- * (module start) and on every save, the numeric overrides are pushed into
- * the config layer (`applyConfigOverrides`) so every existing `getConfig()`
+ * (module start, then every {@link INSTANCE_SYNC_MS} for what another instance
+ * saved) and on every save, the numeric overrides are pushed into the config
+ * layer (`applyConfigOverrides`) so every existing `getConfig()`
  * call site — capture middleware, aggregations — picks them up
  * without knowing about the DB. The scope is cached here for synchronous
  * access from the read endpoints.
@@ -43,6 +46,9 @@ export interface ApiSettingsUpdate {
 const DEFAULT_SCOPE: RouteScope = "own";
 
 let activeScope: RouteScope = DEFAULT_SCOPE;
+/** Counts the saves of this instance, to tell a read one of them outdated. */
+let saves = 0;
+let sync: NodeJS.Timeout | undefined;
 
 /** Scope currently applied to the monitoring pages (cached in memory). */
 export function getActiveScope(): RouteScope {
@@ -87,11 +93,38 @@ function applyDocument(doc: SettingsDocument | undefined): void {
   applyConfigOverrides(doc ? overridesFrom(doc) : {});
 }
 
-/** Load persisted settings and apply them; called once at module start. */
-export async function loadSettings(
-  model: Pick<ApiSettingsModel, "getSingleton">,
-): Promise<void> {
-  applyDocument(await model.getSingleton());
+type SettingsReader = Pick<ApiSettingsModel, "getSingleton">;
+type SettingsStore = Pick<
+  ApiSettingsModel,
+  "getSingleton" | "insert" | "update"
+>;
+
+/**
+ * Loads the persisted settings and applies them, unless this instance saved
+ * others while they were read.
+ */
+export async function loadSettings(model: SettingsReader): Promise<void> {
+  const savesBefore = saves;
+  const doc = await model.getSingleton();
+  if (saves === savesBefore) applyDocument(doc);
+}
+
+/**
+ * Loads the settings again every {@link INSTANCE_SYNC_MS}, so those saved on
+ * another instance apply on this one. A read that fails is logged and leaves
+ * the values in force.
+ */
+export function startSettingsSync(model: SettingsReader): void {
+  stopSettingsSync();
+  sync = setInterval(() => {
+    void loadSettings(model).catch((err: unknown) => {
+      logBackgroundFailure("[dms-api] reading the saved settings failed:", err);
+    });
+  }, INSTANCE_SYNC_MS).unref();
+}
+
+export function stopSettingsSync(): void {
+  clearInterval(sync);
 }
 
 /** Effective values currently in force (config defaults + DB overrides). */
@@ -114,12 +147,13 @@ export function getEffectiveSettings(): ApiSettingsPayload {
 type SettingsDoc = Awaited<ReturnType<ApiSettingsModel["getSingleton"]>>;
 
 export async function updateSettings(
-  model: ApiSettingsModel,
+  model: SettingsStore,
   update: ApiSettingsUpdate,
 ): Promise<ApiSettingsPayload> {
   const existing = await model.getSingleton();
   const next = buildNextSettings(update, existing);
   await persistSettings(model, next, existing);
+  saves += 1;
   applyDocument(next);
   return getEffectiveSettings();
 }
@@ -163,7 +197,7 @@ function buildNextSettings(
  * create a duplicate singleton row.
  */
 async function persistSettings(
-  model: ApiSettingsModel,
+  model: SettingsStore,
   next: SettingsDocument,
   existing: SettingsDoc,
 ): Promise<void> {

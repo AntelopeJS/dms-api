@@ -7,6 +7,7 @@ const JSON_HEADERS = {
   "content-type": "application/json",
   "user-agent": "fixture-agent/1.0",
   "x-request-id": "req-capture-1",
+  "x-forwarded-for": "198.51.100.7",
   "x-webhook-signature": "sig-1",
   authorization: "Bearer top-secret",
   cookie: "sid=1",
@@ -57,7 +58,7 @@ describe("capture", () => {
       .soft(measured.responseTimeMs, "a duration was measured")
       .toBeGreaterThanOrEqual(0);
     expect
-      .soft(measured.ip, "the client address is the loopback")
+      .soft(measured.ip, "the client address is the peer")
       .toMatch(/127\.0\.0\.1/);
     const missing = await dms.sendAndRead({ path: "/fx/items/x9" });
     expect

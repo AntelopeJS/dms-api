@@ -12,7 +12,7 @@ import {
   withoutMember,
 } from "@/db";
 import type { RequestLog } from "@/db/tables/request_log.table";
-import { LATE_LOG_MS, MS_PER_HOUR } from "@/types";
+import { INSTANCE_SYNC_MS, LATE_LOG_MS, MS_PER_HOUR } from "@/types";
 import { clearAggregateCache } from "../aggregate-cache";
 import { logBackgroundFailure } from "../background";
 import { forgetRecentScan } from "../traffic-samples";
@@ -27,6 +27,9 @@ const underway = new Set<string>();
 const secondPasses = new Set<NodeJS.Timeout>();
 let retry: NodeJS.Timeout | undefined;
 let stopListening: (() => void) | undefined;
+let watch: NodeJS.Timeout | undefined;
+/** The members last seen recorded, or null when the records could not be read. */
+let recorded: ReadonlySet<string> | null = new Set();
 
 /**
  * A place in the list of the erasures this instance began. A request holds the
@@ -151,9 +154,32 @@ async function resumeErasures(): Promise<void> {
 }
 
 /**
+ * Drops the logs in memory once an erasure is no longer recorded, so its logs
+ * are all rewritten, whichever instance did it and whether or not its message
+ * came. A record outlives several of these reads; one may have come and gone
+ * while they failed, so the first that works again drops the logs too.
+ */
+async function forgetEndedErasures(): Promise<void> {
+  try {
+    const members = await GetModel(MemberErasureModel).getAll();
+    const now = new Set(members.map(({ _id }) => _id));
+    const ended = !recorded || [...recorded].some((id) => !now.has(id));
+    recorded = now;
+    if (ended) forgetLogs();
+  } catch (err) {
+    recorded = null;
+    logBackgroundFailure(
+      "[dms-api] reading the erasures under way failed:",
+      err,
+    );
+  }
+}
+
+/**
  * Takes up the recorded erasures now and every hour. Instances that take up
  * the same one repeat each other's work, which changes nothing twice. The logs
- * another instance pseudonymised are dropped from the memory of this one.
+ * another instance pseudonymised are dropped from the memory of this one, at
+ * its message or, when that is lost, once the erasure ends.
  */
 export function startErasures(): void {
   stopListening = SubscribeMessage(PSEUDONYMISED_TOPIC, forgetLogs);
@@ -161,12 +187,16 @@ export function startErasures(): void {
   retry = setInterval(() => {
     void resumeErasures();
   }, MS_PER_HOUR).unref();
+  watch = setInterval(() => {
+    void forgetEndedErasures();
+  }, INSTANCE_SYNC_MS).unref();
 }
 
 /** Leaves the erasures under way recorded, for the next start. */
 export function stopErasures(): void {
   stopListening?.();
   clearInterval(retry);
+  clearInterval(watch);
   for (const secondPass of secondPasses) clearTimeout(secondPass);
   secondPasses.clear();
   underway.clear();

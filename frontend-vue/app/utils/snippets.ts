@@ -143,6 +143,18 @@ class Variables {
   }
 }
 
+/** Key characters no shell acts on. */
+const PLAIN_KEY = /^[\p{L}\p{M}\p{N} _.,:@%#=+/[\]-]*$/u
+
+/**
+ * A key of the request, safe in a comment: on one line, and single-quoted
+ * unless plain, since an interactive zsh runs a pasted `#` line as a command.
+ */
+function commentKey(key: string): string {
+  const line = key.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, ' ')
+  return PLAIN_KEY.test(line) ? line : shellWord([line])
+}
+
 function redactedNote(where: string): string {
   return `${where}, masked as ${REDACTED} when the request was captured`
 }
@@ -200,7 +212,12 @@ function urlOf(request: SnippetRequest, variables: Variables): Part[] {
       url.push(index === 0 ? '?' : '&', `${encodeURIComponent(key)}=`)
       url.push(
         ...encodeParts(
-          unmask(value, () => key, `query parameter ${key}`, variables),
+          unmask(
+            value,
+            () => key,
+            `query parameter ${commentKey(key)}`,
+            variables,
+          ),
         ),
       )
     })
@@ -218,16 +235,16 @@ function headersOf(
     if (key === 'accept-encoding') compressed = COMPRESSED.test(value)
     if (DROPPED_HEADERS.has(key)) continue
     if (request.session && key === 'authorization') continue
-    headers.push([name, unmask(value, () => name, `header ${name}`, variables)])
+    headers.push([
+      name,
+      unmask(value, () => name, `header ${commentKey(name)}`, variables),
+    ])
   }
   if (request.session) {
     headers.push(['authorization', ['Bearer ', { variable: TOKEN }]])
   }
   return { headers, compressed }
 }
-
-/** A masked value in the JSON text: a whole string, or a part of one. */
-const MARK = /"\uE000(\d+)\uE001"|\uE002(\d+)\uE003/g
 
 interface JsonBody {
   parts: Part[]
@@ -244,51 +261,57 @@ function isJsonObject(value: JsonValue): value is JsonObject {
  * of its own within the string: `inline`, it is no JavaScript literal.
  */
 function jsonBody(json: JsonValue, variables: Variables): JsonBody {
-  const marked: Part[] = []
-  let inline = false
-  const mark = (value: string, path: string): string => {
-    if (value === REDACTED) {
-      marked.push(variables.add(path, redactedNote(`body field ${path}`)))
-      return `\uE000${marked.length - 1}\uE001`
-    }
-    inline = true
-    return value.replaceAll(REDACTED, () => {
-      marked.push(
-        variables.add(
-          'card_number',
-          redactedNote(`a card number in the text of body field ${path}`),
-        ),
-      )
-      return `\uE002${marked.length - 1}\uE003`
-    })
-  }
-  const walk = (value: JsonValue, key: string, inArray: boolean): JsonValue => {
-    if (isString(value))
-      return value.includes(REDACTED)
-        ? mark(value, inArray ? 'item' : key)
-        : value
-    if (Array.isArray(value)) return value.map((item) => walk(item, key, true))
-    if (isJsonObject(value))
-      return Object.fromEntries(
-        Object.entries(value).map(([name, item]) => [
-          name,
-          walk(item, name, false),
-        ]),
-      )
-    return value
-  }
-  const text = JSON.stringify(walk(json, '', false))
   const parts: Part[] = []
-  let from = 0
-  for (const match of text.matchAll(MARK)) {
-    const at = match.index ?? 0
-    const quote = match[1] === undefined ? 0 : 1
-    parts.push(text.slice(from, at + quote))
-    parts.push(marked[Number(match[1] ?? match[2])])
-    from = at + match[0].length - quote
+  let inline = false
+  const write = (text: string) => {
+    const last = parts.at(-1)
+    if (isLiteral(last)) parts[parts.length - 1] = last + text
+    else if (text) parts.push(text)
   }
-  parts.push(text.slice(from))
-  return { parts: parts.filter((part) => part !== ''), inline }
+  const writeString = (value: string, path: string) => {
+    const [first, ...rest] = value
+      .split(REDACTED)
+      .map((text) => JSON.stringify(text).slice(1, -1))
+    const whole = value === REDACTED
+    if (rest.length > 0 && !whole) inline = true
+    write(`"${first}`)
+    for (const text of rest) {
+      const field = `body field ${commentKey(path)}`
+      parts.push(
+        whole
+          ? variables.add(path, redactedNote(field))
+          : variables.add(
+              'card_number',
+              redactedNote(`a card number in the text of ${field}`),
+            ),
+      )
+      write(text)
+    }
+    write('"')
+  }
+  const walk = (value: JsonValue, key: string) => {
+    if (isString(value)) {
+      writeString(value, key)
+    } else if (Array.isArray(value)) {
+      write('[')
+      value.forEach((item, index) => {
+        if (index > 0) write(',')
+        walk(item, isString(item) ? 'item' : key)
+      })
+      write(']')
+    } else if (isJsonObject(value)) {
+      write('{')
+      Object.entries(value).forEach(([name, item], index) => {
+        write(`${index > 0 ? ',' : ''}${JSON.stringify(name)}:`)
+        walk(item, name)
+      })
+      write('}')
+    } else {
+      write(JSON.stringify(value))
+    }
+  }
+  walk(json, '')
+  return { parts, inline }
 }
 
 function parseJson(text: string): JsonValue {
@@ -388,16 +411,33 @@ function shellVariable(name: string, next: string | undefined): string {
   return next && /^\w/.test(next) ? `\${${name}}` : `$${name}`
 }
 
+/** An ASCII control character; a line break is taken with its indentation. */
+const CONTROL = /\n\t*|[^\P{Cc}\x80-\x9F]/gu
+
+/**
+ * Text in single quotes. A control character is spelled out: pasted as a
+ * keystroke, a delete or a tab edits the line and can close the quote.
+ */
+function singleQuoted(text: string): string {
+  const spelled = text
+    .replace(/'/g, `'\\''`)
+    .replace(CONTROL, (match) =>
+      match.startsWith('\n')
+        ? match
+        : `'$'\\x${match.charCodeAt(0).toString(16).padStart(2, '0')}''`,
+    )
+  return `'${spelled}'`
+}
+
 /**
  * One shell word: single-quoted while it holds no variable; with variables,
  * double-quoted when the text allows it (`"Bearer $TOKEN"`), else spliced
  * (`'{"password":"'"$PASSWORD"'"}'`).
  */
 function shellWord(parts: Part[]): string {
-  const single = (text: string) => `'${text.replace(/'/g, `'\\''`)}'`
-  if (parts.every(isLiteral)) return single(parts.join(''))
+  if (parts.every(isLiteral)) return singleQuoted(parts.join(''))
   const literals = parts.filter(isLiteral).join('')
-  if (!/["\\$`!]/.test(literals)) {
+  if (!/["\\$`!]|[^\P{Cc}\n\x80-\x9F]/u.test(literals)) {
     const text = parts
       .map((part, index) => {
         if (isLiteral(part)) return part
@@ -408,7 +448,9 @@ function shellWord(parts: Part[]): string {
     return `"${text}"`
   }
   return parts
-    .map((part) => (isLiteral(part) ? single(part) : `"$${part.variable}"`))
+    .map((part) =>
+      isLiteral(part) ? singleQuoted(part) : `"$${part.variable}"`,
+    )
     .join('')
 }
 
@@ -467,7 +509,7 @@ export function toFetch(request: SnippetRequest): string {
     init.push(`  body: ${jsString(body.parts)},`)
   }
   const call = `await fetch(${jsString(prepared.url)}, {\n${init.join('\n')}\n})`
-  return [...declarations, call].join('\n')
+  return [...declarations, call.replaceAll('\x7F', '\\x7f')].join('\n')
 }
 
 /** A captured request, ready for a snippet: the call as it was sent. */

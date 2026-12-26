@@ -1,7 +1,10 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { IncomingHttpHeaders } from "node:http";
 import { getConfig } from "@/config";
-import type { RequestLogSource } from "@/db/tables/request_log.table";
+import {
+  type RequestLogSource,
+  sourceUserOf,
+} from "@/db/tables/request_log.table";
 import { MS_PER_MINUTE, TESTER_SOURCE_HEADER } from "@/types/constants";
 
 /**
@@ -11,10 +14,10 @@ import { MS_PER_MINUTE, TESTER_SOURCE_HEADER } from "@/types/constants";
  * `api.call-route`: a client cannot declare itself either to keep its calls
  * out of the statistics and the health.
  *
- * The token is `<source>.<expiry ms>.<HMAC-SHA256 of the first two parts>`,
- * signed with `testerSourceSecret` (shared by every instance of the API) or,
- * unset, with a key drawn at start. It holds no identity: it only says "the
- * console's Tester sent this", or "a procedure sent this", until it expires.
+ * The token is `<source>.<expiry ms>.<user>.<HMAC-SHA256 of the first three
+ * parts>`, signed with `testerSourceSecret` (shared by every instance of the
+ * API) or, unset, with a key drawn at start. `user` is the {@link sourceUserOf}
+ * the Tester's user, who alone reads the call back, and empty for a procedure.
  */
 const SOURCES: readonly RequestLogSource[] = ["tester", "automation"];
 const TOKEN_SEPARATOR = ".";
@@ -40,13 +43,20 @@ export interface TesterSourceToken {
   expiresAt: string;
 }
 
+/** Who sent a request a token marks. */
+export interface RequestMark {
+  source: RequestLogSource;
+  /** The `sourceUserOf` the user whose Tester sent it. */
+  sourceUser?: string;
+}
+
 /** A token marking the next calls as sent by `source`. */
 export function issueSourceToken(
-  source: RequestLogSource,
+  { source, sourceUser = "" }: RequestMark,
   now: Date = new Date(),
 ): TesterSourceToken {
   const expiresAt = now.getTime() + TESTER_SOURCE_TOKEN_TTL_MS;
-  const payload = `${source}${TOKEN_SEPARATOR}${expiresAt}`;
+  const payload = [source, expiresAt, sourceUser].join(TOKEN_SEPARATOR);
   return {
     header: TESTER_SOURCE_HEADER,
     value: `${payload}${TOKEN_SEPARATOR}${signature(payload).toString("base64url")}`,
@@ -55,45 +65,38 @@ export function issueSourceToken(
 }
 
 export function issueTesterSourceToken(
+  userId: string,
   now: Date = new Date(),
 ): TesterSourceToken {
-  return issueSourceToken("tester", now);
+  const sourceUser = sourceUserOf(userId);
+  return issueSourceToken({ source: "tester", sourceUser }, now);
 }
 
-/** The source a token this server signed names, while it has not expired. */
-function sourceOfToken(
-  value: string,
-  now: Date = new Date(),
-): RequestLogSource | undefined {
+/** What a token this server signed says, while it has not expired. */
+function markOfToken(value: string, now: Date): RequestMark | undefined {
   const parts = value.split(TOKEN_SEPARATOR);
-  if (parts.length !== 3) return undefined;
-  const source = SOURCES.find((name) => name === parts[0]);
+  if (parts.length !== 4) return undefined;
+  const [name, expiry, sourceUser, given] = parts;
+  const source = SOURCES.find((each) => each === name);
   if (!source) return undefined;
-  const expiresAt = Number(parts[1]);
+  const expiresAt = Number(expiry);
   if (!Number.isSafeInteger(expiresAt)) return undefined;
   const left = expiresAt - now.getTime();
   if (left <= 0 || left > TESTER_SOURCE_TOKEN_TTL_MS) return undefined;
-  const given = Buffer.from(parts[2], "base64url");
-  const expected = signature(`${parts[0]}${TOKEN_SEPARATOR}${parts[1]}`);
-  return given.length === expected.length && timingSafeEqual(given, expected)
-    ? source
-    : undefined;
+  const signed = Buffer.from(given, "base64url");
+  const expected = signature(parts.slice(0, 3).join(TOKEN_SEPARATOR));
+  if (signed.length !== expected.length || !timingSafeEqual(signed, expected)) {
+    return undefined;
+  }
+  return sourceUser ? { source, sourceUser } : { source };
 }
 
-/** Whether `value` is a Tester token this server signed and that has not expired. */
-export function isTesterSourceToken(
-  value: string,
-  now: Date = new Date(),
-): boolean {
-  return sourceOfToken(value, now) === "tester";
-}
-
-/** `tester` or `automation` when the request carries a valid token of either. */
-export function requestSource(
+/** Who sent the request, when it carries a valid token of the Tester's or a procedure's. */
+export function requestMark(
   headers: IncomingHttpHeaders,
   now: Date = new Date(),
-): RequestLogSource | undefined {
+): RequestMark | undefined {
   const raw = headers[TESTER_SOURCE_HEADER];
   const value = (Array.isArray(raw) ? raw[0] : raw)?.trim();
-  return value ? sourceOfToken(value, now) : undefined;
+  return value ? markOfToken(value, now) : undefined;
 }

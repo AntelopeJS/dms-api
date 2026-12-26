@@ -38,7 +38,7 @@ describe("the totals of a request table", () => {
     expect(model.statusTotals).toHaveBeenCalledTimes(2);
   });
 
-  it("counts apart what another period, search or scope narrows", async () => {
+  it("counts apart what another period, search, scope or Tester user narrows", async () => {
     const model = fakeModel();
     const queries = [
       { preset: "last-24h" },
@@ -50,6 +50,9 @@ describe("the totals of a request table", () => {
     ];
     for (const query of queries) await listRequestLogs(model, query, null);
     await listRequestLogs(model, queries[0], new Set(["GET:/api/orders"]));
-    expect(model.statusTotals).toHaveBeenCalledTimes(queries.length + 1);
+    for (const testerOf of ["digest-1", "digest-2"]) {
+      await listRequestLogs(model, queries[0], null, { testerOf });
+    }
+    expect(model.statusTotals).toHaveBeenCalledTimes(queries.length + 3);
   });
 });

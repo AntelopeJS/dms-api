@@ -106,6 +106,12 @@ describe("api.list-incidents", () => {
     ]);
     const old = readRange({ since: "2020-01-01T00:00:00Z" }, "last-24h", NOW);
     expect(NOW.getTime() - old.from.getTime()).toBe(30 * 24 * 60 * MINUTE);
+    const open = readRange(
+      { since: "2026-11-20T08:00:00Z", until: "+275760-01-01T00:00:00Z" },
+      "last-24h",
+      NOW,
+    );
+    expect(open.to).toEqual(NOW);
   });
 
   it("hands each incident on with its top error and its 5xx in the logs", () => {
