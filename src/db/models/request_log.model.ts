@@ -170,6 +170,12 @@ export interface RequestLogStatusCount {
   requests: number;
 }
 
+/** How many requests were answered with one status code. */
+export type StatusTotal = Pick<
+  RequestLogStatusCount,
+  "statusCode" | "requests"
+>;
+
 /** One error message and how often it was answered. */
 export interface RequestLogErrorGroup {
   status: number;
@@ -465,33 +471,54 @@ export class RequestLogModel {
   }
 
   /**
-   * One page of the rows matching `filters`, by offset, with their total:
-   * what a table view over the logs pages through, and counts its tabs with. The DMS table loads more rows by asking for a larger page from
-   * the first row, so the page goes up to `REQUEST_LOG_LIST_MAX_ROWS`. A
-   * limit of 0 asks for the total alone.
+   * One page of the rows matching `filters`, by offset: what a table view over
+   * the logs pages through. The DMS table loads more rows by asking for a larger
+   * page from the first row, so the page goes up to
+   * `REQUEST_LOG_LIST_MAX_ROWS`.
    */
+  async rows(
+    filters: RequestLogFilters,
+    options: RequestLogListOptions,
+  ): Promise<RequestLogListItem[]> {
+    const { events } = await this.events.read({
+      ...matchOf(filters),
+      sort: { field: options.sortKey, direction: options.sortDirection },
+      offset: Math.max(0, options.offset ?? 0),
+      limit: Math.min(
+        options.limit ?? DEFAULT_LIMIT,
+        REQUEST_LOG_LIST_MAX_ROWS,
+      ),
+      fields: LIST_FIELDS,
+    });
+    return events.map(asRow);
+  }
+
+  /** The page {@link rows} returns, with its total. A limit of 0 asks for the total alone. */
   async list(
     filters: RequestLogFilters,
     options: RequestLogListOptions,
   ): Promise<RequestLogListPage> {
-    const match = matchOf(filters);
-    const limit = Math.min(
-      options.limit ?? DEFAULT_LIMIT,
-      REQUEST_LOG_LIST_MAX_ROWS,
-    );
-    const [page, total] = await Promise.all([
-      limit > 0
-        ? this.events.read({
-            ...match,
-            sort: { field: options.sortKey, direction: options.sortDirection },
-            offset: Math.max(0, options.offset ?? 0),
-            limit,
-            fields: LIST_FIELDS,
-          })
-        : undefined,
-      this.events.count(match),
+    const [results, total] = await Promise.all([
+      options.limit === 0 ? [] : this.rows(filters, options),
+      this.events.count(matchOf(filters)),
     ]);
-    return { results: page?.events.map(asRow) ?? [], total };
+    return { results, total };
+  }
+
+  /**
+   * How many rows match `filters`, per status code, by one count of the store.
+   * The Tester's requests are counted, as {@link list} does.
+   */
+  async statusTotals(filters: RequestLogFilters): Promise<StatusTotal[]> {
+    const groups = await this.events.aggregate({
+      ...matchOf(filters),
+      groupBy: { statusCode: "statusCode" },
+      measures: { requests: "count" },
+    });
+    return groups.map(({ statusCode, requests }) => ({
+      statusCode: statusCode ?? 0,
+      requests,
+    }));
   }
 
   /**

@@ -6,9 +6,12 @@ import type {
   RequestLogListItem,
   RequestLogSortKey,
   RequestLogStatusClass,
+  StatusTotal,
 } from "@/db/models/request_log.model";
+import { STATUS_CLASS_RANGES } from "@/db/models/request_log.status";
 import { normalizeRoutePath } from "@/db/tables/routes_statistics.table";
 import { MS_PER_DAY, REQUEST_LOG_LIST_MAX_ROWS } from "@/types";
+import { aggregateMemo } from "../aggregate-cache";
 import { routeRef } from "../links";
 import { getMaxLogDays } from "../period";
 import { parseRouteRef } from "../route-catalog";
@@ -307,9 +310,34 @@ export interface RequestLogTablePage {
   total: number;
 }
 
+const MAX_SHARED_TOTALS = 32;
+const SHARED_TOTALS_MS = 1_000;
+const sharedTotals = aggregateMemo<StatusTotal[]>(MAX_SHARED_TOTALS);
+
+async function countRequests(
+  model: Pick<RequestLogModel, "statusTotals">,
+  query: SourceQuery,
+  filters: RequestLogFilters,
+): Promise<number> {
+  const { statusClass, since, ...others } = filters;
+  const { preset, from } = windowQueryFrom(query);
+  const start = isWindowPreset(preset) ? preset : from;
+  const totals = await sharedTotals.cached(
+    JSON.stringify([start, query.filter_since, others]),
+    () => model.statusTotals({ ...others, since }),
+    SHARED_TOTALS_MS,
+  );
+  const { min, max = Infinity } = statusClass
+    ? STATUS_CLASS_RANGES[statusClass]
+    : { min: 0 };
+  return totals
+    .filter(({ statusCode }) => statusCode >= min && statusCode < max)
+    .reduce((sum, { requests }) => sum + requests, 0);
+}
+
 /** One page of the request table, scoped and filtered. */
 export async function listRequestLogs(
-  model: Pick<RequestLogModel, "list">,
+  model: Pick<RequestLogModel, "rows" | "statusTotals">,
   query: SourceQuery,
   keys: Set<string> | null,
   options: RequestLogListOptions = {},
@@ -321,19 +349,19 @@ export async function listRequestLogs(
   }
   if (scope) filters.routeKeys = [...scope];
   if (options.testerOnly) filters.testerOnly = true;
-  const page = await model.list(filters, {
-    offset: positiveInt(query.offset),
-    limit: Math.min(
-      positiveInt(query.limit) || DEFAULT_PAGE_SIZE,
-      REQUEST_LOG_LIST_MAX_ROWS,
-    ),
-    sortKey: SORT_KEYS.get(query.sortKey ?? ""),
-    sortDirection: query.sortDirection === "asc" ? "asc" : "desc",
-  });
-  return {
-    results: page.results.map(toRow),
-    total: page.total,
-  };
+  const [rows, total] = await Promise.all([
+    model.rows(filters, {
+      offset: positiveInt(query.offset),
+      limit: Math.min(
+        positiveInt(query.limit) || DEFAULT_PAGE_SIZE,
+        REQUEST_LOG_LIST_MAX_ROWS,
+      ),
+      sortKey: SORT_KEYS.get(query.sortKey ?? ""),
+      sortDirection: query.sortDirection === "asc" ? "asc" : "desc",
+    }),
+    countRequests(model, query, filters),
+  ]);
+  return { results: rows.map(toRow), total };
 }
 
 /**
