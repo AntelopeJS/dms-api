@@ -232,27 +232,6 @@ jobs:
           path: e2e/playwright-report
           retention-days: 14
 
-  # Branch protection requires the `ubuntu` check. A draft pull request fails
-  # it, so merge-when-green cannot merge on the draft run.
-  ubuntu:
-    if: always()
-    needs:
-      - select
-      - ci
-      - build
-      - journeys
-      - e2e
-      - e2e-report
-    runs-on: ${{ vars.RUNNER_CI || (github.event.repository.visibility == 'public' && 'ubuntu-latest' || vars.RUNNER_CI_PRIVATE || 'blacksmith-2vcpu-ubuntu-2404') }}
-    timeout-minutes: 5
-    steps:
-      - if: >-
-          needs.select.result != 'success' || contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || needs.ci.result == 'skipped' || (needs.select.outputs.run == 'true' && (needs.build.result == 'skipped' || needs.journeys.result == 'skipped')) || (needs.select.outputs.e2e != 'none' && needs.e2e.result == 'skipped')
-        run: exit 1
-      - if: needs.select.outputs.tier == 'draft'
-        run: |
-          echo "::error::Draft pull request: only lint and typecheck ran. Mark it ready for review to run the tests."
-          exit 1
   renovate-sync:
     if: >-
       github.event_name == 'pull_request' && startsWith(github.head_ref, 'renovate/') && github.event.pull_request.head.repo.full_name == github.repository
@@ -270,7 +249,6 @@ jobs:
       - journeys
       - e2e
       - e2e-report
-      - ubuntu
       - renovate-sync
     if: ${{ !cancelled() }}
     permissions: {}
