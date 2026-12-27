@@ -94,6 +94,7 @@ function capturedOf(log: RequestLog) {
     responseBodyTruncated: log.responseBodyTruncated,
     responseBodyOmitted: log.responseBodyOmitted ?? null,
     responseBodySize: log.responseBodySize ?? null,
+    error: log.error?.message || log.error?.stack ? log.error : null,
   };
 }
 
@@ -136,7 +137,6 @@ async function logDetail(id: string, table: LogTable, reader: User) {
     query: log.query,
     ...capturedOf(log),
     redactions: log.redactions,
-    error: log.error?.message || log.error?.stack ? log.error : null,
     route: ref,
     routeRegistered: route !== undefined,
     slowThresholdMs,
@@ -159,11 +159,12 @@ async function logDetail(id: string, table: LogTable, reader: User) {
       /** A path no route answers has no route to list the requests of. */
       sameRoute: route ? logsLink({ route: ref }) : null,
       /**
-       * One resource of a route with parameters (`/api/orders/42`); the
-       * route itself otherwise, which `sameRoute` already lists.
+       * One resource of a route with parameters (`/api/orders/42`), or the
+       * path of a request no route answers. Null when the path is the route
+       * itself, which `sameRoute` already lists.
        */
       samePath:
-        unmatchedUri(log.rawPath) !== log.uri
+        !route || unmatchedUri(log.rawPath) !== log.uri
           ? logsLink({ path: log.rawPath })
           : null,
     },

@@ -39,6 +39,14 @@ beforeAll(() =>
       statusCode: 500,
       error: { message: "", stack: "Error\n    at list" },
     },
+    {
+      _id: "unmatched",
+      timestamp: new Date("2026-10-19T10:03:00Z"),
+      method: "GET",
+      uri: "/wp-login.php",
+      rawPath: "/wp-login.php",
+      statusCode: 404,
+    },
   ]),
 );
 
@@ -52,6 +60,12 @@ describe("a request opened by its id", () => {
       path: "/api/orders/42",
       rawPath: "/api/orders/42",
     });
+  });
+
+  it("leads to the other requests of its path when no route answers it", async () => {
+    const { links } = await open("unmatched");
+    expect(links).toMatchObject({ route: null, sameRoute: null });
+    expect(links.samePath).toContain("path=%2Fwp-login.php");
   });
 
   it("holds no error once erased with a member, and keeps one without a message", async () => {
