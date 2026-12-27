@@ -189,6 +189,14 @@ describe("syncRoutes", () => {
     ).toEqual(["GET /api/orders", "POST /api/orders"]);
   });
 
+  it("keeps the row of a route only another instance registers", async () => {
+    await syncRoutes(store, SHOP_ROUTES);
+    await syncRoutes(store, SHOP_ROUTES.slice(0, 1));
+    expect(
+      [...routes.rows.values()].map((r) => `${r.method} ${r.uri}`),
+    ).toEqual(["GET /api/orders", "POST /api/orders"]);
+  });
+
   it("still reports an insert that failed for another reason", async () => {
     routes.insert = () => Promise.reject(new Error("storage failed"));
     await expect(syncRoutes(store, SHOP_ROUTES)).rejects.toThrow(

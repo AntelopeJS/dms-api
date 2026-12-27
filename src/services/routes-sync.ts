@@ -73,16 +73,6 @@ function ownershipOf(
   return { module, own: module !== null && ownModules.has(module) };
 }
 
-/** Routes that exist in the DB but are no longer registered. */
-function computeDeletes(
-  existingByKey: Map<string, Route>,
-  registeredByKey: Map<string, RegisteredRoute>,
-): string[] {
-  return [...existingByKey.entries()]
-    .filter(([key]) => !registeredByKey.has(key))
-    .map(([, route]) => route._id);
-}
-
 /** Routes that are registered but absent from the DB. */
 function computeInserts(
   registeredByKey: Map<string, RegisteredRoute>,
@@ -167,12 +157,11 @@ async function firstCalls(
 }
 
 /**
- * A route row is created when the console sees the route registered, and
- * deleted when it is no longer: a route that comes back (a module reloaded)
- * gets a new row, long after it was first called. Its creation date goes
- * back to its first recorded call, so it never reads "registered today" over
- * weeks of history. Nothing waits for it: the first read of the statistics may
- * count every stored request.
+ * A route row is created when the console first sees the route registered,
+ * which may be long after it was first called. Its creation date goes back to
+ * its first recorded call, so it never reads "registered today" over weeks of
+ * history. Nothing waits for it: the first read of the statistics may count
+ * every stored request.
  */
 export async function backdateRoutes(
   routesModel: RoutesStore,
@@ -210,8 +199,9 @@ let pendingSync: Promise<void> | undefined;
 
 /**
  * Synchronize registered routes with the database: insert the new ones (with
- * their module and own/module flag), update those whose ownership changed,
- * delete those no longer registered.
+ * their module and own/module flag) and update those whose ownership changed.
+ * A row whose route this process does not register stays: another instance, on
+ * another version of the project, may serve it.
  */
 async function runSync(
   routesModel: RoutesStore,
@@ -234,7 +224,6 @@ async function runSync(
     registeredRoutes.map((r) => [getRouteKey(r.method, r.location), r]),
   );
 
-  const idsToDelete = computeDeletes(existingByKey, registeredByKey);
   const routesToInsert = computeInserts(
     registeredByKey,
     existingByKey,
@@ -248,7 +237,6 @@ async function runSync(
   );
 
   await Promise.all([
-    ...idsToDelete.map((id) => routesModel.delete(id)),
     ...routesToInsert.map((r) => insertRoute(routesModel, r)),
     ...routesToUpdate.map((r) => routesModel.update(r)),
   ]);
@@ -271,8 +259,8 @@ export function syncRoutes(
  * Sync the routes table again when the registered routes changed since the
  * last sync: a module reloaded in development, or registered after the
  * console started. The scope is read from that table on every request, so
- * this keeps a route that appeared or vanished from being in or out of scope
- * until the next restart. Concurrent callers share one sync.
+ * this keeps a new route from being out of scope until the next restart.
+ * Concurrent callers share one sync.
  */
 export async function ensureRoutesSynced(
   routesModel: RoutesStore,
