@@ -547,7 +547,8 @@ export function loadRollups(model: RollupSource): Promise<RouteStatistics[]> {
  * Per-route day buckets over `range`, from the rollups. A bound that falls
  * inside a past day trims that day with its profile, so a rolling window and
  * the period before it split the day between them instead of both counting
- * all of it. Today's rollup already stops at now.
+ * all of it. Today's rollup already stops at now: only a range that ended
+ * earlier today trims it.
  */
 async function dayTraffic(
   models: TrafficModels,
@@ -557,12 +558,13 @@ async function dayTraffic(
   const from = range.from.getTime();
   const to = range.to.getTime();
   const today = startOfDay(Date.now());
+  const isPast = to < pinnedNow().getTime() - CACHE_QUANTUM_MS;
   const headDay = startOfDay(from);
   const tailDay = startOfDay(to - 1);
   const [rollups, head, tail] = await Promise.all([
     loadRollups(models.stats),
     from > headDay ? dayProfile(models.logs, headDay) : null,
-    to < nextDay(tailDay) && tailDay < today
+    to < nextDay(tailDay) && (tailDay < today || isPast)
       ? dayProfile(models.logs, tailDay)
       : null,
   ]);
