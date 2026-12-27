@@ -419,6 +419,32 @@ describe("api.route-registered", () => {
     expect(emitted).toEqual([]);
   });
 
+  it("reports a change stored while the trigger was being disarmed once it is armed again", async () => {
+    const store = new MemoryWatchStore();
+    const slow: RouteWatchStore = {
+      current: () => store.current(),
+      create: (routes, revision) => store.create(routes, revision),
+      replace: async (expected, routes, revision) => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        return store.replace(expected, routes, revision);
+      },
+    };
+    const trigger = routeRegisteredTriggerOf(createRouteWatch(() => slow));
+    const { emitted, emit } = recorder<RoutesEmission>();
+    registerRoutes(routeHandler("get", "/api/orders"));
+    const first = await trigger.activate({ intervalSeconds: 10 }, emit);
+    await settle(15_000);
+    registerRoutes(routeHandler("post", "/api/orders"));
+    await settle(5000);
+    await trigger.deactivate(first);
+    await settle(50);
+    expect(store.writes).toBe(2);
+    const second = await trigger.activate({ intervalSeconds: 10 }, emit);
+    await settle(20_000);
+    expect(emitted.map((payload) => payload.registeredCount)).toEqual([1]);
+    await trigger.deactivate(second);
+  });
+
   it("polls once for every activation, writes once, and stops with the last one", async () => {
     const store = new MemoryWatchStore();
     const watch = createRouteWatch(() => store);

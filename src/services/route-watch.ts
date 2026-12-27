@@ -132,6 +132,7 @@ export interface RouteWatch {
   /**
    * Arms `listener`: one shared poll runs while any listener is armed, at
    * the shortest interval asked, and every listener hears the same diffs.
+   * One found as the last listener is disarmed waits for the next one.
    * The returned function disarms it.
    */
   watch(listener: RouteWatchListener): () => void;
@@ -146,20 +147,25 @@ export function createRouteWatch(store: () => RouteWatchStore): RouteWatch {
   let firstPoll: NodeJS.Timeout | undefined;
   let timerIntervalMs: number | undefined;
   let polling = false;
+  const undelivered: RouteWatchDiff[] = [];
+
+  const deliver = (diff: RouteWatchDiff): void => {
+    for (const listener of listeners) {
+      try {
+        listener.onDiff(diff);
+      } catch (err) {
+        Logging.Error("[dms-api] route watch listener failed:", err);
+      }
+    }
+  };
 
   const poll = async (): Promise<void> => {
     if (polling || listeners.size === 0) return;
     polling = true;
     try {
       const diff = await pollRouteWatch(store());
-      if (!diff) return;
-      for (const listener of listeners) {
-        try {
-          listener.onDiff(diff);
-        } catch (err) {
-          Logging.Error("[dms-api] route watch listener failed:", err);
-        }
-      }
+      if (diff) undelivered.push(diff);
+      if (listeners.size > 0) undelivered.splice(0).forEach(deliver);
     } catch (err) {
       logBackgroundFailure("[dms-api] route watch poll failed:", err);
     } finally {
