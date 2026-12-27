@@ -91,6 +91,8 @@ jobs:
       - run: corepack enable
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm build
+      - if: success() || failure()
+        run: pnpm exec tsc --noEmit -p e2e
 
   # The journeys that call the API or run commands, as Vitest integration
   # tests against backends of the e2e playground on one MongoDB.
@@ -117,11 +119,12 @@ jobs:
       - run: pnpm e2e:build
       - run: pnpm test:journeys
 
-  # The journeys of e2e/ as a Playwright suite: the @smoke ones on a pull
-  # request or a push, every journey in two shards in the merge queue, the
+  # The journeys of e2e/ as a Playwright suite: the @smoke ones in two shards
+  # on a pull request, every journey in six shards in the merge queue, the
   # nightly run, a manual run and a pull request labelled ci:full, nothing on
-  # a draft. `pnpm e2e:build` builds the module and the playground, then the
-  # kit's global setup starts one run of them.
+  # a draft. e2e/test-weights.json, the seconds of each journey, balances the
+  # shards. `pnpm e2e:build` builds the module and the playground, then the
+  # kit's global setup starts one run of them per worker.
   e2e:
     needs: select
     if: needs.select.outputs.e2e != 'none'
@@ -130,7 +133,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(needs.select.outputs.e2e == 'all' && '[1, 2]' || '[1]') }}
+        shard: ${{ fromJSON(needs.select.outputs.e2e == 'all' && '[1, 2, 3, 4, 5, 6]' || '[1, 2]') }}
     env:
       E2E: ${{ needs.select.outputs.e2e }}
       DMS_E2E_PREBUILT: "1"
@@ -172,13 +175,11 @@ jobs:
           fi
       - run: pnpm e2e:build
       - if: env.E2E == 'smoke'
-        run: pnpm e2e --grep @smoke
+        run: pnpm e2e --grep @smoke --shard=${{ matrix.shard }}/${{ strategy.job-total }}
       - if: env.E2E == 'all'
-        run: pnpm e2e --shard=${{ matrix.shard }}/2 --reporter=blob
+        run: pnpm e2e --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=blob
         env:
           PLAYWRIGHT_BLOB_OUTPUT_DIR: e2e/blob-report
-      - if: success() || failure()
-        run: pnpm exec tsc --noEmit -p e2e
       - if: always() && env.E2E == 'all'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
