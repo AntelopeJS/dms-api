@@ -6,6 +6,7 @@ import { inputWindow } from "@/automation/get-route-statistics";
 import { incidentOutput, readRange } from "@/automation/list-incidents";
 import { filterRoutes } from "@/automation/list-routes";
 import { unhealthyRoutes } from "@/automation/list-unhealthy-routes";
+import { truncateMessage } from "@/automation/outputs";
 import { findIncidents } from "@/services/activity";
 import type { RouteRow } from "@/services/route-catalog";
 import type { RouteHealthState } from "@/services/route-health";
@@ -282,6 +283,16 @@ describe("api.list-routes", () => {
 });
 
 describe("api.console-link", () => {
+  it("searches an error message a node cut without the mark of the cut", () => {
+    const message = "E".repeat(350);
+    const { path } = consoleLink({
+      target: "logs",
+      error: truncateMessage(message) ?? "",
+    });
+    const { searchParams } = new URL(path, "http://console");
+    expect(searchParams.get("error")).toBe("E".repeat(300));
+  });
+
   it("builds each page's path, and the URL once the dashboard origin is known", () => {
     setDashboardOrigin(null);
     const cases: Array<[Parameters<typeof consoleLink>[0], string]> = [

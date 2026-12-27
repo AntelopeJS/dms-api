@@ -90,7 +90,7 @@ function targetPath(input: ConsoleLinkInput): string | null {
       return logsLink({
         route,
         tab: input.statusTab,
-        error: input.error,
+        error: input.error?.slice(0, MESSAGE_MAX_LENGTH),
         requestId: input.requestId,
         period,
         range: since || until ? { from: since, to: until } : undefined,
