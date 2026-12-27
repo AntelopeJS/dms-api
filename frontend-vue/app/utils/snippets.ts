@@ -4,8 +4,13 @@ import {
   type JsonObject,
   type JsonValue,
 } from './guards'
-import { decodedValue } from './http'
-import { SHELL_VARIABLES } from './shellVariables'
+import {
+  decodedValue,
+  encodePathValue,
+  pathParamName,
+  pathSegments,
+} from './http'
+import { variableName } from './shellVariables'
 
 /** The value capture puts in place of a secret. */
 export const REDACTED = '[REDACTED]'
@@ -116,18 +121,6 @@ interface Prepared {
   warnings: string[]
 }
 
-/** `apiKey`, `x-api-key` → `API_KEY`, `X_API_KEY`; `user` → `USER_VALUE`. */
-function variableName(raw: string): string {
-  const name = raw
-    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
-    .replace(/[^a-z0-9]+/gi, '_')
-    .replace(/^_+|_+$/g, '')
-    .toUpperCase()
-  if (!name) return 'VALUE'
-  if (SHELL_VARIABLES.has(name)) return `${name}_VALUE`
-  return /^\d/.test(name) ? `_${name}` : name
-}
-
 class Variables {
   readonly list: Variable[] = []
   private readonly taken = new Set<string>()
@@ -182,34 +175,42 @@ function unmask(
   return parts.filter((part) => part !== '')
 }
 
-function encodeParts(parts: Part[]): Part[] {
+/** `parts` encoded for a URL, as the value of the path parameter `param` if any. */
+function encodeParts(parts: Part[], param = ''): Part[] {
   return parts.map((part) =>
-    isLiteral(part) ? encodeURIComponent(part) : part,
+    isLiteral(part) ? encodePathValue(param, part) : part,
   )
 }
 
 function urlOf(request: SnippetRequest, variables: Variables): Part[] {
   const url: Part[] = [request.origin || { variable: API_URL }]
-  request.path.split('/').forEach((segment, index) => {
-    if (index > 0) url.push('/')
-    if (!PATH_PARAM.test(segment)) {
+  const segments = request.pathParams
+    ? pathSegments(request.path)
+    : request.path
+        .split(/(\/)/)
+        .map((text) => ({ text, param: PATH_PARAM.test(text) }))
+  for (const { text, param } of segments) {
+    if (!param) {
       url.push(
-        ...unmask(segment, () => 'path_value', 'value in the path', variables),
+        ...unmask(text, () => 'path_value', 'value in the path', variables),
       )
-      return
+      continue
     }
-    const name = segment.slice(1)
+    const name = pathParamName(text)
     const value =
       request.pathParams && Object.hasOwn(request.pathParams, name)
         ? request.pathParams[name]
         : undefined
-    const where = `path parameter :${name}`
+    const where = `path parameter ${commentKey(text)}`
     url.push(
       ...(value
-        ? encodeParts(unmask(value, () => name, where, variables))
+        ? encodeParts(
+            unmask(value, () => name, where, variables),
+            text,
+          )
         : [variables.add(name, `value of the ${where}`)]),
     )
-  })
+  }
   const pairs = Object.entries(request.query ?? {}).flatMap(([key, value]) =>
     (Array.isArray(value) ? value : [value]).map((item) => [key, item]),
   )
@@ -573,12 +574,16 @@ export function routeSnippetRequest(
   }
 }
 
-/** Put the values of `params` in the `:name` segments of `path`. */
+/** Put the values of `params` in the `:name` and `::name` of `path`. */
 export function fillPath(path: string, params: Record<string, string>): string {
-  return path.replace(/:([a-z_]\w*)/gi, (segment, name: string) => {
-    const value = Object.entries(params).find(([key]) => key === name)?.[1]
-    return value ? encodeURIComponent(value) : segment
-  })
+  return pathSegments(path)
+    .map(({ text, param }) => {
+      const name = pathParamName(text)
+      const value =
+        param && Object.hasOwn(params, name) ? params[name] : undefined
+      return value ? encodePathValue(text, value) : text
+    })
+    .join('')
 }
 
 /** `path` with the query parameters that hold a value. */

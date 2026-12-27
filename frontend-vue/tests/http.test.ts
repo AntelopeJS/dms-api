@@ -49,6 +49,12 @@ describe('http', () => {
       { text: ':id', param: true },
       { text: '/refund', param: false },
     ])
+    expect(pathSegments('/files/:name.pdf/::rest')).toEqual([
+      { text: '/files/', param: false },
+      { text: ':name', param: true },
+      { text: '.pdf/', param: false },
+      { text: '::rest', param: true },
+    ])
   })
 
   it('reads a route reference', () => {

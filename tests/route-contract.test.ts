@@ -118,6 +118,30 @@ describe("the traffic a route's contract is read from", () => {
     ]);
   });
 
+  it.each([
+    ["/files/::path", "/files/a/b.txt", { path: "a/b.txt" }],
+    [
+      "/invoices/file-:id.:ext",
+      "/invoices/file-42.pdf",
+      { id: "42", ext: "pdf" },
+    ],
+    ["/users/:user_id", "/users/7_id", { user: "7" }],
+  ])(
+    "names the parameters of %s as its calls do",
+    async (location, rawPath, values) => {
+      const { pathParams, parameters } = await detailAfter(
+        routeHandler("get", location),
+        { method: "GET", rawPath },
+      );
+      expect(pathParams).toEqual(Object.keys(values));
+      expect(
+        Object.fromEntries(
+          parameters.map(({ name, example }) => [name, example]),
+        ),
+      ).toEqual(values);
+    },
+  );
+
   it("counts a HEAD the GET handler served", async () => {
     const rawPath = "/api/orders";
     const { contract } = await detailAfter(routeHandler("get", rawPath), {

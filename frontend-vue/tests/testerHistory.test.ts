@@ -217,6 +217,20 @@ describe('the credentials of a stored call', () => {
     })
   })
 
+  it('masks the one a call holds in several segments or in a part of one', () => {
+    const saved = (route: string, path: string, token: string) => {
+      const sent = request({ pathValues: { token } })
+      saveHistory(route, [{ ...entry(1), path, request: sent }])
+      return loadHistory(route)[0].path
+    }
+    expect(saved('GET /links/::token', '/links/s3/cr3t', 's3/cr3t')).toBe(
+      '/links/[REDACTED]',
+    )
+    expect(saved('GET /links/:token.txt', '/links/s3.txt', 's3')).toBe(
+      '/links/[REDACTED].txt',
+    )
+  })
+
   it('stores a body without any as it was typed', () => {
     const body = '{ "id": 12345678901234567890 }'
     saveHistory('POST /x', [{ ...entry(1), request: request({ body }) }])

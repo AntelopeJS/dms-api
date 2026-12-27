@@ -13,6 +13,7 @@ import { normalizeRoutePath } from "@/db/tables/routes_statistics.table";
 import { isJsonValue, isNumber, isObject, isString } from "@/guards";
 import { MS_PER_DAY } from "@/types";
 import type { RouteInspection } from "./introspection";
+import { pathParamNames } from "./request-log/path-params";
 import { exactQuantile } from "./statistics-utils";
 
 /** A field seen in the logged bodies of a route. */
@@ -402,10 +403,10 @@ export function documentParameters(
       .map((parameter) => [`${parameter.source}:${parameter.name}`, parameter]),
   );
   const entries: Array<{ in: DocumentedParameter["in"]; name: string }> = [
-    ...inspection.location
-      .split("/")
-      .filter((segment) => segment.startsWith(":"))
-      .map((segment) => ({ in: "path" as const, name: segment.slice(1) })),
+    ...pathParamNames(inspection.location).map((name) => ({
+      in: "path" as const,
+      name,
+    })),
     ...[
       ...new Set([
         ...inspection.parameters.flatMap((parameter) =>

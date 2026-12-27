@@ -368,6 +368,10 @@ describe('what the proxy would refuse', () => {
     expect(
       inputProblem({ id: 'commande-é😀' }, '/api/orders/x', request()),
     ).toBeNull()
+    const rest = (value: string) =>
+      inputProblem({ rest: value }, '/files/x', request(), 'rest')
+    expect(rest('a/b.txt')).toBeNull()
+    expect(rest('a/../b')).toMatchObject({ code: 'path_value' })
   })
 
   it('names an invalid header', () => {
@@ -507,23 +511,15 @@ describe('replaying a captured request', () => {
       responseTimeMs: 12,
       slow: false,
     })
-    expect(
+    const isSlow = (responseTimeMs: number | null, slowThresholdMs: number) =>
       capturedSummary({
         ...base,
         method: 'GET',
         uri: '/x',
-        responseTimeMs: 1814,
-        slowThresholdMs: 1000,
-      }).slow,
-    ).toBe(true)
-    expect(
-      capturedSummary({
-        ...base,
-        method: 'GET',
-        uri: '/x',
-        responseTimeMs: null,
-        slowThresholdMs: 0,
-      }).slow,
-    ).toBe(false)
+        responseTimeMs,
+        slowThresholdMs,
+      }).slow
+    expect(isSlow(1814, 1000)).toBe(true)
+    expect(isSlow(null, 0)).toBe(false)
   })
 })

@@ -430,9 +430,33 @@ describe('snippets of a route and a text', () => {
     )
   })
 
+  it('fills a parameter that is a part of a segment, or several of them', () => {
+    const curlOf = (path: string, pathParams: Record<string, string>) =>
+      toCurl({ method: 'GET', origin: 'https://a.test', path, pathParams })
+    expect(curlOf('/files/::rest', { rest: 'a/b.txt' })).toContain(
+      'https://a.test/files/a/b.txt',
+    )
+    expect(curlOf('/files/:name.pdf', { name: 'may' })).toContain(
+      'https://a.test/files/may.pdf',
+    )
+    expect(curlOf('/files/::rest', {})).toContain('https://a.test/files/$REST')
+  })
+
+  it('leaves a colon in the path of a captured request as it was sent', () => {
+    expect(
+      toCurl({ method: 'GET', origin: 'https://a.test', path: '/jobs/7:run' }),
+    ).toContain('https://a.test/jobs/7:run')
+  })
+
   it('fills path params and leaves the empty ones visible', () => {
     expect(fillPath('/api/orders/:id/lines/:line', { id: 'A 1' })).toBe(
       '/api/orders/A%201/lines/:line',
+    )
+    expect(fillPath('/files/::rest', { rest: 'a b/c.txt' })).toBe(
+      '/files/a%20b/c.txt',
+    )
+    expect(fillPath('/files/:name.pdf', { name: 'may/june' })).toBe(
+      '/files/may%2Fjune.pdf',
     )
     expect(withQuery('/api/orders', { page: '2', empty: '' })).toBe(
       '/api/orders?page=2',

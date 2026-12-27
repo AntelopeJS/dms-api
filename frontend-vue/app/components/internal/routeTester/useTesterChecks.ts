@@ -1,5 +1,6 @@
 import { computed } from 'vue'
 import { formatBytes } from '../../../utils/format'
+import { catchAllName } from '../../../utils/http'
 import {
   type DraftRequest,
   exampleRequest,
@@ -62,14 +63,19 @@ export function useTesterChecks(
 
   const problem = computed(() =>
     route.value
-      ? inputProblem(pathValues, path.value, {
-          ...request.value,
-          headers: markedHeaders(
-            request.value.headers,
-            TESTER_CONSTANTS.SIZE_PROBE_ID,
-            SIZE_PROBE_SOURCE,
-          ),
-        })
+      ? inputProblem(
+          pathValues,
+          path.value,
+          {
+            ...request.value,
+            headers: markedHeaders(
+              request.value.headers,
+              TESTER_CONSTANTS.SIZE_PROBE_ID,
+              SIZE_PROBE_SOURCE,
+            ),
+          },
+          catchAllName(route.value.path),
+        )
       : null,
   )
   const blocker = computed<string | null>(() => {

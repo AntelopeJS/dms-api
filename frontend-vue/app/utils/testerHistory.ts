@@ -400,7 +400,7 @@ export function saveHistory(route: string, entries: HistoryEntry[]): void {
     const cut = body.length > STORED_BODY_MAX
     return {
       ...entry,
-      path: maskPath(entry.path, request.pathValues),
+      path: maskPath(route, entry.path, request.pathValues),
       request: {
         ...request,
         headers: splitSecrets(request.headers).kept,

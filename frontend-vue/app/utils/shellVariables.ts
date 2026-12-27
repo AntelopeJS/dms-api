@@ -2,7 +2,7 @@
  * Variables a shell or its session already gives a value, which a snippet
  * would send in place of the reader's, or which setting would break.
  */
-export const SHELL_VARIABLES: ReadonlySet<string> = new Set([
+const SHELL_VARIABLES: ReadonlySet<string> = new Set([
   'PATH',
   'HOME',
   'USER',
@@ -55,3 +55,15 @@ export const SHELL_VARIABLES: ReadonlySet<string> = new Set([
   'OPTIND',
   'ARGC',
 ])
+
+/** `apiKey`, `x-api-key` → `API_KEY`, `X_API_KEY`; `user` → `USER_VALUE`. */
+export function variableName(raw: string): string {
+  const name = raw
+    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+    .replace(/[^a-z0-9]+/gi, '_')
+    .replace(/^_+|_+$/g, '')
+    .toUpperCase()
+  if (!name) return 'VALUE'
+  if (SHELL_VARIABLES.has(name)) return `${name}_VALUE`
+  return /^\d/.test(name) ? `_${name}` : name
+}

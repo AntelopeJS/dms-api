@@ -1,6 +1,7 @@
 import type { JsonValue } from './guards'
+import { parseRouteRef } from './http'
 import { isSecretName } from './secretNames'
-import { REDACTED } from './snippets'
+import { fillPath, REDACTED } from './snippets'
 import type { KeyValue } from './testerRequest'
 
 const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -71,20 +72,17 @@ export function maskJson(text: string): string {
   }
 }
 
-/** A path as sent, query included, with the same values masked. */
+/** A path sent to `route`, query included, with the same values masked. */
 export function maskPath(
+  route: string,
   path: string,
   pathValues: Record<string, string>,
 ): string {
-  const secrets = new Set(
-    Object.entries(pathValues)
-      .filter(([name, value]) => value && isSecretName(name))
-      .map(([, value]) => encodeURIComponent(value)),
-  )
-  const [route = '', ...query] = path.split('?')
-  const segments = route
-    .split('/')
-    .map((segment) => (secrets.has(segment) ? REDACTED : segment))
+  const [sent = '', ...query] = path.split('?')
+  const filled = fillPath(
+    parseRouteRef(route)?.path ?? sent,
+    maskRecord(pathValues),
+  ).replaceAll(encodeURIComponent(REDACTED), REDACTED)
   const parameters = query
     .join('?')
     .split('&')
@@ -94,10 +92,7 @@ export function maskPath(
         ? `${name}=${REDACTED}`
         : parameter
     })
-  return [
-    segments.join('/'),
-    ...(query.length ? [parameters.join('&')] : []),
-  ].join('?')
+  return [filled, ...(query.length ? [parameters.join('&')] : [])].join('?')
 }
 
 function decodedName(name: string): string {

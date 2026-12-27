@@ -11,6 +11,7 @@ import {
 } from "./introspection";
 import { routeRef } from "./links";
 import { isPageLayoutPath } from "./request-log/capture";
+import { pathParamNames } from "./request-log/path-params";
 import {
   contractOf,
   type DocumentedParameter,
@@ -387,10 +388,7 @@ export async function getRouteDetail(
     requiresAuth: auth.status !== "unknown",
     auth,
     registeredAt: stored?.createdAt?.toISOString() ?? null,
-    pathParams: inspection.location
-      .split("/")
-      .filter((segment) => segment.startsWith(":"))
-      .map((segment) => segment.slice(1)),
+    pathParams: pathParamNames(inspection.location),
     parameters: documentParameters(
       inspection,
       observed.successful,

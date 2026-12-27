@@ -306,6 +306,15 @@ function decodedFully(value: string): string | null {
   }
 }
 
+function isSafeSegment(value: string): boolean {
+  const decoded = decodedFully(value)
+  return (
+    decoded !== null &&
+    !['.', '..'].includes(decoded) &&
+    !hasUnsafeSegmentChar(decoded)
+  )
+}
+
 /** Size of what the proxy reads: the request and its path, as JSON. */
 function envelopeSize(path: string, request: TesterRequest): number {
   return new TextEncoder().encode(JSON.stringify({ ...request, path })).length
@@ -314,19 +323,18 @@ function envelopeSize(path: string, request: TesterRequest): number {
 /**
  * The first thing the proxy would refuse in this request: a path value it
  * reads as a separator (`/`, a space…), a header the platform rejects, or a
- * request over 64 KiB. Null when it would forward it.
+ * request over 64 KiB. Null when it would forward it. The value named
+ * `catchAll` fills several segments, so its `/` are separators.
  */
 export function inputProblem(
   pathValues: Record<string, string>,
   path: string,
   request: TesterRequest,
+  catchAll?: string,
 ): TesterInputProblem | null {
   for (const [name, value] of Object.entries(pathValues)) {
-    if (!value) continue
-    const decoded = decodedFully(value)
-    if (decoded === null || ['.', '..'].includes(decoded))
-      return { code: 'path_value', name }
-    if (hasUnsafeSegmentChar(decoded)) return { code: 'path_value', name }
+    const segments = name === catchAll ? value.split('/') : [value]
+    if (!segments.every(isSafeSegment)) return { code: 'path_value', name }
   }
   for (const [name, value] of Object.entries(request.headers)) {
     try {
