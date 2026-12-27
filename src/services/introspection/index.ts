@@ -122,7 +122,7 @@ export function inferredTypeOf(
 }
 
 /**
- * What its decorator says about a parameter, over what its provider showed:
+ * What a decorator says about its parameter, over what its provider showed:
  * the stock @Parameter keeps its name in a closure, and a provider crossing a
  * module boundary is a proxy whose source is unreadable.
  */
@@ -156,9 +156,10 @@ function declaredParameter(
 function inspectParameter(
   param: ComputedParameter | null,
   index: number,
-  decorated: DecoratedParameter | undefined,
+  decorated: DecoratedParameter[],
 ): ParameterInfo {
   const probed = probeProvider(param);
+  const declaring = decorated.find((entry) => declaredParameter(entry));
   const info: ParameterInfo = {
     index,
     name: probed.name,
@@ -166,11 +167,11 @@ function inspectParameter(
     multi: probed.multi,
     inferredType: probed.inferredType,
     modifierCount: param?.modifiers.length ?? 0,
-    decorator: decorated?.decorator,
+    decorator: (declaring ?? decorated[0])?.decorator,
     rawProviderSource: probed.rawProviderSource,
     hint: probed.hint,
   };
-  const declared = decorated ? declaredParameter(decorated) : undefined;
+  const declared = declaring && declaredParameter(declaring);
   return declared
     ? { ...info, ...declared, rawProviderSource: undefined }
     : info;
@@ -367,7 +368,7 @@ function inspectHandler(id: string, handler: RouteHandler): RouteInspection {
     inspectParameter(
       param,
       index,
-      decorated.find((entry) => entry.index === index),
+      decorated.filter((entry) => entry.index === index),
     ),
   );
   const properties = inspectProperties(handler.properties, decorators);

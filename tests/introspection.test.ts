@@ -131,6 +131,19 @@ export class Money$ extends Controller("/money") {
 });
 
 describe("the parameters a handler declares", () => {
+  it("are named whichever side of @Parameter their @Transform is on", () => {
+    const routes = inspectControllers(`
+const toNumber = (_context: unknown, value: unknown) => Number(value);
+export class Items extends Controller("/items") {
+  @Get(":id") before(@Transform(toNumber) @Parameter("id") id: number) {}
+  @Get(":id/after") after(@Parameter("id") @Transform(toNumber) id: number) {}
+}`);
+    const id = { name: "id", source: "param", inferredType: "number" };
+    expect(
+      [...routes.values()].map(({ parameters }) => parameters),
+    ).toMatchObject([[id], [id]]);
+  });
+
   it("read every value of a query parameter without a source", () => {
     const routes = inspectControllers(`
 export class Search extends Controller("/search") {
