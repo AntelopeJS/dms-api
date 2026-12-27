@@ -34,7 +34,7 @@
       },
       "live_traffic": {
         "name": "Trafic en direct",
-        "description": "Requêtes par minute sur la dernière heure, au rythme du contrôle En direct / Pause de la page."
+        "description": "Requêtes sur la période de la page, au rythme de son contrôle En direct / Pause."
       },
       "request_detail": {
         "name": "Détail d'une requête",
@@ -148,7 +148,7 @@
       "dashboard": "Tableau de bord",
       "beta": {
         "title": "Bêta",
-        "description": "La console API est en lecture seule pour l'instant : inspecter, surveiller et tester les routes."
+        "description": "La console API est en bêta : inspectez, surveillez et testez vos routes. Le testeur envoie de vraies requêtes."
       },
       "traffic": {
         "title": "Trafic et erreurs",

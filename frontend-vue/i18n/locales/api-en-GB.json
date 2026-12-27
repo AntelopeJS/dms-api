@@ -34,7 +34,7 @@
       },
       "live_traffic": {
         "name": "Live traffic",
-        "description": "Requests per minute over the last hour, following the page's Live / Pause control."
+        "description": "Requests over the page's period, following its Live / Pause control."
       },
       "request_detail": {
         "name": "Request details",
@@ -148,7 +148,7 @@
       "dashboard": "Overview dashboard",
       "beta": {
         "title": "Beta",
-        "description": "The API console is read-only for now: inspect, monitor and test routes."
+        "description": "The API console is in beta: inspect, monitor and test your routes. The Tester sends real requests."
       },
       "traffic": {
         "title": "Traffic & errors",
