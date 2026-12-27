@@ -833,6 +833,7 @@
         "logs_name": "Request logs",
         "statistics_name": "Statistics",
         "impact_pending": "Counting what the next prune deletes…",
+        "impact_unknown": "Could not count what the next prune deletes. Saving still deletes the older data.",
         "impact_none": "Nothing stored is older than {days} day: the next prune deletes nothing yet. | Nothing stored is older than {days} days: the next prune deletes nothing yet.",
         "impact_statistics": "The next nightly prune deletes {days} day of statistics (about {requests} requests). | The next nightly prune deletes {days} days of statistics (about {requests} requests).",
         "impact_logs": "The next nightly prune deletes {days} day of request logs ({requests} requests). | The next nightly prune deletes {days} days of request logs ({requests} requests).",

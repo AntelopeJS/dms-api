@@ -833,6 +833,7 @@
         "logs_name": "Journaux des requêtes",
         "statistics_name": "Statistiques",
         "impact_pending": "Calcul de ce que la prochaine purge supprime…",
+        "impact_unknown": "Impossible de calculer ce que la prochaine purge supprime. Enregistrer supprime quand même les données plus anciennes.",
         "impact_none": "Rien de stocké n'a plus de {days} jour : la prochaine purge ne supprime rien pour l'instant. | Rien de stocké n'a plus de {days} jours : la prochaine purge ne supprime rien pour l'instant.",
         "impact_statistics": "La prochaine purge nocturne supprime {days} jour de statistiques (environ {requests} requêtes). | La prochaine purge nocturne supprime {days} jours de statistiques (environ {requests} requêtes).",
         "impact_logs": "La prochaine purge nocturne supprime {days} jour de journaux ({requests} requêtes). | La prochaine purge nocturne supprime {days} jours de journaux ({requests} requêtes).",

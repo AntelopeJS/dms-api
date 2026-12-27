@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   createRetentionGuard,
+  impactReading,
   isLowered,
   type RetentionChange,
   shareRetentionGuard,
@@ -13,6 +14,25 @@ describe('isLowered', () => {
     expect(isLowered(120, 90)).toBe(false)
     expect(isLowered(null, 90)).toBe(false)
     expect(isLowered(30, undefined)).toBe(false)
+  })
+})
+
+describe('impactReading', () => {
+  const data = { days: 60, requests: 12 }
+
+  it('says a count that failed is unknown, not still running', () => {
+    const none = { data: null, placeholder: false }
+    expect(impactReading({ ...none, failed: true })).toBe('unknown')
+    expect(impactReading({ ...none, failed: false })).toBe('pending')
+  })
+
+  it('never shows the count of another value', () => {
+    expect(impactReading({ data, placeholder: true, failed: false })).toBe(
+      'pending',
+    )
+    expect(impactReading({ data, placeholder: false, failed: false })).toBe(
+      data,
+    )
   })
 })
 
