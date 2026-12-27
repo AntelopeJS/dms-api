@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { formatCompactCount, formatCount } from '../../utils/format'
 import {
   bySeverity,
+  folderId,
   KEYBOARD_SETTLE_MS,
   METHOD_FILTERS,
   REVEAL_MARGIN_PX,
@@ -103,7 +104,7 @@ const selected = computed(() => {
 })
 const active = computed(() => cursor.value ?? selected.value?.ref ?? null)
 const activeId = computed(() => {
-  if (closedFolder.value) return folderId(closedFolder.value)
+  if (closedFolder.value) return folderId(folders.value, closedFolder.value)
   const index = active.value ? indexOf.value.get(active.value) : undefined
   return index === undefined ? undefined : optionId(index)
 })
@@ -157,7 +158,6 @@ const walked = computed(() =>
     ? flat.value
     : walkedRoutes(folders.value, collapsed.value, active.value),
 )
-/** The folder listing the active route. */
 const activeFolder = computed(() =>
   flatMode.value
     ? undefined
@@ -165,7 +165,7 @@ const activeFolder = computed(() =>
         folder.routes.some((route) => route.ref === active.value),
       )?.path,
 )
-/** That folder once closed: the list then points at it, not at the route. */
+/** That folder once closed: the list then points at it. */
 const closedFolder = computed(() =>
   activeFolder.value && collapsed.value.has(activeFolder.value)
     ? activeFolder.value
@@ -213,11 +213,6 @@ function requestsLabel(route: RouteRow) {
     : t('api.routes.tree.requests', { count }, route.requests)
 }
 
-function folderId(path: string) {
-  const place = folders.value.findIndex((folder) => folder.path === path)
-  return `api-route-folder-${place}`
-}
-
 function toggleFolder(path: string) {
   const next = new Set(collapsed.value)
   if (next.has(path)) next.delete(path)
@@ -225,7 +220,7 @@ function toggleFolder(path: string) {
   collapsed.value = next
 }
 
-/** A folder clicked: a cursor left on a folder the keyboard never opened goes. */
+/** A click drops the cursor the keyboard left on a closed folder. */
 function clickFolder(path: string) {
   if (!settle) cursor.value = null
   toggleFolder(path)
@@ -542,7 +537,7 @@ const count = (value: number) => formatCompactCount(value, locale.value)
         >
           <div
             v-for="(section, place) in sections"
-            :id="section.path ? folderId(section.path) : undefined"
+            :id="section.path ? folderId(folders, section.path) : undefined"
             :key="section.path ?? ''"
             :role="section.path ? 'treeitem' : 'none'"
             :aria-level="section.path ? 1 : undefined"

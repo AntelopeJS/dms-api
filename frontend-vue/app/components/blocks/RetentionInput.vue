@@ -7,6 +7,7 @@ import {
   shallowRef,
   watch,
 } from 'vue'
+import { isString } from '../../utils/guards'
 import {
   createRetentionGuard,
   impactReading,
@@ -106,8 +107,7 @@ const impactText = computed(() => {
   const days = model.value
   if (!isLowered(days, props.initialValue)) return ''
   const value = impact.value
-  if (typeof value === 'string')
-    return t(`api.settings.retention.impact_${value}`)
+  if (isString(value)) return t(`api.settings.retention.impact_${value}`)
   if (value.requests === 0)
     return t(
       'api.settings.retention.impact_none',

@@ -5,8 +5,8 @@ import type {
 } from "@/db/models/request_log.model";
 import { createMemo } from "@/memo";
 import { getConfig } from "@/config";
-import { type DayStatistics, LATE_LOG_MS, type RouteStatistics } from "@/types";
-import { aggregateMemo, CACHE_TTL_MS } from "./aggregate-cache";
+import type { DayStatistics, RouteStatistics } from "@/types";
+import { aggregateMemo } from "./aggregate-cache";
 import {
   callsByRoute,
   durationOf,
@@ -15,7 +15,12 @@ import {
   minutesOf,
   type RouteCalls,
 } from "./route-calls";
-import { logHorizon, withoutPart } from "./day-part";
+import {
+  logHorizon,
+  PAST_DAY_TTL_MS,
+  pastDayTtl,
+  withoutPart,
+} from "./day-part";
 import { scopeRouteKey } from "./scope";
 import {
   emptyHistogram,
@@ -39,6 +44,7 @@ import {
   CACHE_QUANTUM_MS,
   nextDay,
   pinnedNow,
+  startOfDay,
   type TimeRange,
   type WindowGranularity,
 } from "./window";
@@ -282,24 +288,6 @@ const windowTraffics = aggregateMemo<WindowTraffic>();
 /** One value: the past days of every route, until the day or retention changes. */
 const pastRollups = aggregateMemo<RouteStatistics[]>(1);
 
-/** A past day does not change: what is read of it is kept for hours. */
-const PAST_DAY_TTL_MS = 6 * 60 * 60 * 1000;
-
-function startOfDay(timestamp: number): number {
-  const date = new Date(timestamp);
-  date.setHours(0, 0, 0, 0);
-  return date.getTime();
-}
-
-/**
- * How long what is read of the day starting at `dayStart` is kept. A day that
- * just ended may still get its last requests, so it is read again soon.
- */
-function pastDayTtl(dayStart: number): number {
-  const settledAt = nextDay(dayStart) + LATE_LOG_MS;
-  return Date.now() < settledAt ? CACHE_TTL_MS : PAST_DAY_TTL_MS;
-}
-
 /**
  * The minute-by-minute traffic of the day starting at `dayStart`, or null
  * when all its logs are past the retention. A rolling 7-day window starts in
@@ -478,9 +466,8 @@ function partialDay(
 }
 
 /**
- * The part of a day bucket before the minute `end`. The retention cuts the
- * logs of its oldest day from the start: that day's part is the whole day
- * without what came from `end` on, which the logs still hold.
+ * The part of a day bucket before the minute `end`. The oldest day kept has
+ * lost its first logs: its part is the day without what came from `end` on.
  */
 function dayUntil(
   day: TrafficBucket,

@@ -261,6 +261,14 @@ export function optionId(index: number): string {
   return `api-route-option-${index}`
 }
 
+/** The id of the element that lists the folder at `path`. */
+export function folderId(
+  folders: ReadonlyArray<{ path: string }>,
+  path: string,
+): string {
+  return `api-route-folder-${folders.findIndex((folder) => folder.path === path)}`
+}
+
 const MINUTES_PER_HOUR = 60
 const MINUTES_PER_DAY = 1440
 

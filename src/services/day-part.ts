@@ -1,6 +1,19 @@
-import { LATENCY_BUCKETS_MS } from "@/types";
+import { LATE_LOG_MS, LATENCY_BUCKETS_MS } from "@/types";
+import { CACHE_TTL_MS } from "./aggregate-cache";
 import type { TrafficBucket } from "./traffic";
-import { horizonOf } from "./window";
+import { horizonOf, nextDay } from "./window";
+
+/** A past day does not change: what is read of it is kept for hours. */
+export const PAST_DAY_TTL_MS = 6 * 60 * 60 * 1000;
+
+/**
+ * How long what is read of the day starting at `dayStart` is kept. A day that
+ * just ended may still get its last requests, so it is read again soon.
+ */
+export function pastDayTtl(dayStart: number): number {
+  const settledAt = nextDay(dayStart) + LATE_LOG_MS;
+  return Date.now() < settledAt ? CACHE_TTL_MS : PAST_DAY_TTL_MS;
+}
 
 /** The oldest instant the logs are sure to be kept from. */
 export function logHorizon(): number {
