@@ -294,4 +294,20 @@ describe("api.route-recovered", () => {
     await trigger.deactivate(handle);
     expect(emitted).toEqual([]);
   });
+
+  it("emits once a watched flag has ended through one it does not watch", async () => {
+    const health = sequence(
+      snapshot(null, routeState("slow")),
+      snapshot(null, routeState("client-errors")),
+      snapshot(null, routeState("healthy")),
+    );
+    const trigger = routeRecoveredTriggerOf(health.read);
+    const { emitted, emit } = recorder<RecoveryEmission>();
+    const handle = await trigger.activate({ intervalSeconds: 10 }, emit);
+    await settle(10_000);
+    expect(emitted).toEqual([]);
+    await settle(20_000);
+    await trigger.deactivate(handle);
+    expect(emitted).toMatchObject([{ previousFlag: "slow", state: "healthy" }]);
+  });
 });

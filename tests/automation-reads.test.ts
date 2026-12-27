@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import { consoleLink, setDashboardOrigin } from "@/automation/console-link";
 import { requestLogAnswer } from "@/automation/get-request-log";
 import { errorGroupOutput } from "@/automation/get-route-errors";
+import { inputWindow } from "@/automation/get-route-statistics";
 import { incidentOutput, readRange } from "@/automation/list-incidents";
 import { filterRoutes } from "@/automation/list-routes";
 import { unhealthyRoutes } from "@/automation/list-unhealthy-routes";
+import { truncateMessage } from "@/automation/outputs";
 import { findIncidents } from "@/services/activity";
 import type { RouteRow } from "@/services/route-catalog";
 import type { RouteHealthState } from "@/services/route-health";
@@ -72,6 +74,7 @@ describe("unhealthyRoutes", () => {
         (entry) => entry.uri,
       ),
     ).toEqual(["/down", "/degraded", "/recovered", "/slow", "/warn"]);
+    expect(unhealthyRoutes(routes, { flags: [] })).toHaveLength(4);
   });
 
   it("keeps the flags asked, and hands on the top error cut at 300 characters", () => {
@@ -89,6 +92,45 @@ describe("unhealthyRoutes", () => {
     });
     expect(down.topErrorMessage).toHaveLength(301);
   });
+});
+
+describe("the range of a read", () => {
+  const bounds = ({ from, to }: { from: Date; to: Date }) => [
+    from.toISOString(),
+    to.toISOString(),
+  ];
+  const reads = {
+    "api.list-incidents": readRange,
+    "api.get-route-statistics": inputWindow,
+  };
+
+  it.each(Object.entries(reads))(
+    "of %s is the period up to until, now when it is empty",
+    (_action, read) => {
+      const until = "2026-11-18T10:00:00.000Z";
+      expect(bounds(read({ until }, "last-24h", NOW))).toEqual([
+        "2026-11-17T10:00:00.000Z",
+        until,
+      ]);
+      expect(
+        bounds(read({ period: "last-hour", until }, "last-24h", NOW)),
+      ).toEqual(["2026-11-18T09:00:00.000Z", until]);
+      const empty = { period: "last-hour", since: null, until: "" } as const;
+      expect(bounds(read(empty, "last-24h", NOW))).toEqual([
+        new Date(NOW.getTime() - 60 * MINUTE).toISOString(),
+        NOW.toISOString(),
+      ]);
+    },
+  );
+
+  it.each(Object.entries(reads))(
+    "of %s fails on a since that is no date",
+    (_action, read) => {
+      expect(() => read({ since: "yesterday" }, "last-24h", NOW)).toThrow(
+        /since is not a date/,
+      );
+    },
+  );
 });
 
 describe("api.list-incidents", () => {
@@ -136,7 +178,7 @@ describe("api.list-incidents", () => {
       topErrorMessage: "boom",
     });
     expect(incidents[1].logsPath).toBe(
-      "/modules/api/logs?route=POST+%2Fhook&since=2026-11-20T08%3A20%3A00.000Z&until=2026-11-20T08%3A21%3A00.001Z&requests.tab=5xx",
+      "/modules/api/logs?route=POST+%2Fhook&since=2026-11-20T08%3A20%3A00.000Z&until=2026-11-20T08%3A21%3A00.001Z&api.period=all&requests.tab=5xx",
     );
   });
 });
@@ -241,6 +283,16 @@ describe("api.list-routes", () => {
 });
 
 describe("api.console-link", () => {
+  it("searches an error message a node cut without the mark of the cut", () => {
+    const message = "E".repeat(350);
+    const { path } = consoleLink({
+      target: "logs",
+      error: truncateMessage(message) ?? "",
+    });
+    const { searchParams } = new URL(path, "http://console");
+    expect(searchParams.get("error")).toBe("E".repeat(300));
+  });
+
   it("builds each page's path, and the URL once the dashboard origin is known", () => {
     setDashboardOrigin(null);
     const cases: Array<[Parameters<typeof consoleLink>[0], string]> = [

@@ -41,6 +41,9 @@ export type RouteWatchStore = Pick<
 
 const SHORT_HASH_LENGTH = 16;
 
+/** How long after the first arming the routes are first read: another module may still register its own. */
+const FIRST_POLL_DELAY_MS = 10_000;
+
 function revisionOf(refs: string[]): string {
   return createHash("sha256")
     .update([...refs].sort().join("\n"))
@@ -108,7 +111,12 @@ export async function pollRouteWatch(
     return null;
   }
   return {
-    deliveryId: `api.route-registered:${stored.revision.slice(0, SHORT_HASH_LENGTH)}:${revision.slice(0, SHORT_HASH_LENGTH)}`,
+    deliveryId: [
+      "api.route-registered",
+      stored.revision.slice(0, SHORT_HASH_LENGTH),
+      revision.slice(0, SHORT_HASH_LENGTH),
+      stored.updatedAt.toISOString(),
+    ].join(":"),
     registered: rows
       .filter((row) => !before.has(row.ref))
       .map((row) => registeredChange(row, own)),
@@ -124,6 +132,7 @@ export interface RouteWatch {
   /**
    * Arms `listener`: one shared poll runs while any listener is armed, at
    * the shortest interval asked, and every listener hears the same diffs.
+   * One found as the last listener is disarmed waits for the next one.
    * The returned function disarms it.
    */
   watch(listener: RouteWatchListener): () => void;
@@ -135,22 +144,28 @@ export interface RouteWatch {
 export function createRouteWatch(store: () => RouteWatchStore): RouteWatch {
   const listeners = new Set<RouteWatchListener>();
   let timer: NodeJS.Timeout | undefined;
+  let firstPoll: NodeJS.Timeout | undefined;
   let timerIntervalMs: number | undefined;
   let polling = false;
+  const undelivered: RouteWatchDiff[] = [];
+
+  const deliver = (diff: RouteWatchDiff): void => {
+    for (const listener of listeners) {
+      try {
+        listener.onDiff(diff);
+      } catch (err) {
+        Logging.Error("[dms-api] route watch listener failed:", err);
+      }
+    }
+  };
 
   const poll = async (): Promise<void> => {
     if (polling || listeners.size === 0) return;
     polling = true;
     try {
       const diff = await pollRouteWatch(store());
-      if (!diff) return;
-      for (const listener of listeners) {
-        try {
-          listener.onDiff(diff);
-        } catch (err) {
-          Logging.Error("[dms-api] route watch listener failed:", err);
-        }
-      }
+      if (diff) undelivered.push(diff);
+      if (listeners.size > 0) undelivered.splice(0).forEach(deliver);
     } catch (err) {
       logBackgroundFailure("[dms-api] route watch poll failed:", err);
     } finally {
@@ -161,6 +176,7 @@ export function createRouteWatch(store: () => RouteWatchStore): RouteWatch {
   const rearm = (): void => {
     if (listeners.size === 0) {
       clearInterval(timer);
+      clearTimeout(firstPoll);
       timer = undefined;
       timerIntervalMs = undefined;
       return;
@@ -173,7 +189,7 @@ export function createRouteWatch(store: () => RouteWatchStore): RouteWatch {
     clearInterval(timer);
     timerIntervalMs = intervalMs;
     timer = setInterval(() => void poll(), intervalMs);
-    if (first) void poll();
+    if (first) firstPoll = setTimeout(() => void poll(), FIRST_POLL_DELAY_MS);
   };
 
   return {

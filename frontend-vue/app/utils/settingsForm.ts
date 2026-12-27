@@ -4,6 +4,21 @@ export interface RetentionImpact {
   requests: number
 }
 
+interface ImpactRead {
+  data: RetentionImpact | null
+  /** `data` is still the answer for another value. */
+  placeholder: boolean
+  failed: boolean
+}
+
+/** What a field says of its lowered value: its impact, or why it has none. */
+export function impactReading(
+  read: ImpactRead,
+): RetentionImpact | 'pending' | 'unknown' {
+  if (read.placeholder) return 'pending'
+  return read.data ?? (read.failed ? 'unknown' : 'pending')
+}
+
 /** A retention field holding a value below the one saved. */
 export interface RetentionChange {
   field: string

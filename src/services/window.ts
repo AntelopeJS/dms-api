@@ -41,6 +41,11 @@ const PRESET_SPAN_MS: Record<WindowPreset, number> = {
   "last-30-days": 30 * MS_PER_DAY,
 };
 
+/** Whether a range of `spanMs` is as long as a preset. */
+export function isPresetSpan(spanMs: number): boolean {
+  return Object.values(PRESET_SPAN_MS).includes(spanMs);
+}
+
 export function isWindowPreset(value: unknown): value is WindowPreset {
   return WINDOW_PRESETS.some((preset) => preset === value);
 }
@@ -166,7 +171,7 @@ export function parseDate(raw: string | undefined): Date | undefined {
   return Number.isNaN(date.getTime()) ? undefined : date;
 }
 
-function startOfDay(timestamp: number): number {
+export function startOfDay(timestamp: number): number {
   const date = new Date(timestamp);
   date.setHours(0, 0, 0, 0);
   return date.getTime();
@@ -343,12 +348,20 @@ export function bucketOf(
   return date.getTime();
 }
 
+/**
+ * Start of the day after the one starting at `dayStart`. A day starts at 01:00
+ * where the clock skips its midnight, and the next one at midnight again.
+ */
+export function nextDay(dayStart: number): number {
+  const date = new Date(dayStart);
+  date.setDate(date.getDate() + 1);
+  return startOfDay(date.getTime());
+}
+
 function nextBucket(start: number, granularity: WindowGranularity): number {
   if (granularity === "minute") return start + MS_PER_MINUTE;
   if (granularity === "hour") return start + MS_PER_HOUR;
-  const date = new Date(start);
-  date.setDate(date.getDate() + 1);
-  return date.getTime();
+  return nextDay(start);
 }
 
 /**

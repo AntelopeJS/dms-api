@@ -5,6 +5,7 @@ import {
   hasLogsFilters,
   isAllTime,
   isRouteRef,
+  LINK_FILTER_KEYS,
   linkedPeriod,
   logsEmptyCause,
   readLogsFilters,
@@ -193,12 +194,20 @@ describe('incident range', () => {
     'requests.tab': '5xx',
   }
 
-  it('reads a range from both bounds, as a linked filter', () => {
+  it('reads each bound the table applies, one alone included', () => {
+    const { since, until } = query
     expect(readLogsFilters(query).incident).toEqual(incident)
-    expect(readLogsFilters({ since: query.since }).incident).toBeUndefined()
-    expect(
-      readLogsFilters({ since: 'soon', until: query.until }).incident,
-    ).toBeUndefined()
+    expect(readLogsFilters({ since }).incident).toEqual({ from: incident.from })
+    expect(readLogsFilters({ since: 'soon', until }).incident).toEqual({
+      to: incident.to,
+    })
+    expect(readLogsFilters({ since: 'soon' }).incident).toBeUndefined()
+  })
+
+  it('keeps the origin while one bound is left, and clears it', () => {
+    const alone = { until: query.until, from: 'overview' }
+    expect(withLogsFilters(alone, { route: null })).toEqual(alone)
+    expect(clearedLogsFilters(alone)).toEqual({})
   })
 
   it('removes the range alone, the period kept', () => {
@@ -242,6 +251,19 @@ describe('the filters to clear', () => {
   it('leave the period out', () => {
     expect(hasLogsFilters(readLogsFilters({ 'api.period': 'all' }))).toBe(false)
     expect(hasLogsFilters(readLogsFilters({ slow: 'true' }))).toBe(true)
+  })
+})
+
+describe('a request ID in the link', () => {
+  const query = { requestId: 'auto-1', 'requests.tab': 'all' }
+
+  it('is a filter to show, to blame for an empty table and to clear', () => {
+    const filters = readLogsFilters(query)
+    expect(LINK_FILTER_KEYS.filter((key) => filters[key])).toEqual([
+      'requestId',
+    ])
+    expect(logsEmptyCause('firstRun', '', filters, allTime)).toBe('link')
+    expect(clearedLogsFilters(query)).toEqual({ 'requests.tab': 'all' })
   })
 })
 

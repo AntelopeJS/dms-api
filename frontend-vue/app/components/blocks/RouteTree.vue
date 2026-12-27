@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { formatCompactCount, formatCount } from '../../utils/format'
 import {
   bySeverity,
+  folderId,
   KEYBOARD_SETTLE_MS,
   METHOD_FILTERS,
   REVEAL_MARGIN_PX,
@@ -15,6 +16,7 @@ import {
   type RouteState,
   STATE_ICON,
   stepFrom,
+  walkedRoutes,
   windowParts,
 } from '../../utils/routeExplorer'
 import { closestMatch } from '../../utils/search'
@@ -102,6 +104,7 @@ const selected = computed(() => {
 })
 const active = computed(() => cursor.value ?? selected.value?.ref ?? null)
 const activeId = computed(() => {
+  if (closedFolder.value) return folderId(folders.value, closedFolder.value)
   const index = active.value ? indexOf.value.get(active.value) : undefined
   return index === undefined ? undefined : optionId(index)
 })
@@ -149,6 +152,25 @@ const flat = computed(() =>
         collapsed.value.has(folder.path) ? [] : folder.routes,
       ),
 )
+/** The routes the keyboard walks, a closed folder counting for one. */
+const walked = computed(() =>
+  flatMode.value
+    ? flat.value
+    : walkedRoutes(folders.value, collapsed.value, active.value),
+)
+const activeFolder = computed(() =>
+  flatMode.value
+    ? undefined
+    : folders.value.find((folder) =>
+        folder.routes.some((route) => route.ref === active.value),
+      )?.path,
+)
+/** That folder once closed: the list then points at it. */
+const closedFolder = computed(() =>
+  activeFolder.value && collapsed.value.has(activeFolder.value)
+    ? activeFolder.value
+    : undefined,
+)
 /** What the list draws: its folders, or one flat run worst first. */
 const sections = computed(() =>
   flatMode.value
@@ -183,11 +205,12 @@ function stateLabel(state: RouteState) {
 function requestsLabel(route: RouteRow) {
   const count = formatCount(route.requests, locale.value)
   return requestsWindow.value
-    ? t('api.routes.tree.requests_window', {
-        count,
-        window: requestsWindow.value,
-      })
-    : t('api.routes.tree.requests', { count })
+    ? t(
+        'api.routes.tree.requests_window',
+        { count, window: requestsWindow.value },
+        route.requests,
+      )
+    : t('api.routes.tree.requests', { count }, route.requests)
 }
 
 function toggleFolder(path: string) {
@@ -197,7 +220,14 @@ function toggleFolder(path: string) {
   collapsed.value = next
 }
 
+/** A click drops the cursor the keyboard left on a closed folder. */
+function clickFolder(path: string) {
+  if (!settle) cursor.value = null
+  toggleFolder(path)
+}
+
 function toggleAll() {
+  if (!settle) cursor.value = null
   collapsed.value = allCollapsed.value
     ? new Set()
     : new Set(folders.value.map((folder) => folder.path))
@@ -215,10 +245,8 @@ function stopSettling() {
  */
 function revealActive(center = false) {
   const container = scroller.value
-  if (!container || !active.value) return
-  const row = container.querySelector<HTMLElement>(
-    `[data-route="${CSS.escape(active.value)}"]`,
-  )
+  if (!container || !activeId.value) return
+  const row = container.querySelector<HTMLElement>(`#${activeId.value}`)
   if (!row) return
   const top = row.offsetTop
   const bottom = top + row.offsetHeight
@@ -248,15 +276,17 @@ async function choose(route: RouteRow) {
 
 /**
  * ↑ / ↓ walk the list at once and load the route reached once the keys rest,
- * replacing the history entry: Back then leaves the page.
+ * replacing the history entry: Back then leaves the page. A closed folder
+ * loads nothing.
  */
 async function move(step: number) {
-  const next = stepFrom(flat.value, active.value, step)
+  const next = stepFrom(walked.value, active.value, step)
   if (!next) return
   cursor.value = next.ref
   await nextTick()
   revealActive()
   stopSettling()
+  if (closedFolder.value) return
   settle = setTimeout(() => {
     settle = null
     void selection.select(next.ref, { replace: true })
@@ -277,8 +307,21 @@ defineShortcuts({
   },
 })
 
+/** ← closes the folder of the active route, → opens it and loads the route. */
+function onFolderKey(event: KeyboardEvent) {
+  const folder = activeFolder.value
+  const key = closedFolder.value ? 'ArrowRight' : 'ArrowLeft'
+  if (!folder || event.key !== key) return
+  if (event.altKey || event.ctrlKey || event.metaKey) return
+  event.preventDefault()
+  stopSettling()
+  toggleFolder(folder)
+  void move(0)
+}
+
 function onListKey(event: KeyboardEvent) {
-  const length = flat.value.length
+  onFolderKey(event)
+  const length = walked.value.length
   const steps = new Map([
     ['ArrowDown', 1],
     ['ArrowUp', -1],
@@ -494,6 +537,7 @@ const count = (value: number) => formatCompactCount(value, locale.value)
         >
           <div
             v-for="(section, place) in sections"
+            :id="section.path ? folderId(folders, section.path) : undefined"
             :key="section.path ?? ''"
             :role="section.path ? 'treeitem' : 'none'"
             :aria-level="section.path ? 1 : undefined"
@@ -505,8 +549,13 @@ const count = (value: number) => formatCompactCount(value, locale.value)
           >
             <div
               v-if="section.path"
-              class="text-muted hover:text-default font-label flex w-full cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs select-none"
-              @click="toggleFolder(section.path)"
+              class="hover:text-default font-label flex w-full cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs select-none"
+              :class="
+                section.path === closedFolder
+                  ? 'bg-primary/10 text-highlighted'
+                  : 'text-muted'
+              "
+              @click="clickFolder(section.path)"
             >
               <UIcon
                 :name="

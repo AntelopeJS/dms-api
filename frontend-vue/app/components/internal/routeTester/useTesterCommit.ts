@@ -1,9 +1,8 @@
+import { withStoredCalls } from '../../../utils/storedCalls'
 import {
   type DraftRequest,
-  HISTORY_MAX,
   historyEntry,
   loadDraft,
-  loadHistory,
   saveDraft,
   saveHistory,
 } from '../../../utils/testerHistory'
@@ -32,10 +31,8 @@ export function useTesterCommit(
     const shown = !session.unmounted && session.activeRef === ref
     if (outcome.error !== 'aborted' || outcome.abandoned) {
       const entry = historyEntry(sentMethod, sentPath, snapshot, outcome)
-      const list = [entry, ...(shown ? history.value : loadHistory(ref))].slice(
-        0,
-        HISTORY_MAX,
-      )
+      const known = shown ? history.value : []
+      const list = withStoredCalls(ref, [entry, ...known])
       if (shown) history.value = list
       saveHistory(ref, list)
     }

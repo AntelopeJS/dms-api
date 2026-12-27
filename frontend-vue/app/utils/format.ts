@@ -285,6 +285,30 @@ export function spanPart(ms: number): DurationPart {
   return { amount: Math.round(hours / HOURS_PER_DAY), unit: 'd' }
 }
 
+const JSON_TOKEN = /"[^"\\]*(?:\\.[^"\\]*)*"|[{}[\],:]|[^\s{}[\],:"]+/g
+
+/**
+ * The JSON `text` indented, every value as it is written: a number past 2^53
+ * keeps its digits. Throws when `text` is not JSON.
+ */
+export function indentJson(text: string): string {
+  JSON.parse(text)
+  let indented = ''
+  let depth = 0
+  let previous = ''
+  for (const [token] of text.matchAll(JSON_TOKEN)) {
+    const opened = previous === '{' || previous === '['
+    const closes = token === '}' || token === ']'
+    if (closes) depth -= 1
+    if (closes ? !opened : opened || previous === ',')
+      indented += `\n${'  '.repeat(depth)}`
+    indented += token === ':' ? ': ' : token
+    if (token === '{' || token === '[') depth += 1
+    previous = token
+  }
+  return indented
+}
+
 export interface PrettyBody {
   text: string
   json: boolean
@@ -294,7 +318,7 @@ export interface PrettyBody {
 export function prettyBody(text: string | undefined | null): PrettyBody {
   if (!text) return { text: '', json: false }
   try {
-    return { text: JSON.stringify(JSON.parse(text), null, 2), json: true }
+    return { text: indentJson(text), json: true }
   } catch {
     return { text, json: false }
   }

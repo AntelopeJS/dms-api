@@ -11,6 +11,7 @@ import {
 } from "./introspection";
 import { routeRef } from "./links";
 import { isPageLayoutPath } from "./request-log/capture";
+import { pathParamNames } from "./request-log/path-params";
 import {
   contractOf,
   type DocumentedParameter,
@@ -114,7 +115,7 @@ export function listRoutes(keys: ScopeKeys): RouteRow[] {
 export function parseRouteRef(
   ref: string | undefined,
 ): { method: string; path: string } | undefined {
-  const match = ref?.trim().match(/^([A-Za-z]+)\s+(\/\S*)$/);
+  const match = ref?.trim().match(/^([A-Za-z]+|\*)\s+(\/\S*)$/);
   if (!match) return undefined;
   return { method: match[1].toUpperCase(), path: normalizeRoutePath(match[2]) };
 }
@@ -387,10 +388,7 @@ export async function getRouteDetail(
     requiresAuth: auth.status !== "unknown",
     auth,
     registeredAt: stored?.createdAt?.toISOString() ?? null,
-    pathParams: inspection.location
-      .split("/")
-      .filter((segment) => segment.startsWith(":"))
-      .map((segment) => segment.slice(1)),
+    pathParams: pathParamNames(inspection.location),
     parameters: documentParameters(
       inspection,
       observed.successful,

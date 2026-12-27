@@ -94,23 +94,56 @@ export function statusText(status: number): string {
   return STATUS_TEXTS.get(status) ?? ''
 }
 
-/** Segments of a route path, each flagged when it is a `:param`. */
+/** Segments of a route path, each flagged when it is a `:param` or a `::rest`. */
 export interface PathSegment {
   text: string
   param: boolean
 }
 
+/**
+ * A `:name`, which ends at the first character that is no letter or digit, or
+ * a `::name`, which takes its whole segment, as the API's router reads them.
+ */
+const ROUTE_PARAM = /((?<![^/])::[^/]+|:[a-z0-9]+)/i
+
 export function pathSegments(path: string): PathSegment[] {
   return path
-    .split(/(:[a-z_]\w*)/i)
-    .filter(Boolean)
-    .map((text) => ({ text, param: /^:[a-z_]/i.test(text) }))
+    .split(ROUTE_PARAM)
+    .map((text, index) => ({ text, param: index % 2 === 1 }))
+    .filter(({ text }) => text)
+}
+
+/** The name of a path parameter written `:name` or `::name`. */
+export function pathParamName(text: string): string {
+  return text.replace(/^::?/, '')
+}
+
+/** The name of the `::name` of a route path, when it has one. */
+export function catchAllName(path: string): string | undefined {
+  const rest = pathSegments(path).find(({ text }) => text.startsWith('::'))
+  return rest && pathParamName(rest.text)
+}
+
+/** `value` encoded for the parameter written `text`: a `::name` keeps its `/`. */
+export function encodePathValue(text: string, value: string): string {
+  return text.startsWith('::')
+    ? value.split('/').map(encodeURIComponent).join('/')
+    : encodeURIComponent(value)
+}
+
+/** `value` decoded once, or as it is when it does not decode. */
+export function decodedValue(value: string): string {
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return value
+  }
 }
 
 export function parseRouteRef(
   ref: string | null | undefined,
 ): { method: string; path: string } | null {
-  const match = ref?.trim().match(/^([a-z]+)\s+(\/\S*)$/i)
+  const match = ref?.trim().match(/^([a-z]+|\*)\s+(\/\S*)$/i)
   return match ? { method: match[1].toUpperCase(), path: match[2] } : null
 }
 

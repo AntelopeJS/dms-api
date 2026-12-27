@@ -2,6 +2,7 @@ import { byteLength } from '../../../utils/format'
 import { secretNames } from '../../../utils/testerHistory'
 import {
   markedHeaders,
+  neverSent,
   newRequestId,
   sendTesterRequest,
   TesterError,
@@ -60,6 +61,17 @@ export function useTesterSend(
     }
   }
 
+  async function confirmedSource(ref: string): Promise<string | undefined> {
+    session.preparing = true
+    try {
+      if (!(await confirmSend(ref)) || session.activeRef !== ref)
+        return undefined
+      return await mintSource()
+    } finally {
+      session.preparing = false
+    }
+  }
+
   async function perform(
     sentPath: string,
     outgoing: TesterRequest,
@@ -81,7 +93,11 @@ export function useTesterSend(
         ...common,
       }
     } catch (cause) {
-      if (cause instanceof TesterError && cause.response) {
+      if (
+        cause instanceof TesterError &&
+        cause.response &&
+        neverSent(cause.code)
+      ) {
         presenter.presentError(cause, {
           fallbackKey: `api.tester.errors.${cause.code}.title`,
         })
@@ -98,24 +114,23 @@ export function useTesterSend(
 
   async function send() {
     const value = route.value
-    if (sending.value || session.confirming || !value || blocker.value) return
+    if (sending.value || session.preparing || !value || blocker.value) return
     const ref = value.ref
-    if (!(await confirmSend(ref))) return
-    if (session.activeRef !== ref || sending.value) return
-    const source = await mintSource()
-    if (source === undefined) return
-    if (session.activeRef !== ref || sending.value) return
-    const requestId = newRequestId()
     const sentPath = path.value
     const snapshot = draftRequest.value
+    const confirmed = request.value
+    const sentAuth = auth.value
+    const source = await confirmedSource(ref)
+    if (source === undefined || session.activeRef !== ref) return
+    const requestId = newRequestId()
     const outgoing: TesterRequest = {
-      ...request.value,
-      headers: markedHeaders(request.value.headers, requestId, source),
+      ...confirmed,
+      headers: markedHeaders(confirmed.headers, requestId, source),
     }
     const controller = new AbortController()
     session.inFlight = { controller, ref }
     sending.value = true
-    const common: Common = { auth: auth.value, requestId, at: Date.now() }
+    const common: Common = { auth: sentAuth, requestId, at: Date.now() }
     const sentSecrets = secretNames(outgoing.headers)
     if (sentSecrets.length) common.secrets = sentSecrets
     let outcome = await perform(sentPath, outgoing, controller, common)

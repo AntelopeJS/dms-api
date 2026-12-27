@@ -1,6 +1,6 @@
 import { h } from 'vue'
 import ApiSourceBadge from '../components/internal/ApiSourceBadge.vue'
-import { cachedDateFormat, type DateFormat } from '../utils/format'
+import type { DateFormat } from '../utils/format'
 import { fullDateTime, requestClock } from '../utils/requestDrawer'
 
 type Timestamp = string | number | Date
@@ -26,24 +26,16 @@ function wantsMilliseconds(
 
 const EMPTY = '—'
 
-const cellDateFormats = new Map<string, DateFormat>()
-
 /**
- * The date formats of a cell, per interface language. A plugin runs outside
- * any component's setup, where the i18n composables behind useDateFormat()
- * throw: the cell formats with the locale its formatter receives, through the
- * DMS's regional formatter (the user's Language & region preferences).
+ * The date formats of a cell. A plugin runs outside any component's setup,
+ * where the i18n composables behind useDateFormat() throw: the cell formats
+ * with the locale its formatter receives, through the DMS's regional formatter,
+ * which reads the Language & region preferences of the user being rendered on
+ * each call and keeps the formats it made.
  */
 function cellDateFormat(locale: string): DateFormat {
-  let format = cellDateFormats.get(locale)
-  if (!format) {
-    const formatLocale = regionalFormatLocale(locale)
-    format = cachedDateFormat((options) =>
-      regionalDateTimeFormat(formatLocale, options),
-    )
-    cellDateFormats.set(locale, format)
-  }
-  return format
+  const formatLocale = regionalFormatLocale(locale)
+  return (options) => regionalDateTimeFormat(formatLocale, options)
 }
 
 /** `source` of a request the console's Tester or an automation procedure sent. */

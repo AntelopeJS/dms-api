@@ -13,6 +13,7 @@ import { normalizeRoutePath } from "@/db/tables/routes_statistics.table";
 import { isJsonValue, isNumber, isObject, isString } from "@/guards";
 import { MS_PER_DAY } from "@/types";
 import type { RouteInspection } from "./introspection";
+import { pathParamNames } from "./request-log/path-params";
 import { exactQuantile } from "./statistics-utils";
 
 /** A field seen in the logged bodies of a route. */
@@ -56,6 +57,7 @@ export interface ObservedContract {
   total: number;
   /** The most recent successful JSON body, the tester's starting point. */
   exampleBody: unknown;
+  /** Fields of those bodies, or of their items when they are lists. */
   bodyFields: InferredField[];
   /** Successful requests the bodies, examples and response were read from. */
   sampled: number;
@@ -269,7 +271,7 @@ export async function loadContractTraffic(
 ): Promise<ContractTraffic> {
   const since = new Date(now.getTime() - CONTRACT_WINDOW_DAYS * MS_PER_DAY);
   const filters = {
-    method,
+    routeMethod: method,
     since,
     until: now,
     uri: normalizeRoutePath(path),
@@ -303,7 +305,7 @@ export function contractOf({
 }: ContractTraffic): ObservedContract {
   const bodies = successful
     .map((log) => parseJson(log.requestBody))
-    .filter(isRecord);
+    .filter(isObject);
   const queryParams = new Set<string>();
   for (const log of [...successful, ...latest]) {
     for (const key of Object.keys(log.query ?? {})) queryParams.add(key);
@@ -313,7 +315,7 @@ export function contractOf({
     windowDays: CONTRACT_WINDOW_DAYS,
     total: samples.length,
     exampleBody: bodies[0] ?? null,
-    bodyFields: inferBodyFields(bodies),
+    bodyFields: inferBodyFields(bodies.flat().filter(isRecord)),
     sampled: successful.length,
     queryParams: [...queryParams].sort(),
     statuses: observedStatuses(samples),
@@ -340,6 +342,9 @@ export interface DocumentedParameter {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}(?:T[\d:.]+(?:Z|[+-]\d{2}:?\d{2})?)?$/;
+
+/** The types of {@link valueType} a parameter declared `string` can still be. */
+const TEXT_FORMATS = new Set(["uuid", "date"]);
 
 /** The type a parameter's value reads as. */
 export function valueType(value: string): string {
@@ -398,10 +403,10 @@ export function documentParameters(
       .map((parameter) => [`${parameter.source}:${parameter.name}`, parameter]),
   );
   const entries: Array<{ in: DocumentedParameter["in"]; name: string }> = [
-    ...inspection.location
-      .split("/")
-      .filter((segment) => segment.startsWith(":"))
-      .map((segment) => ({ in: "path" as const, name: segment.slice(1) })),
+    ...pathParamNames(inspection.location).map((name) => ({
+      in: "path" as const,
+      name,
+    })),
     ...[
       ...new Set([
         ...inspection.parameters.flatMap((parameter) =>
@@ -425,6 +430,7 @@ export function documentParameters(
     const parameter = declared.get(`${source}:${entry.name}`);
     const value = example(entry.in, entry.name);
     let type = value ? valueType(value) : "string";
+    if (parameter?.isDeclaredString && !TEXT_FORMATS.has(type)) type = "string";
     if (parameter?.multi) type = `${type}[]`;
     else if (
       parameter &&

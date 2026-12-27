@@ -2,6 +2,7 @@ import { computed } from 'vue'
 import {
   acceptsRequestBody,
   isWritingMethod,
+  pathParamName,
   pathSegments,
 } from '../../../utils/http'
 import { fillPath } from '../../../utils/snippets'
@@ -35,7 +36,7 @@ export function useTesterOutgoing(
   const segments = computed(() =>
     pathSegments(route.value?.path ?? '/').map((segment) => ({
       ...segment,
-      name: segment.text.slice(1),
+      name: pathParamName(segment.text),
     })),
   )
   const path = computed(() =>

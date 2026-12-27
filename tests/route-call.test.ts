@@ -7,6 +7,7 @@ import {
   fillPath,
   type PreparedRouteCall,
   prepareRouteCall,
+  type RouteCallInput,
   sendRouteCall,
 } from "@/services/route-call";
 import { requestMark } from "@/services/tester-source";
@@ -31,6 +32,8 @@ beforeAll(() => {
   registerRoutes(
     routeHandler("get", "/api/orders/:id"),
     routeHandler("post", "/api/orders"),
+    routeHandler("any", "/api/proxy"),
+    routeHandler("any", "/api/monitoring/any"),
     routeHandler("get", "/api/monitoring/overview/health"),
     routeHandler("get", "/dms/fixture"),
     routeHandler("get", "/api/automation/runs"),
@@ -54,12 +57,22 @@ describe("callableRoute", () => {
     });
   });
 
+  it("resolves a method on a route registered for all, which must be named", () => {
+    expect(callableRoute("PUT /api/proxy")).toEqual({
+      method: "PUT",
+      path: "/api/proxy",
+      ref: "PUT /api/proxy",
+    });
+    expect(() => callableRoute("ANY /api/proxy")).toThrow(/GET \/api\/proxy/);
+  });
+
   it("refuses a path no route answers, the console, the DMS, the automation API and page layouts", () => {
     expect(() => callableRoute("DELETE /api/orders/:id")).toThrow(
       /No registered route/,
     );
     for (const ref of [
       "GET /api/monitoring/overview/health",
+      "GET /api/monitoring/any",
       "GET /dms/fixture",
       "GET /api/automation/runs",
       "GET /api/pages/home/pagelayout",
@@ -76,12 +89,32 @@ describe("fillPath", () => {
     );
   });
 
-  it("refuses a missing, empty, inherited or dot value", () => {
-    expect(() => fillPath("/api/orders/:id", {})).toThrow(/pathParams.id/);
+  it("refuses a missing, null, empty, inherited or dot value", () => {
+    const unset: RouteCallInput["pathParams"][] = [
+      undefined,
+      null,
+      {},
+      { id: null },
+    ];
+    for (const params of unset) {
+      expect(() => fillPath("/api/orders/:id", params)).toThrow(
+        /pathParams.id/,
+      );
+    }
     expect(() => fillPath("/api/orders/:id", { id: "" })).toThrow();
     expect(() => fillPath("/api/:constructor", {})).toThrow();
     expect(() => fillPath("/api/orders/:id", { id: ".." })).toThrow(/\.\./);
   });
+});
+
+describe("a segment the router reads as a parameter and a text", () => {
+  it.each(["/api/:user_id", "/api/:user-id", "/api/file.:ext"])(
+    "is refused: %s",
+    (path) => {
+      const params = { user_id: "42", "user-id": "42", ext: "42" };
+      expect(() => fillPath(path, params)).toThrow(/cannot be filled/);
+    },
+  );
 });
 
 describe("prepareRouteCall", () => {
@@ -105,7 +138,7 @@ describe("prepareRouteCall", () => {
         ?.source,
     ).toBe("automation");
     expect(call.logsPath).toBe(
-      "/modules/api/logs?requestId=auto-run1-node1&requests.tab=all",
+      "/modules/api/logs?requestId=auto-run1-node1&api.period=all&requests.tab=all",
     );
   });
 
@@ -126,6 +159,37 @@ describe("prepareRouteCall", () => {
     expect(call.headers.get("authorization")).toBe("Bearer s");
     expect(call.headers.get("content-type")).toBe("application/json");
     expect(call.body).toBe('{"a":1}');
+  });
+
+  it("waits 30 seconds at most, whatever a step wires", async () => {
+    origin = "https://api.example.com";
+    const timeoutOf = async (timeoutMs?: number) =>
+      (
+        await prepareRouteCall(
+          { route: "POST /api/orders", timeoutMs },
+          "r",
+          readOrigin,
+        )
+      ).timeoutMs;
+    expect(await timeoutOf(600_000)).toBe(30_000);
+    expect(await timeoutOf(20_000)).toBe(20_000);
+    expect(await timeoutOf()).toBe(10_000);
+  });
+
+  it("leaves a null query, or a null parameter of one, out of the URL", async () => {
+    origin = "https://api.example.com";
+    const urlOf = async (query: RouteCallInput["query"]) =>
+      (
+        await prepareRouteCall(
+          { route: "POST /api/orders", query },
+          "r",
+          readOrigin,
+        )
+      ).url;
+    expect(await urlOf(null)).toBe("https://api.example.com/api/orders");
+    expect(await urlOf({ page: null, tag: ["a"] })).toBe(
+      "https://api.example.com/api/orders?tag=a",
+    );
   });
 
   it("refuses an unknown profile, a body on a GET, an oversized body and a missing origin", async () => {

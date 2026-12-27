@@ -94,6 +94,7 @@ describe("the filter of api.request-captured", () => {
 
   it("takes 5xx only by default, and each configured filter excludes", () => {
     expect(captureFilter({}, all)(captured({ statusCode: 404 }))).toBe(false);
+    expect(captureFilter({ statusMax: null }, all)(captured())).toBe(true);
     const cases: Array<
       [Parameters<typeof captureFilter>[0], Partial<RequestLogSummaryRow>]
     > = [
@@ -179,6 +180,14 @@ describe("api.request-captured", () => {
       route: "POST /api/orders",
       consolePath: "/modules/api/logs?record=log-1",
     });
+  });
+
+  it("leaves no timer behind when it refuses a route without a method", async () => {
+    const trigger = requestCapturedTriggerOf(orders);
+    await expect(
+      trigger.activate({ routes: ["/api/orders"] }, () => undefined),
+    ).rejects.toThrow(/METHOD \/path/);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("builds no summary while no activation listens", () => {
@@ -352,9 +361,23 @@ describe("pollRouteWatch", () => {
         routePath: "/modules/api/routes?route=DELETE+%2Fapi%2Forders%2F%3Aid",
       },
     ]);
-    expect(diff?.deliveryId).toMatch(
-      /^api\.route-registered:[0-9a-f]{16}:[0-9a-f]{16}$/,
-    );
+  });
+
+  it("gives a deploy, its rollback and the same deploy again three deliveryIds", async () => {
+    const store = new MemoryWatchStore();
+    const ids = new Set<string | undefined>();
+    const deploy = async (...paths: string[]) => {
+      unregisterRoutes();
+      registerRoutes(...paths.map((path) => routeHandler("get", path)));
+      const diff = await pollRouteWatch(store, new Date());
+      await settle(60_000);
+      return diff?.deliveryId;
+    };
+    await deploy("/a");
+    ids.add(await deploy("/a", "/b"));
+    ids.add(await deploy("/a"));
+    ids.add(await deploy("/a", "/b"));
+    expect(ids.size).toBe(3);
   });
 
   it("reports a change once when two instances see it: the second write loses", async () => {
@@ -379,6 +402,49 @@ type RoutesEmission = Parameters<
 >[0];
 
 describe("api.route-registered", () => {
+  it("reports nothing on a restart where a route is registered just after it is armed", async () => {
+    const store = new MemoryWatchStore();
+    const { emitted, emit } = recorder<RoutesEmission>();
+    for (let start = 0; start < 2; start += 1) {
+      const watch = createRouteWatch(() => store);
+      const trigger = routeRegisteredTriggerOf(watch);
+      const handle = await trigger.activate({}, emit);
+      await settle(1000);
+      registerRoutes(routeHandler("post", "/hooks/paid"));
+      await settle(120_000);
+      await trigger.deactivate(handle);
+      unregisterRoutes();
+    }
+    expect(store.writes).toBe(1);
+    expect(emitted).toEqual([]);
+  });
+
+  it("reports a change stored while the trigger was being disarmed once it is armed again", async () => {
+    const store = new MemoryWatchStore();
+    const slow: RouteWatchStore = {
+      current: () => store.current(),
+      create: (routes, revision) => store.create(routes, revision),
+      replace: async (expected, routes, revision) => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        return store.replace(expected, routes, revision);
+      },
+    };
+    const trigger = routeRegisteredTriggerOf(createRouteWatch(() => slow));
+    const { emitted, emit } = recorder<RoutesEmission>();
+    registerRoutes(routeHandler("get", "/api/orders"));
+    const first = await trigger.activate({ intervalSeconds: 10 }, emit);
+    await settle(15_000);
+    registerRoutes(routeHandler("post", "/api/orders"));
+    await settle(5000);
+    await trigger.deactivate(first);
+    await settle(50);
+    expect(store.writes).toBe(2);
+    const second = await trigger.activate({ intervalSeconds: 10 }, emit);
+    await settle(20_000);
+    expect(emitted.map((payload) => payload.registeredCount)).toEqual([1]);
+    await trigger.deactivate(second);
+  });
+
   it("polls once for every activation, writes once, and stops with the last one", async () => {
     const store = new MemoryWatchStore();
     const watch = createRouteWatch(() => store);
@@ -391,7 +457,7 @@ describe("api.route-registered", () => {
       { intervalSeconds: 10, changes: ["removed"] },
       second.emit,
     );
-    await settle();
+    await settle(10_000);
     registerRoutes(routeHandler("post", "/api/orders"));
     await settle(10_000);
     expect(store.writes).toBe(2);

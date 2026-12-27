@@ -111,6 +111,14 @@ describe('a captured body and a link', () => {
     expect(bodyOmission('not-read')).toBe('not-read')
   })
 
+  it('says a body was erased with a deleted member', () => {
+    expect(bodyOmission('pseudonymised')).toBe('pseudonymised')
+    for (const { api } of [enGB, frFR]) {
+      expect(api.request.body_omitted).toHaveProperty('pseudonymised')
+      expect(api.tester.body_omitted).toHaveProperty('pseudonymised')
+    }
+  })
+
   it('tells a request id from what a link may hold', () => {
     expect(isRequestId('0359c490-1b2c-4d5e-8f90-123456789abc')).toBe(true)
     expect(isRequestId('<script>/../settings')).toBe(false)
@@ -177,6 +185,28 @@ describe('a captured body and a link', () => {
     expect(
       withParam('/modules/api/logs?route=GET+%2Forders', 'slow', 'true'),
     ).toBe('/modules/api/logs?route=GET+%2Forders&slow=true')
+  })
+})
+
+describe('a count of one, and of none in French', () => {
+  const vueI18nForm = (text: string, count: number) => {
+    const forms = text.split(' | ')
+    return forms[forms.length === 2 ? Number(count !== 1) : Math.min(count, 2)]
+  }
+
+  it('is written in the singular', () => {
+    for (const { api } of [enGB, frFR]) {
+      const { kept, kept_days, kept_no_bodies, summary, total } = api.live
+      const { requests, requests_window, footer } = api.routes.tree
+      const counted = [requests, requests_window, footer, total]
+      const texts = [kept, kept_days, kept_no_bodies, summary, ...counted]
+      for (const text of [...texts, api.health.first_run.description]) {
+        expect(vueI18nForm(text, 1)).toBeDefined()
+        expect(vueI18nForm(text, 1)).not.toBe(vueI18nForm(text, 2))
+        if (api === frFR.api && !texts.slice(0, 4).includes(text))
+          expect(vueI18nForm(text, 0)).toBe(vueI18nForm(text, 1))
+      }
+    }
   })
 })
 

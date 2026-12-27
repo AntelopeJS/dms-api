@@ -57,11 +57,13 @@ function byTime(samples: RequestLogSample[]): RequestLogSample[] {
   return samples.toSorted((a, b) => +a.timestamp - +b.timestamp);
 }
 
-function judge(samples: RequestLogSample[], withSlow = true) {
-  const minutes = [...callsByRoute(byTime(samples)).values()].map((calls) =>
+function judge(samples: RequestLogSample[], withSlow = true, at = NOW) {
+  const known = samples.filter(({ timestamp }) => timestamp < at);
+  const minutes = [...callsByRoute(byTime(known)).values()].map((calls) =>
     minutesOf(calls, SLOW_MS),
   );
-  return evaluateHealth(minutes, LOOKBACK, withSlow);
+  const from = new Date(at.getTime() - MS_PER_DAY);
+  return evaluateHealth(minutes, { from, to: at }, withSlow);
 }
 
 describe("evaluateHealth", () => {
@@ -98,6 +100,26 @@ describe("evaluateHealth", () => {
       ...steady("/a", 20, 0, 0.2, { statusCode: 500 }),
     ];
     expect(judge(samples).verdict).toBe("down");
+  });
+
+  it("dates a degraded verdict that follows a down one from the end of the down one", () => {
+    const errors = (count: number, minutesAgo: number) =>
+      Array.from({ length: count }, () => sample("/a", 500, ago(minutesAgo)));
+    const until = (minutesAgo: number) =>
+      judge(
+        [...steady("/a", 600, 0, 0.1), ...errors(2, 20), ...errors(15, 14)],
+        true,
+        ago(minutesAgo),
+      );
+    const before = until(16);
+    const after = until(3);
+    expect([before.verdict, until(13).verdict, after.verdict]).toEqual([
+      "degraded",
+      "down",
+      "degraded",
+    ]);
+    expect(after.durationMs).toBeLessThan(11 * MS_PER_MINUTE);
+    expect(after.incident?.start).toEqual(before.incident?.start);
   });
 
   it("recovers for 15 minutes once the errors stop, then is operational", () => {

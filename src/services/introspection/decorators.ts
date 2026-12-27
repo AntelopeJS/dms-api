@@ -52,26 +52,81 @@ const OPENERS = new Map([
   ["{", "}"],
 ]);
 
-/** Index just past the string literal that starts at `start`. */
+/** What a `/` divides when it follows one: anywhere else it opens a regular expression. */
+const OPERAND_END = /[\w$)\]}"'`]/;
+const KEYWORD_BEFORE_REGEX =
+  /\b(?:return|typeof|case|in|of|void|delete|throw)$/;
+const LONGEST_KEYWORD = 8;
+
+function opensRegex(text: string, slash: number): boolean {
+  let end = slash;
+  while (end > 0 && /\s/.test(text[end - 1])) end -= 1;
+  return (
+    end === 0 ||
+    !OPERAND_END.test(text[end - 1]) ||
+    KEYWORD_BEFORE_REGEX.test(
+      text.slice(Math.max(0, end - LONGEST_KEYWORD), end),
+    )
+  );
+}
+
+/** Index just past the regular expression opened at `start`, `start` when it does not close on its line. */
+function skipRegex(text: string, start: number): number {
+  let inClass = false;
+  for (let index = start + 1; index < text.length; index += 1) {
+    const char = text[index];
+    if (char === "\n") return start;
+    if (char === "\\") index += 1;
+    else if (char === "[") inClass = true;
+    else if (char === "]") inClass = false;
+    else if (char === "/" && !inClass) return index + 1;
+  }
+  return start;
+}
+
+/** Index just past the string or template literal that starts at `start`. */
 function skipString(text: string, start: number): number {
   const quote = text[start];
   let index = start + 1;
   while (index < text.length && text[index] !== quote) {
-    index += text[index] === "\\" ? 2 : 1;
+    if (quote === "`" && text.startsWith("${", index)) {
+      const close = closingOf(text, index + 1);
+      if (close < 0) return text.length;
+      index = close + 1;
+    } else index += text[index] === "\\" ? 2 : 1;
   }
   return index + 1;
 }
 
+/**
+ * Index just past the string, template, comment or regular expression that
+ * starts at `start`; `start` itself when none does. What they hold is not code.
+ */
+export function skipLiteral(text: string, start: number): number {
+  const char = text[start];
+  if (char === '"' || char === "'" || char === "`") {
+    return skipString(text, start);
+  }
+  if (char !== "/") return start;
+  if (text[start + 1] === "/" || text[start + 1] === "*") {
+    const [close, length] = text[start + 1] === "/" ? ["\n", 1] : ["*/", 2];
+    const end = text.indexOf(close, start + 2);
+    return end < 0 ? text.length : end + length;
+  }
+  return opensRegex(text, start) ? skipRegex(text, start) : start;
+}
+
 /** Index of the bracket closing the one at `start`, -1 if unbalanced. */
-function closingOf(text: string, start: number): number {
+export function closingOf(text: string, start: number): number {
   const stack: string[] = [];
   let index = start;
   while (index < text.length) {
-    const char = text[index];
-    if (char === '"' || char === "'" || char === "`") {
-      index = skipString(text, index);
+    const next = skipLiteral(text, index);
+    if (next > index) {
+      index = next;
       continue;
     }
+    const char = text[index];
     const closer = OPENERS.get(char);
     if (closer) stack.push(closer);
     else if (char === stack[stack.length - 1]) {
@@ -84,17 +139,18 @@ function closingOf(text: string, start: number): number {
 }
 
 /** `text` split on its top-level commas. */
-function splitTopLevel(text: string): string[] {
+export function splitTopLevel(text: string): string[] {
   const parts: string[] = [];
   let depth = 0;
   let from = 0;
   let index = 0;
   while (index < text.length) {
-    const char = text[index];
-    if (char === '"' || char === "'" || char === "`") {
-      index = skipString(text, index);
+    const next = skipLiteral(text, index);
+    if (next > index) {
+      index = next;
       continue;
     }
+    const char = text[index];
     if (OPENERS.has(char)) depth += 1;
     else if (char === ")" || char === "]" || char === "}") depth -= 1;
     else if (char === "," && depth === 0) {
@@ -195,7 +251,10 @@ export function parseControllerDecorators(
   while (at >= 0) {
     const open = at + marker.length - 1;
     const close = closingOf(source, open);
-    if (close < 0) break;
+    if (close < 0) {
+      at = source.indexOf(marker, open);
+      continue;
+    }
     const end = source.slice(close + 1).match(BLOCK_END);
     if (end && end[1] === className) {
       const entries = splitTopLevel(source.slice(open + 1, close));
@@ -231,7 +290,8 @@ function exportsClass(loaded: NodeModule, ctor: Function): boolean {
  */
 function definingSource(ctor: Function): string | undefined {
   const cache = typeof require === "undefined" ? undefined : require.cache;
-  const definition = new RegExp(`\\bclass ${ctor.name}\\b`);
+  const name = ctor.name.replaceAll("$", String.raw`\$`);
+  const definition = new RegExp(String.raw`\bclass ${name}(?![\w$])`);
   for (const loaded of Object.values(cache ?? {})) {
     if (!loaded || !exportsClass(loaded, ctor)) continue;
     try {

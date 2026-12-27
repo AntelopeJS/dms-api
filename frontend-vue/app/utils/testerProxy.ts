@@ -205,6 +205,11 @@ export async function sendTesterRequest(
   }, CLIENT_TIMEOUT_MS)
   const cancel = () => controller.abort()
   signal?.addEventListener('abort', cancel)
+  const interruption = () => {
+    if (timedOut) return new TesterError('timeout', 'Timed out')
+    if (signal?.aborted) return new TesterError('aborted', 'Cancelled')
+    return undefined
+  }
   const started = Date.now()
   try {
     let response: Response
@@ -217,11 +222,12 @@ export async function sendTesterRequest(
         signal: controller.signal,
       })
     } catch (cause) {
-      if (timedOut) throw new TesterError('timeout', 'Timed out')
-      if (signal?.aborted) throw new TesterError('aborted', 'Cancelled')
-      throw new TesterError(
-        'network',
-        cause instanceof Error ? cause.message : String(cause),
+      throw (
+        interruption() ??
+        new TesterError(
+          'network',
+          cause instanceof Error ? cause.message : String(cause),
+        )
       )
     }
     if (!response.ok) {
@@ -234,7 +240,12 @@ export async function sendTesterRequest(
         { response, data: payload },
       )
     }
-    const answer: unknown = await response.json()
+    let answer: unknown
+    try {
+      answer = await response.json()
+    } catch (cause) {
+      throw interruption() ?? cause
+    }
     if (!isTesterResponse(answer))
       throw new TesterError('unexpected', 'API Tester answered unreadably')
     return answer

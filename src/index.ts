@@ -62,24 +62,25 @@ export async function onUserDeleted({
 }
 
 /**
- * Takes the headers that carry a credential out of the captured ones, and
- * names them in one warning.
+ * Writes the captured headers as the Settings form saves them, so that a save
+ * of another setting leaves the list to the configuration. Those that carry a
+ * credential are taken out and named in one warning.
  */
-function dropCredentialHeaders(): void {
+function normaliseCapturedHeaders(): void {
   const config = getBaseConfig();
-  const dropped = new Set<string>();
-  const requestLogCaptureHeaders = config.requestLogCaptureHeaders.filter(
-    (header) => {
-      const name = header.trim().toLowerCase();
-      if (!isSensitiveHeader(name)) return true;
-      dropped.add(name);
-      return false;
-    },
-  );
-  if (!dropped.size) return;
-  setConfig({ ...config, requestLogCaptureHeaders });
+  const names = [
+    ...new Set(
+      config.requestLogCaptureHeaders.map((name) => name.trim().toLowerCase()),
+    ),
+  ];
+  const dropped = names.filter(isSensitiveHeader);
+  setConfig({
+    ...config,
+    requestLogCaptureHeaders: names.filter((name) => !isSensitiveHeader(name)),
+  });
+  if (!dropped.length) return;
   Logging.Warn(
-    `[dms-api] requestLogCaptureHeaders: not captured, as they carry a credential: ${[...dropped].join(", ")}`,
+    `[dms-api] requestLogCaptureHeaders: not captured, as they carry a credential: ${dropped.join(", ")}`,
   );
 }
 
@@ -97,7 +98,7 @@ export async function construct(config?: Partial<DmsApiConfig>): Promise<void> {
   if (errors.length) {
     throw new Error(`[dms-api] invalid configuration: ${errors.join("; ")}`);
   }
-  dropCredentialHeaders();
+  normaliseCapturedHeaders();
 
   await AddFrontendModule(frontendModule());
 }

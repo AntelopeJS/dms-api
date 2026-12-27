@@ -3,6 +3,7 @@ import type {
   RequestLogFilters,
   RequestLogSample,
 } from "@/db/models/request_log.model";
+import { setConfig } from "@/config";
 import { clearAggregateCache } from "@/services/aggregate-cache";
 import { getLiveTraffic } from "@/services/live";
 import { getTrafficChart, loadRouteHealth } from "@/services/overview";
@@ -145,6 +146,43 @@ describe("rolling day windows", () => {
       countIn(rows, previous.from, previous.to),
     );
   });
+});
+
+describe("the day the log retention cuts", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+    setConfig();
+  });
+
+  it.each(["UTC", "Europe/Paris", "America/New_York", "Pacific/Auckland"])(
+    "is split between a period as long as the retention and the one before, in %s",
+    async (zone) => {
+      vi.stubEnv("TZ", zone);
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-10-07T18:00:02.000Z"));
+      setConfig({ requestLogRetention: 7 * MS_PER_DAY });
+      const { from, to } = presetRange("last-7-days");
+      const weekBefore = startOfDay(+from - 7 * MS_PER_DAY);
+      const before = { from: new Date(weekBefore), to: from };
+      const rows = history(+to);
+      const firstKept = Math.floor(+from / MS_PER_DAY) * MS_PER_DAY;
+      const logs = new FakeLogs(
+        rows.filter(({ timestamp }) => +timestamp >= firstKept),
+      );
+      const m = { logs, stats: { getAll: async () => rollupsOf(rows) } };
+      for (const range of [{ from, to }, before]) {
+        const total = sumBuckets(await loadTraffic(m, range, "day", null));
+        const inside = rows.filter(
+          ({ timestamp }) => timestamp >= range.from && timestamp < range.to,
+        );
+        const failed = inside.filter(({ statusCode }) => statusCode >= 500);
+        expect
+          .soft([total.requests, total.serverErrors])
+          .toEqual([inside.length, failed.length]);
+      }
+    },
+  );
 });
 
 describe("shared computation", () => {
@@ -371,6 +409,17 @@ describe("the requests of the last day", () => {
 
 describe("the past days of statistics", () => {
   afterEach(() => vi.useRealTimers());
+
+  it("leave out what came after a range that ended earlier today", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 9, 7, 18));
+    const rows = history(Date.now());
+    const { models: m } = models(rows);
+    const from = new Date(2026, 9, 3, 8);
+    const to = new Date(2026, 9, 7, 8);
+    const total = sumBuckets(await loadTraffic(m, { from, to }, "day", null));
+    expect(total.requests).toBe(countIn(rows, from, to));
+  });
 
   it("stay in memory while the figures of many other routes come and go", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });

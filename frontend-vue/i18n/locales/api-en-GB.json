@@ -34,7 +34,7 @@
       },
       "live_traffic": {
         "name": "Live traffic",
-        "description": "Requests per minute over the last hour, following the page's Live / Pause control."
+        "description": "Requests over the page's period, following its Live / Pause control."
       },
       "request_detail": {
         "name": "Request details",
@@ -107,7 +107,7 @@
       },
       "first_run": {
         "title": "No requests captured yet",
-        "description": "{count} routes are registered. The console records calls as soon as your API receives them.",
+        "description": "{count} route is registered. The console records calls as soon as your API receives them. | {count} routes are registered. The console records calls as soon as your API receives them.",
         "browse": "Browse routes",
         "logs": "Open request logs",
         "step_1": "Pick a route",
@@ -148,11 +148,11 @@
       "dashboard": "Overview dashboard",
       "beta": {
         "title": "Beta",
-        "description": "The API console is read-only for now: inspect, monitor and test routes."
+        "description": "The API console is in beta: inspect, monitor and test your routes. The Tester sends real requests."
       },
       "traffic": {
         "title": "Traffic & errors",
-        "2xx": "2xx success",
+        "2xx": "2xx–3xx",
         "4xx": "4xx client",
         "5xx": "5xx server"
       },
@@ -161,7 +161,7 @@
         "description": "Calls per status class",
         "empty": "No responses in this period",
         "share": "{share} of calls",
-        "2xx": "2xx success",
+        "2xx": "2xx–3xx",
         "4xx": "4xx client",
         "5xx": "5xx server"
       },
@@ -233,9 +233,9 @@
       "period_all": "all kept logs",
       "period_custom": "{from} – {to}",
       "past": "Past range · not live",
-      "kept": "Kept {days} days · bodies up to {size}",
-      "kept_days": "Kept {days} days",
-      "kept_no_bodies": "Kept {days} days · bodies not captured",
+      "kept": "Kept {days} day · bodies up to {size} | Kept {days} days · bodies up to {size}",
+      "kept_days": "Kept {days} day | Kept {days} days",
+      "kept_no_bodies": "Kept {days} day · bodies not captured | Kept {days} days · bodies not captured",
       "size_b": "{amount} B",
       "size_kb": "{amount} KB",
       "total": "{count} request | {count} requests",
@@ -251,7 +251,7 @@
       "scale_cut": "taller bars are cut",
       "tooltip_none": "no request",
       "tooltip_current": "in progress",
-      "summary": "Requests per {bucket}, {period}: {total} requests, {client} 4xx, {server} 5xx. Busiest: {peak} at {time}.",
+      "summary": "Requests per {bucket}, {period}: {total} request, {client} 4xx, {server} 5xx. Busiest: {peak} at {time}. | Requests per {bucket}, {period}: {total} requests, {client} 4xx, {server} 5xx. Busiest: {peak} at {time}.",
       "summary_empty": "No request in this period."
     },
     "live_mode": {
@@ -303,7 +303,10 @@
         "route_unknown_hint": "The link names no route (METHOD /path): no request matches it.",
         "path": "Path is {value}",
         "error": "Error contains “{value}”",
+        "requestId": "Request ID is {value}",
         "incident": "Incident {since} → {until}",
+        "since": "Since {since}",
+        "until": "Until {until}",
         "remove": "Remove the filter {label}",
         "clear": "Clear linked filters"
       },
@@ -341,6 +344,7 @@
         "search_description": "The search looks in paths, request IDs and error messages.",
         "route_title": "No request for {route}",
         "error_filter_title": "No request carries this error",
+        "request_id_title": "No request has the ID {id}",
         "incident_title": "No request during this incident",
         "link_description": "The filter the link brought matches no captured request.",
         "remove_link": "Remove the linked filter",
@@ -410,7 +414,8 @@
         "not_json": "Not stored: only JSON bodies are captured.",
         "malformed": "Not stored: the JSON was invalid, so its secrets could not be masked safely.",
         "empty": "The body was empty.",
-        "not_read": "Not stored: the request was answered before a handler read its body (unknown route, refused by a guard)."
+        "not_read": "Not stored: the request was answered before a handler read its body (unknown route, refused by a guard).",
+        "pseudonymised": "Erased: the request mentioned a member who was deleted."
       },
       "body_settings": "Body capture in API settings",
       "body_size_of": "{kept} of {total}",
@@ -462,8 +467,8 @@
         "hide_idle": "Hide routes without traffic",
         "collapse_all": "Collapse all",
         "expand_all": "Expand all",
-        "requests": "{count} requests",
-        "requests_window": "{count} requests · last {window}",
+        "requests": "{count} request | {count} requests",
+        "requests_window": "{count} request · last {window} | {count} requests · last {window}",
         "window": "Health over the last {window}",
         "folder_routes": "{n} route | {n} routes",
         "search": "Filter by path or handler",
@@ -471,7 +476,7 @@
         "method": "Method",
         "all": "All",
         "only_attention": "Only routes needing attention",
-        "footer": "{shown} of {total} routes · {folders} folders",
+        "footer": "{shown} of {total} routes · {folders} folder | {shown} of {total} routes · {folders} folders",
         "footer_flat": "{shown} of {total} routes",
         "clear": "Clear filters",
         "did_you_mean": "Did you mean",
@@ -654,7 +659,8 @@
         "not-json": "not a JSON body",
         "malformed": "invalid JSON",
         "empty": "empty body",
-        "not-read": "answered before a handler read it"
+        "not-read": "answered before a handler read it",
+        "pseudonymised": "erased with a deleted member"
       },
       "remove": "Remove",
       "add_header": "Add header",
@@ -775,8 +781,8 @@
         "headers": "{count} header not restored | {count} headers not restored",
         "redacted": "{count} masked value to fill in | {count} masked values to fill in",
         "truncated": "body cut at capture",
-        "skipped": "Not restored: {names}. Authorization, Cookie and X-Api-Key are never captured.",
-        "credentials": "Authorization, Cookie and X-Api-Key are never captured: add them if the route needs them.",
+        "skipped": "Not restored: {names}. Authorization, Cookie and X-Api-Key are never captured. The tester sends no Cookie.",
+        "credentials": "Authorization, Cookie and X-Api-Key are never captured: add Authorization or X-Api-Key if the route needs it. The tester sends no Cookie.",
         "open": "Original request"
       },
       "confirm": {
@@ -831,6 +837,7 @@
         "logs_name": "Request logs",
         "statistics_name": "Statistics",
         "impact_pending": "Counting what the next prune deletes…",
+        "impact_unknown": "Could not count what the next prune deletes. Saving still deletes the older data.",
         "impact_none": "Nothing stored is older than {days} day: the next prune deletes nothing yet. | Nothing stored is older than {days} days: the next prune deletes nothing yet.",
         "impact_statistics": "The next nightly prune deletes {days} day of statistics (about {requests} requests). | The next nightly prune deletes {days} days of statistics (about {requests} requests).",
         "impact_logs": "The next nightly prune deletes {days} day of request logs ({requests} requests). | The next nightly prune deletes {days} days of request logs ({requests} requests).",

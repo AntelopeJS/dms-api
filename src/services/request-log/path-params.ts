@@ -57,3 +57,29 @@ export function mapPathParams(
   }
   return pieces.join("/");
 }
+
+/** The names of the values {@link mapPathParams} reads for a route `location`. */
+export function pathParamNames(location: string): string[] {
+  return location
+    .split("/")
+    .flatMap((segment) =>
+      segment.startsWith("::")
+        ? [segment.slice(2)]
+        : segment.split(PARAMETER).filter((_, index) => index % 2 === 1),
+    );
+}
+
+/**
+ * Whether the pattern segment `file-:id.pdf` answers `segment`: a value stops
+ * at the first character of the text after its `:name`, as the router reads it.
+ */
+export function segmentMatches(pattern: string, segment: string): boolean {
+  const [prefix, ...parts] = pattern.split(PARAMETER);
+  let source = RegExp.escape(prefix);
+  for (let index = 1; index < parts.length; index += 2) {
+    const text = parts[index];
+    const value = text ? `[^${RegExp.escape(text[0])}]*` : ".*";
+    source += value + RegExp.escape(text);
+  }
+  return new RegExp(`^${source}$`).test(segment);
+}

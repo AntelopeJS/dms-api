@@ -5,8 +5,8 @@ import type {
 } from "@/db/models/request_log.model";
 import { createMemo } from "@/memo";
 import { getConfig } from "@/config";
-import { type DayStatistics, LATE_LOG_MS, type RouteStatistics } from "@/types";
-import { aggregateMemo, CACHE_TTL_MS } from "./aggregate-cache";
+import type { DayStatistics, RouteStatistics } from "@/types";
+import { aggregateMemo } from "./aggregate-cache";
 import {
   callsByRoute,
   durationOf,
@@ -15,6 +15,12 @@ import {
   minutesOf,
   type RouteCalls,
 } from "./route-calls";
+import {
+  logHorizon,
+  PAST_DAY_TTL_MS,
+  pastDayTtl,
+  withoutPart,
+} from "./day-part";
 import { scopeRouteKey } from "./scope";
 import {
   emptyHistogram,
@@ -36,8 +42,9 @@ import {
   bucketOf,
   bucketStarts,
   CACHE_QUANTUM_MS,
-  horizonOf,
+  nextDay,
   pinnedNow,
+  startOfDay,
   type TimeRange,
   type WindowGranularity,
 } from "./window";
@@ -281,35 +288,12 @@ const windowTraffics = aggregateMemo<WindowTraffic>();
 /** One value: the past days of every route, until the day or retention changes. */
 const pastRollups = aggregateMemo<RouteStatistics[]>(1);
 
-/** A past day does not change: what is read of it is kept for hours. */
-const PAST_DAY_TTL_MS = 6 * 60 * 60 * 1000;
-
-function startOfDay(timestamp: number): number {
-  const date = new Date(timestamp);
-  date.setHours(0, 0, 0, 0);
-  return date.getTime();
-}
-
-function nextDay(dayStart: number): number {
-  const date = new Date(dayStart);
-  date.setDate(date.getDate() + 1);
-  return date.getTime();
-}
-
-/**
- * How long what is read of the day starting at `dayStart` is kept. A day that
- * just ended may still get its last requests, so it is read again soon.
- */
-function pastDayTtl(dayStart: number): number {
-  const settledAt = nextDay(dayStart) + LATE_LOG_MS;
-  return Date.now() < settledAt ? CACHE_TTL_MS : PAST_DAY_TTL_MS;
-}
-
 /**
  * The minute-by-minute traffic of the day starting at `dayStart`, or null
- * when its logs are already pruned. A rolling 7-day window starts in the
- * middle of a day: the rollup of that day holds the whole of it, the profile
- * the part inside the window.
+ * when all its logs are past the retention. A rolling 7-day window starts in
+ * the middle of a day: the rollup of that day holds the whole of it, the
+ * profile the part inside the window. The profile of the day the retention
+ * cuts is only sure from {@link logHorizon} on.
  */
 function dayProfile(
   model: SampleSource,
@@ -318,7 +302,7 @@ function dayProfile(
   return dayProfiles.cached(
     `profile:${dayStart}`,
     async () => {
-      if (dayStart < horizonOf("hour", new Date()).getTime()) return null;
+      if (nextDay(dayStart) <= logHorizon()) return null;
       const range = {
         from: new Date(dayStart),
         to: new Date(nextDay(dayStart)),
@@ -481,6 +465,24 @@ function partialDay(
   return part;
 }
 
+/**
+ * The part of a day bucket before the minute `end`. The oldest day kept has
+ * lost its first logs: its part is the day without what came from `end` on.
+ */
+function dayUntil(
+  day: TrafficBucket,
+  minutes: MinuteTraffic[] | undefined,
+  end: number,
+): TrafficBucket {
+  if (day.start >= logHorizon()) {
+    return partialDay(day, minutes, (minute) => minute < end);
+  }
+  return withoutPart(
+    day,
+    partialDay(day, minutes, (minute) => minute >= end),
+  );
+}
+
 function daysOf(
   routes: RouteStatistics[],
   keep: (day: number) => boolean,
@@ -532,7 +534,8 @@ export function loadRollups(model: RollupSource): Promise<RouteStatistics[]> {
  * Per-route day buckets over `range`, from the rollups. A bound that falls
  * inside a past day trims that day with its profile, so a rolling window and
  * the period before it split the day between them instead of both counting
- * all of it. Today's rollup already stops at now.
+ * all of it. Today's rollup already stops at now: only a range that ended
+ * earlier today trims it.
  */
 async function dayTraffic(
   models: TrafficModels,
@@ -542,12 +545,13 @@ async function dayTraffic(
   const from = range.from.getTime();
   const to = range.to.getTime();
   const today = startOfDay(Date.now());
+  const isPast = to < pinnedNow().getTime() - CACHE_QUANTUM_MS;
   const headDay = startOfDay(from);
   const tailDay = startOfDay(to - 1);
   const [rollups, head, tail] = await Promise.all([
     loadRollups(models.stats),
     from > headDay ? dayProfile(models.logs, headDay) : null,
-    to < nextDay(tailDay) && tailDay < today
+    to < nextDay(tailDay) && (tailDay < today || isPast)
       ? dayProfile(models.logs, tailDay)
       : null,
   ]);
@@ -571,11 +575,7 @@ async function dayTraffic(
     }
     if (tail) {
       const last = buckets.length - 1;
-      buckets[last] = partialDay(
-        buckets[last],
-        tail.get(key),
-        (minute) => minute < toMinute,
-      );
+      buckets[last] = dayUntil(buckets[last], tail.get(key), toMinute);
     }
     routes.set(key, buckets);
   }

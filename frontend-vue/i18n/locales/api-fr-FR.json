@@ -34,7 +34,7 @@
       },
       "live_traffic": {
         "name": "Trafic en direct",
-        "description": "Requêtes par minute sur la dernière heure, au rythme du contrôle En direct / Pause de la page."
+        "description": "Requêtes sur la période de la page, au rythme de son contrôle En direct / Pause."
       },
       "request_detail": {
         "name": "Détail d'une requête",
@@ -107,7 +107,7 @@
       },
       "first_run": {
         "title": "Aucune requête capturée",
-        "description": "{count} routes sont enregistrées. La console enregistre les appels dès que votre API les reçoit.",
+        "description": "{count} route est enregistrée. La console enregistre les appels dès que votre API les reçoit. | {count} route est enregistrée. La console enregistre les appels dès que votre API les reçoit. | {count} routes sont enregistrées. La console enregistre les appels dès que votre API les reçoit.",
         "browse": "Parcourir les routes",
         "logs": "Ouvrir les journaux",
         "step_1": "Choisir une route",
@@ -148,11 +148,11 @@
       "dashboard": "Tableau de bord",
       "beta": {
         "title": "Bêta",
-        "description": "La console API est en lecture seule pour l'instant : inspecter, surveiller et tester les routes."
+        "description": "La console API est en bêta : inspectez, surveillez et testez vos routes. Le testeur envoie de vraies requêtes."
       },
       "traffic": {
         "title": "Trafic et erreurs",
-        "2xx": "2xx succès",
+        "2xx": "2xx–3xx",
         "4xx": "4xx client",
         "5xx": "5xx serveur"
       },
@@ -161,7 +161,7 @@
         "description": "Appels par classe de statut",
         "empty": "Aucune réponse sur la période",
         "share": "{share} des appels",
-        "2xx": "2xx succès",
+        "2xx": "2xx–3xx",
         "4xx": "4xx client",
         "5xx": "5xx serveur"
       },
@@ -233,12 +233,12 @@
       "period_all": "tous les logs conservés",
       "period_custom": "{from} – {to}",
       "past": "Période passée · pas en direct",
-      "kept": "Conservées {days} jours · corps jusqu'à {size}",
-      "kept_days": "Conservées {days} jours",
-      "kept_no_bodies": "Conservées {days} jours · corps non capturés",
+      "kept": "Conservées {days} jour · corps jusqu'à {size} | Conservées {days} jours · corps jusqu'à {size}",
+      "kept_days": "Conservées {days} jour | Conservées {days} jours",
+      "kept_no_bodies": "Conservées {days} jour · corps non capturés | Conservées {days} jours · corps non capturés",
       "size_b": "{amount} o",
       "size_kb": "{amount} Ko",
-      "total": "{count} requête | {count} requêtes",
+      "total": "{count} requête | {count} requête | {count} requêtes",
       "legend_success": "2xx–3xx",
       "reconnecting": "Reconnexion…",
       "following": "En direct",
@@ -251,7 +251,7 @@
       "scale_cut": "les barres plus hautes sont coupées",
       "tooltip_none": "aucune requête",
       "tooltip_current": "en cours",
-      "summary": "Requêtes par {bucket}, {period} : {total} requêtes, {client} 4xx, {server} 5xx. Pic : {peak} à {time}.",
+      "summary": "Requêtes par {bucket}, {period} : {total} requête, {client} 4xx, {server} 5xx. Pic : {peak} à {time}. | Requêtes par {bucket}, {period} : {total} requêtes, {client} 4xx, {server} 5xx. Pic : {peak} à {time}.",
       "summary_empty": "Aucune requête sur cette période."
     },
     "live_mode": {
@@ -303,7 +303,10 @@
         "route_unknown_hint": "Le lien ne nomme aucune route (MÉTHODE /chemin) : aucune requête n'y correspond.",
         "path": "Chemin = {value}",
         "error": "Erreur contient « {value} »",
+        "requestId": "ID de requête = {value}",
         "incident": "Incident {since} → {until}",
+        "since": "Début : {since}",
+        "until": "Fin : {until}",
         "remove": "Retirer le filtre {label}",
         "clear": "Retirer les filtres du lien"
       },
@@ -341,6 +344,7 @@
         "search_description": "La recherche porte sur les chemins, les ID de requête et les messages d'erreur.",
         "route_title": "Aucune requête pour {route}",
         "error_filter_title": "Aucune requête ne porte cette erreur",
+        "request_id_title": "Aucune requête n'a l'ID {id}",
         "incident_title": "Aucune requête pendant cet incident",
         "link_description": "Le filtre apporté par le lien ne correspond à aucune requête capturée.",
         "remove_link": "Retirer le filtre du lien",
@@ -410,7 +414,8 @@
         "not_json": "Non stocké : seuls les corps JSON sont capturés.",
         "malformed": "Non stocké : le JSON était invalide, ses secrets ne pouvaient pas être masqués sans risque.",
         "empty": "Le corps était vide.",
-        "not_read": "Non stocké : la requête a reçu sa réponse avant qu'un handler lise son corps (route inconnue, refus d'un guard)."
+        "not_read": "Non stocké : la requête a reçu sa réponse avant qu'un handler lise son corps (route inconnue, refus d'un guard).",
+        "pseudonymised": "Effacé : la requête mentionnait un membre supprimé."
       },
       "body_settings": "Capture des corps dans Réglages API",
       "body_size_of": "{kept} sur {total}",
@@ -462,8 +467,8 @@
         "hide_idle": "Masquer les routes sans trafic",
         "collapse_all": "Tout replier",
         "expand_all": "Tout déplier",
-        "requests": "{count} requêtes",
-        "requests_window": "{count} requêtes · dernières {window}",
+        "requests": "{count} requête | {count} requête | {count} requêtes",
+        "requests_window": "{count} requête · dernières {window} | {count} requête · dernières {window} | {count} requêtes · dernières {window}",
         "window": "Santé sur les dernières {window}",
         "folder_routes": "{n} route | {n} routes",
         "search": "Filtrer par chemin ou handler",
@@ -471,7 +476,7 @@
         "method": "Méthode",
         "all": "Toutes",
         "only_attention": "Seulement les routes à surveiller",
-        "footer": "{shown} sur {total} routes · {folders} dossiers",
+        "footer": "{shown} sur {total} routes · {folders} dossier | {shown} sur {total} routes · {folders} dossier | {shown} sur {total} routes · {folders} dossiers",
         "footer_flat": "{shown} sur {total} routes",
         "clear": "Effacer les filtres",
         "did_you_mean": "Vouliez-vous dire",
@@ -654,7 +659,8 @@
         "not-json": "corps non JSON",
         "malformed": "JSON invalide",
         "empty": "corps vide",
-        "not-read": "réponse envoyée avant qu’un handler ne le lise"
+        "not-read": "réponse envoyée avant qu’un handler ne le lise",
+        "pseudonymised": "effacé avec un membre supprimé"
       },
       "remove": "Retirer",
       "add_header": "Ajouter un en-tête",
@@ -775,8 +781,8 @@
         "headers": "{count} en-tête non restauré | {count} en-têtes non restaurés",
         "redacted": "{count} valeur masquée à renseigner | {count} valeurs masquées à renseigner",
         "truncated": "corps tronqué à la capture",
-        "skipped": "Non restaurés : {names}. Authorization, Cookie et X-Api-Key ne sont jamais capturés.",
-        "credentials": "Authorization, Cookie et X-Api-Key ne sont jamais capturés : ajoutez-les si la route en a besoin.",
+        "skipped": "Non restaurés : {names}. Authorization, Cookie et X-Api-Key ne sont jamais capturés. Le testeur n'envoie pas de Cookie.",
+        "credentials": "Authorization, Cookie et X-Api-Key ne sont jamais capturés : ajoutez Authorization ou X-Api-Key si la route en a besoin. Le testeur n'envoie pas de Cookie.",
         "open": "Requête d'origine"
       },
       "confirm": {
@@ -831,6 +837,7 @@
         "logs_name": "Journaux des requêtes",
         "statistics_name": "Statistiques",
         "impact_pending": "Calcul de ce que la prochaine purge supprime…",
+        "impact_unknown": "Impossible de calculer ce que la prochaine purge supprime. Enregistrer supprime quand même les données plus anciennes.",
         "impact_none": "Rien de stocké n'a plus de {days} jour : la prochaine purge ne supprime rien pour l'instant. | Rien de stocké n'a plus de {days} jours : la prochaine purge ne supprime rien pour l'instant.",
         "impact_statistics": "La prochaine purge nocturne supprime {days} jour de statistiques (environ {requests} requêtes). | La prochaine purge nocturne supprime {days} jours de statistiques (environ {requests} requêtes).",
         "impact_logs": "La prochaine purge nocturne supprime {days} jour de journaux ({requests} requêtes). | La prochaine purge nocturne supprime {days} jours de journaux ({requests} requêtes).",

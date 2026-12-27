@@ -5,6 +5,7 @@ import {
   type RouteHandlerMode,
 } from "@antelopejs/interface-api";
 import { isFunction, isRecord } from "@/guards";
+import { segmentMatches } from "../request-log/path-params";
 import { isAuthMiddleware } from "./auth";
 import {
   type ControllerDecorators,
@@ -28,6 +29,8 @@ interface ParameterInfo {
   source: ParameterSource;
   multi: boolean;
   inferredType: InferredType;
+  /** Declared `string` in the handler, not only assumed to be one. */
+  isDeclaredString?: boolean;
   modifierCount: number;
   /** The decorator that declared it, when the compiled source names it. */
   decorator?: string;
@@ -121,7 +124,7 @@ export function inferredTypeOf(
 }
 
 /**
- * What its decorator says about a parameter, over what its provider showed:
+ * What a decorator says about its parameter, over what its provider showed:
  * the stock @Parameter keeps its name in a closure, and a provider crossing a
  * module boundary is a proxy whose source is unreadable.
  */
@@ -141,23 +144,25 @@ function declaredParameter(
   ) {
     return undefined;
   }
-  const [name, source = "param"] = decorated.args;
-  if (!name || !source || !isParameterSource(source)) return undefined;
   const multi = decorated.decorator === "MultiParameter";
+  const [name, source = multi ? "query" : "param"] = decorated.args;
+  if (!name || !source || !isParameterSource(source)) return undefined;
   return {
     name,
     source,
     multi,
     inferredType: multi ? "object" : inferredTypeOf(decorated.type, source),
+    isDeclaredString: decorated.type === "String",
   };
 }
 
 function inspectParameter(
   param: ComputedParameter | null,
   index: number,
-  decorated: DecoratedParameter | undefined,
+  decorated: DecoratedParameter[],
 ): ParameterInfo {
   const probed = probeProvider(param);
+  const declaring = decorated.find((entry) => declaredParameter(entry));
   const info: ParameterInfo = {
     index,
     name: probed.name,
@@ -165,11 +170,11 @@ function inspectParameter(
     multi: probed.multi,
     inferredType: probed.inferredType,
     modifierCount: param?.modifiers.length ?? 0,
-    decorator: decorated?.decorator,
+    decorator: (declaring ?? decorated[0])?.decorator,
     rawProviderSource: probed.rawProviderSource,
     hint: probed.hint,
   };
-  const declared = decorated ? declaredParameter(decorated) : undefined;
+  const declared = declaring && declaredParameter(declaring);
   return declared
     ? { ...info, ...declared, rawProviderSource: undefined }
     : info;
@@ -192,44 +197,46 @@ function inspectProperties(
   });
 }
 
+/** The method a middleware runs on as the router reads it: `*` and none are `any`. */
+function middlewareMethod(method: string): string {
+  const name = method.toLowerCase();
+  return name === "" || name === "*" ? "any" : name;
+}
+
 /**
- * URL pattern match for middleware location.
- *
- * AntelopeJS dispatches prefix/postfix by path-segment tree: a middleware
- * registered at `/foo/bar` runs for any request whose URL begins with
- * `/foo/bar`. Method matching: a middleware with method `"any"` matches
- * any HTTP method, otherwise an exact match is required.
- *
- * Dynamic segments in the middleware location (`:id`) are treated as
- * wildcards against the route's literal segments. This is the same shape
- * the dispatch uses; we don't attempt to be smarter than that.
+ * Whether a middleware runs on a route. The router runs one registered at
+ * `/foo/bar` on every path that begins with `/foo/bar`, for its method or any.
  */
 function middlewareMatches(
-  middlewareLocation: string,
-  middlewareMethod: string,
+  middleware: Pick<RouteHandler, "location" | "method">,
   routeLocation: string,
   routeMethod: string,
 ): boolean {
-  if (
-    middlewareMethod !== "any" &&
-    middlewareMethod.toLowerCase() !== routeMethod.toLowerCase()
-  ) {
-    return false;
-  }
-  return locationCovers(middlewareLocation, routeLocation);
+  const method = middlewareMethod(middleware.method);
+  return (
+    (method === "any" || method === routeMethod.toLowerCase()) &&
+    locationCovers(middleware.location, routeLocation)
+  );
 }
 
+/**
+ * Whether the paths of the route `full` begin with the pattern `prefix`. A
+ * `::name` takes at least one segment, and what follows it ends the path.
+ */
 function locationCovers(prefix: string, full: string): boolean {
   const prefixSegs = prefix.split("/").filter(Boolean);
   const fullSegs = full.split("/").filter(Boolean);
   if (prefixSegs.length > fullSegs.length) return false;
-  for (let i = 0; i < prefixSegs.length; i++) {
-    const a = prefixSegs[i];
-    const b = fullSegs[i];
-    if (a.startsWith(":") || a.startsWith("::")) continue;
-    if (a !== b) return false;
-  }
-  return true;
+  const catchAll = prefixSegs.findIndex((segment) => segment.startsWith("::"));
+  const head = catchAll < 0 ? prefixSegs : prefixSegs.slice(0, catchAll);
+  const tail = catchAll < 0 ? [] : prefixSegs.slice(catchAll + 1);
+  return (
+    head.every((segment, index) => segmentMatches(segment, fullSegs[index])) &&
+    tail.every(
+      (segment, index) =>
+        segment === fullSegs[fullSegs.length - tail.length + index],
+    )
+  );
 }
 
 function toMiddlewareInfo(
@@ -262,12 +269,7 @@ function applicableMiddleware(
 ): MiddlewareInfo[] {
   return listMiddlewareEntries()
     .filter(({ handler }) =>
-      middlewareMatches(
-        handler.location,
-        handler.method,
-        routeLocation,
-        routeMethod,
-      ),
+      middlewareMatches(handler, routeLocation, routeMethod),
     )
     .sort(comparePriorityThenMode)
     .map(({ id, handler, mode }) => toMiddlewareInfo(id, handler, mode));
@@ -311,18 +313,43 @@ export function handlerMethod(
   return isFunction(method) ? method : handler.callback;
 }
 
+/** The DMS decorator that reads the session of a request without requiring one. */
+const OPTIONAL_AUTH_DECORATOR = "IfAuthUser";
+
+/**
+ * The guards on the class of a controller, by name. A guard the class inherits
+ * is only known by its provider, which the class holds under a symbol, and is
+ * named `Auth`.
+ */
+function classGuardsOf(
+  properties: Record<PropertyKey, ComputedParameter>,
+  decorators: ControllerDecorators | undefined,
+): string[] {
+  const names = decorators?.classDecorators ?? [];
+  const guards = names.filter(isAuthDecorator);
+  if (guards.length > 0 || names.includes(OPTIONAL_AUTH_DECORATOR)) {
+    return guards;
+  }
+  const inherited = Object.getOwnPropertySymbols(properties).some(
+    (key) =>
+      Object.hasOwn(properties, key) &&
+      probeProperty(properties[key]).decorator === "Auth",
+  );
+  return inherited ? ["Auth"] : [];
+}
+
 function authGuardsOf(
   parameters: ParameterInfo[],
   properties: PropertyInfo[],
   middleware: MiddlewareInfo[],
-  decorators: ControllerDecorators | undefined,
+  classGuards: string[],
 ): string[] {
   return [
     ...new Set([
       ...middleware
         .filter((entry) => entry.isAuth && entry.mode === "prefix")
         .map((entry) => entry.callbackName),
-      ...(decorators?.classDecorators.filter(isAuthDecorator) ?? []),
+      ...classGuards,
       ...properties
         .map((property) => property.decorator)
         .filter(
@@ -344,7 +371,7 @@ function inspectHandler(id: string, handler: RouteHandler): RouteInspection {
     inspectParameter(
       param,
       index,
-      decorated.find((entry) => entry.index === index),
+      decorated.filter((entry) => entry.index === index),
     ),
   );
   const properties = inspectProperties(handler.properties, decorators);
@@ -364,7 +391,12 @@ function inspectHandler(id: string, handler: RouteHandler): RouteInspection {
     properties,
     applicableMiddleware: middleware,
     errorCodes: isHandler ? probeHandlerErrors(handlerMethod(handler)) : [],
-    authGuards: authGuardsOf(parameters, properties, middleware, decorators),
+    authGuards: authGuardsOf(
+      parameters,
+      properties,
+      middleware,
+      classGuardsOf(handler.properties, decorators),
+    ),
   };
 }
 

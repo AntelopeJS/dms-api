@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   capturedSnippetRequest,
   fillPath,
@@ -7,6 +7,7 @@ import {
   toFetch,
   withQuery,
 } from '../app/utils/snippets'
+import { copyText } from '../app/utils/clipboard'
 import { closestMatch } from '../app/utils/search'
 import {
   cachedDateFormat,
@@ -29,9 +30,32 @@ describe('snippets', () => {
       [
         "curl -X POST 'https://api.acme.test/api/orders'",
         "  -H 'content-type: application/json'",
-        `  -d '{"note":"it'\\''s"}'`,
+        `  --data-raw '{"note":"it'\\''s"}'`,
       ].join(' \\\n'),
     )
+  })
+
+  it('asks for the headers alone of a HEAD, whose body curl would wait for', () => {
+    expect(
+      toCurl({
+        method: 'HEAD',
+        path: '/api/orders',
+        origin: 'http://api.test',
+      }),
+    ).toBe("curl -I 'http://api.test/api/orders'")
+  })
+
+  it('sends a text body that starts with @, which -d reads as a file name', () => {
+    expect(toCurl({ ...request, headers: {}, body: '@notes.txt' })).toContain(
+      "  --data-raw '@notes.txt'",
+    )
+  })
+
+  it('sends an empty header, which curl drops when written with a colon', () => {
+    const headers = { 'x-empty': '', 'x-env': 'qa' }
+    const curl = toCurl({ ...request, headers })
+    expect(curl).toContain("  -H 'x-empty;'")
+    expect(curl).toContain("  -H 'x-env: qa'")
   })
 
   it('writes a fetch call', () => {
@@ -126,7 +150,7 @@ describe('masked values in snippets', () => {
     expect(curl).not.toContain('host:')
     expect(curl).toContain(`  -H "x-api-key: $X_API_KEY"`)
     expect(curl).toContain(
-      `  -d '{"email":"a@b.c","password":"'"$PASSWORD"'","payment":{"apiKey":"'"$API_KEY"'"}}'`,
+      `  --data-raw '{"email":"a@b.c","password":"'"$PASSWORD"'","payment":{"apiKey":"'"$API_KEY"'"}}'`,
     )
     const fetch = toFetch(snippet)
     expect(fetch).toContain("const PASSWORD = '' // body field password")
@@ -152,7 +176,7 @@ describe('masked values in snippets', () => {
     )
     expect(curl).toContain('# PASSWORD: body value, masked')
     expect(curl).toContain('# Warning: the body was truncated when captured')
-    expect(curl).toContain(`  -d "user=ann&password=$PASSWORD"`)
+    expect(curl).toContain(`  --data-raw "user=ann&password=$PASSWORD"`)
   })
 
   it('says the body was not captured instead of sending none silently', () => {
@@ -172,7 +196,7 @@ describe('masked values in snippets', () => {
     expect(curl).toContain(
       '# Warning: the body was not captured (its JSON was invalid): add it before running',
     )
-    expect(curl).not.toContain(' -d ')
+    expect(curl).not.toContain(' --data-raw ')
     expect(omitted('POST', 'not-json')).toContain(
       '(only JSON bodies are captured)',
     )
@@ -189,6 +213,56 @@ describe('masked values in snippets', () => {
       '// Warning: the body was not captured (it was larger than the maximum body size)',
     )
   })
+})
+
+describe('variables of a path in snippets', () => {
+  it('turns the masked values of a path into variables', () => {
+    const captured = toCurl(
+      capturedSnippetRequest(
+        { method: 'GET', rawPath: '/reset/[REDACTED]/caf%C3%A9' },
+        'http://api.test',
+      ),
+    )
+    expect(captured).toBe(
+      [
+        '# PATH_VALUE: value in the path, masked as [REDACTED] when the request was captured',
+        `curl -X GET "http://api.test/reset/$PATH_VALUE/caf%C3%A9"`,
+      ].join('\n'),
+    )
+    const route = {
+      method: 'GET',
+      path: '/reset/:token',
+      requiresAuth: false,
+      contract: { exampleBody: null, examplePath: { token: '[REDACTED]' } },
+    }
+    const example = routeSnippetRequest(route, 'http://api.test', false)
+    expect(toCurl(example)).toBe(
+      [
+        '# TOKEN: path parameter :token, masked as [REDACTED] when the request was captured',
+        `curl -X GET "http://api.test/reset/$TOKEN"`,
+      ].join('\n'),
+    )
+    expect(toFetch(example)).toContain('fetch(`http://api.test/reset/${TOKEN}`')
+  })
+
+  it.each([
+    ['user', 'USER_VALUE'],
+    ['uid', 'UID_VALUE'],
+    ['path', 'PATH_VALUE'],
+    ['id', 'ID'],
+    ['orderId', 'ORDER_ID'],
+  ])(
+    'names the parameter :%s $%s, never a variable the shell already sets',
+    (parameter, variable) => {
+      const path = `/files/:${parameter}`
+      expect(toCurl({ method: 'GET', path, origin: 'http://api.test' })).toBe(
+        [
+          `# ${variable}: value of the path parameter :${parameter}`,
+          `curl -X GET "http://api.test/files/$${variable}"`,
+        ].join('\n'),
+      )
+    },
+  )
 })
 
 describe('text of the request in snippets', () => {
@@ -249,7 +323,7 @@ describe('text of the request in snippets', () => {
       `body: JSON.stringify({"password":PASSWORD,"${key}":"${key}","icon":"${text}"}),`,
     )
     expect(toCurl(snippet)).toContain(
-      `  -d '{"password":"'"$PASSWORD"'","${key}":"${key}","icon":"${text}"}'`,
+      `  --data-raw '{"password":"'"$PASSWORD"'","${key}":"${key}","icon":"${text}"}'`,
     )
   })
 })
@@ -269,7 +343,7 @@ describe('control characters of the request in snippets', () => {
     const curl = toCurl(snippet)
     expect(curl).toContain(`  -H 'user-agent: a'$'\\x09''b'`)
     expect(curl).toContain(`  -H 'x-note: ''c'$'\\x09'''"$X_NOTE"`)
-    expect(curl).toContain(`  -d '{"note":"'$'\\x7f''d"}'`)
+    expect(curl).toContain(`  --data-raw '{"note":"'$'\\x7f''d"}'`)
     expect(toFetch(snippet)).toContain(
       'body: JSON.stringify({"note":"\\x7fd"}),',
     )
@@ -277,7 +351,7 @@ describe('control characters of the request in snippets', () => {
 
   it('leaves the line breaks and the indentation of a typed body', () => {
     const body = '{\n\t"note": {\n\t\t"a": 1\n\t}\n}'
-    expect(toCurl({ ...snippet, body })).toContain(`  -d '${body}'`)
+    expect(toCurl({ ...snippet, body })).toContain(`  --data-raw '${body}'`)
   })
 })
 
@@ -298,7 +372,7 @@ describe('snippets of a route and a text', () => {
     )
     expect(curl).toContain('# CARD_NUMBER_2: body field cardNumber, masked')
     expect(curl).toContain(
-      `  -d '{"note":"paid with '"$CARD_NUMBER"' thanks","cardNumber":"'"$CARD_NUMBER_2"'"}'`,
+      `  --data-raw '{"note":"paid with '"$CARD_NUMBER"' thanks","cardNumber":"'"$CARD_NUMBER_2"'"}'`,
     )
     expect(toFetch(snippet)).toContain(
       'body: `{"note":"paid with ${CARD_NUMBER} thanks","cardNumber":"${CARD_NUMBER_2}"}`,',
@@ -332,16 +406,79 @@ describe('snippets of a route and a text', () => {
       ),
     )
     expect(seen).toContain("  -H 'content-type: application/json'")
-    expect(seen).toContain(`  -d '{"customerId":"C-1"}'`)
+    expect(seen).toContain(`  --data-raw '{"customerId":"C-1"}'`)
+  })
+
+  it('writes the path value of the last call as it was requested, encoded once', () => {
+    const curl = toCurl(
+      routeSnippetRequest(
+        {
+          method: 'GET',
+          path: '/api/orders/:id',
+          requiresAuth: false,
+          contract: {
+            exampleBody: null,
+            examplePath: { id: 'commande-%C3%A9%2F1' },
+          },
+        },
+        'http://127.0.0.1:5011',
+        false,
+      ),
+    )
+    expect(curl).toBe(
+      "curl -X GET 'http://127.0.0.1:5011/api/orders/commande-%C3%A9%2F1'",
+    )
+  })
+
+  it('fills a parameter that is a part of a segment, or several of them', () => {
+    const curlOf = (path: string, pathParams: Record<string, string>) =>
+      toCurl({ method: 'GET', origin: 'https://a.test', path, pathParams })
+    expect(curlOf('/files/::rest', { rest: 'a/b.txt' })).toContain(
+      'https://a.test/files/a/b.txt',
+    )
+    expect(curlOf('/files/:name.pdf', { name: 'may' })).toContain(
+      'https://a.test/files/may.pdf',
+    )
+    expect(curlOf('/files/::rest', {})).toContain('https://a.test/files/$REST')
+  })
+
+  it('leaves a colon in the path of a captured request as it was sent', () => {
+    expect(
+      toCurl({ method: 'GET', origin: 'https://a.test', path: '/jobs/7:run' }),
+    ).toContain('https://a.test/jobs/7:run')
   })
 
   it('fills path params and leaves the empty ones visible', () => {
     expect(fillPath('/api/orders/:id/lines/:line', { id: 'A 1' })).toBe(
       '/api/orders/A%201/lines/:line',
     )
+    expect(fillPath('/files/::rest', { rest: 'a b/c.txt' })).toBe(
+      '/files/a%20b/c.txt',
+    )
+    expect(fillPath('/files/:name.pdf', { name: 'may/june' })).toBe(
+      '/files/may%2Fjune.pdf',
+    )
     expect(withQuery('/api/orders', { page: '2', empty: '' })).toBe(
       '/api/orders?page=2',
     )
+  })
+})
+
+describe('copyText', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('says it failed on a page served over HTTP, which has no clipboard', async () => {
+    vi.stubGlobal('navigator', {})
+    expect(await copyText('curl')).toBe(false)
+  })
+
+  it('says whether the browser took the text', async () => {
+    const writeText = vi.fn().mockResolvedValueOnce(undefined)
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+    expect(await copyText('curl')).toBe(true)
+    expect(writeText).toHaveBeenCalledWith('curl')
+    writeText.mockRejectedValueOnce(new Error('denied'))
+    expect(await copyText('curl')).toBe(false)
   })
 })
 

@@ -9,6 +9,7 @@ import {
   STATUS_CLASS_RANGES,
 } from "@/db/models/request_log.status";
 import { normalizeRoutePath } from "@/db/tables/routes_statistics.table";
+import { logBackgroundFailure } from "@/services/background";
 import { onRequestCaptured } from "@/services/request-log/captured";
 import { scopeRouteKey } from "@/services/scope";
 import { MS_PER_MINUTE } from "@/types";
@@ -28,7 +29,7 @@ import { activeScopeKeys } from "./scope";
 interface RequestCapturedConfig {
   statusClasses?: RequestLogStatusClass[];
   statusMin?: number;
-  statusMax?: number;
+  statusMax?: number | null;
   methods?: string[];
   routes?: string[];
   pathPrefix?: string;
@@ -96,7 +97,7 @@ export function captureFilter(
   ];
   const { statusMin, statusMax, minResponseTimeMs, pathPrefix } = config;
   if (statusMin !== undefined) tests.push((row) => row.statusCode >= statusMin);
-  if (statusMax !== undefined) tests.push((row) => row.statusCode <= statusMax);
+  if (statusMax) tests.push((row) => row.statusCode <= statusMax);
   if (config.methods?.length) {
     const methods = new Set(
       config.methods.map((method) => method.toUpperCase()),
@@ -270,11 +271,12 @@ export function requestCapturedTriggerOf(
     async activate(config, emit) {
       let keys: Set<string> | null | undefined;
       let stopped = false;
+      const matches = captureFilter(config, () => keys);
       const refresh = async () => {
         try {
           keys = await readScope();
         } catch (err) {
-          Logging.Error(
+          logBackgroundFailure(
             "[dms-api] request-captured scope refresh failed:",
             err,
           );
@@ -285,7 +287,6 @@ export function requestCapturedTriggerOf(
       const timer = scoped
         ? setInterval(() => void refresh(), SCOPE_REFRESH_MS)
         : undefined;
-      const matches = captureFilter(config, () => keys);
       const cap = minuteCap(config.maxPerMinute ?? DEFAULT_MAX_PER_MINUTE);
       const unsubscribe = onRequestCaptured((row) => {
         if (stopped || !matches(row)) return;

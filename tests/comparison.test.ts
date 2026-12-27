@@ -3,6 +3,7 @@ import type {
   RequestLogFilters,
   RequestLogSample,
 } from "@/db/models/request_log.model";
+import { isString } from "@/guards";
 import { clearAggregateCache } from "@/services/aggregate-cache";
 import {
   alignComparison,
@@ -28,6 +29,7 @@ import {
   type WindowComparison,
 } from "@/services/window";
 import { MS_PER_DAY, MS_PER_HOUR } from "@/types";
+import { localeMessages } from "./helpers/package";
 
 /** The logs table, in memory: what the traffic and the errors read. */
 class FakeLogs {
@@ -240,6 +242,17 @@ describe("Overview comparisons", () => {
     expect(line?.data.filter((point) => point.y === 0)).toHaveLength(24);
   });
 
+  it("compares the error share with nothing when nobody called the period before", async () => {
+    logs = new FakeLogs(
+      logs.rows.filter(({ timestamp }) => +timestamp >= +now - MS_PER_DAY),
+    );
+    const window = windowFor("previous-period");
+    const chart = await getErrorShareChart(fakeModels(), window, null);
+    expect(chart.value).toBe(25);
+    expect(chart).not.toHaveProperty("previousValue");
+    expect(chart).not.toHaveProperty("delta");
+  });
+
   it("drops the series, the delta and the vs figure without a comparison", async () => {
     for (const window of [windowFor("none"), unkeptWindow()]) {
       for (const chart of [
@@ -305,6 +318,68 @@ describe("Overview comparisons", () => {
     expect(plain.items[0]?.description).toMatchObject({
       key: "api.overview.slowest.detail",
     });
+  });
+});
+
+it("lists no path without a measured call among the slowest routes", async () => {
+  const [call] = logs.rows;
+  const stray = {
+    ...call,
+    uri: "/.env",
+    statusCode: 404,
+    responseTimeMs: null,
+  };
+  logs = new FakeLogs([call, stray]);
+  const { items } = await getSlowestRoutes(
+    fakeModels(),
+    windowFor("none"),
+    null,
+  );
+  expect(items.map(({ route }) => route)).toEqual(["GET /a"]);
+});
+
+describe("a redirect", () => {
+  it.each(["en-GB", "fr-FR"])(
+    "is counted in a class whose %s name says 3xx",
+    async (locale) => {
+      const [call] = logs.rows;
+      logs = new FakeLogs([{ ...call, statusCode: 302 }]);
+      const window = windowFor("none");
+      const messages = localeMessages(`api-${locale}.json`);
+      const { items } = await getStatusClasses(fakeModels(), window, null);
+      const { series } = await getTrafficChart(fakeModels(), window, null);
+      const names = [
+        ...items.filter(({ value }) => value === 1).map(({ title }) => title),
+        ...series
+          .filter(({ data }) => data.some(({ y }) => y === 1))
+          .map(({ name }) => name),
+      ].filter(isString);
+      expect(names.map((name) => messages.get(name.slice(1)))).toEqual([
+        "2xx–3xx",
+        "2xx–3xx",
+      ]);
+    },
+  );
+});
+
+describe("a route answering within half a millisecond the period before", () => {
+  it("is compared with its calls then, not said to have had none", async () => {
+    logs = new FakeLogs(
+      logs.rows.map((row) => ({
+        ...row,
+        responseTimeMs: (row.responseTimeMs ?? 0) / 100,
+      })),
+    );
+    const window = windowFor("previous-period");
+    const { items } = await getSlowestRoutes(fakeModels(), window, null);
+    const route = { method: "GET", path: "/a" };
+    const traffic = await loadRouteTraffic(fakeModels(), route, window);
+    const [, latency, , max] = routeSummary(traffic, 1000).items;
+    for (const text of [items[0]?.description, latency?.detail, max?.detail]) {
+      expect.soft(text).toMatchObject({
+        params: { versus: { key: "api.compare.versus.previous_period" } },
+      });
+    }
   });
 });
 

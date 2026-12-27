@@ -29,7 +29,7 @@ export function pickHeaders(
   dropped?: string[],
 ) {
   const out: Record<string, string> = {};
-  const allow = new Set(allowList.map((h) => h.toLowerCase()));
+  const allow = new Set(allowList.map((h) => h.trim().toLowerCase()));
   for (const [name, value] of Object.entries(headers)) {
     if (!allow.has(name.toLowerCase())) continue;
     if (value === undefined) continue;

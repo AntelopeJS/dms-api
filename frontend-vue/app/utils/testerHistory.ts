@@ -9,7 +9,7 @@ import {
   isStringList,
   isStringRecord,
 } from './guards'
-import { startsWithRequestBody } from './http'
+import { decodedValue, startsWithRequestBody } from './http'
 import { isSecretName } from './secretNames'
 import { maskJson, maskPath, maskRecord, maskRows } from './testerMasks'
 import {
@@ -17,7 +17,6 @@ import {
   type BodyMode,
   BODY_MODES,
   type CapturedSummary,
-  decodedValue,
   type KeyValue,
   TESTER_ERROR_CODES,
   type TesterResult,
@@ -401,7 +400,7 @@ export function saveHistory(route: string, entries: HistoryEntry[]): void {
     const cut = body.length > STORED_BODY_MAX
     return {
       ...entry,
-      path: maskPath(entry.path, request.pathValues),
+      path: maskPath(route, entry.path, request.pathValues),
       request: {
         ...request,
         headers: splitSecrets(request.headers).kept,

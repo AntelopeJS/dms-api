@@ -17,7 +17,6 @@ export function useTesterConfirm(state: TesterState) {
     redactedCount,
     t,
     confirm,
-    session,
   } = state
 
   async function confirmSend(ref: string): Promise<boolean> {
@@ -47,27 +46,22 @@ export function useTesterConfirm(state: TesterState) {
       sentBody.value !== undefined
     if (truncated) reasons.push(t('api.tester.confirm.truncated'))
     if (reasons.length === 0) return true
-    session.confirming = true
-    try {
-      const confirmed = await confirm({
-        title: isDelete.value
-          ? t('api.tester.confirm.delete_title')
-          : firstWrite
-            ? t('api.tester.confirm.write_title')
-            : redactedCount.value
-              ? t('api.tester.confirm.redacted_title')
-              : t('api.tester.confirm.truncated_title'),
-        description: reasons.join(' '),
-        color: isDelete.value ? 'error' : 'warning',
-        confirmLabel: t('api.tester.send'),
-        confirmIcon: 'i-ph-paper-plane-tilt',
-        initialFocus: 'cancel',
-      })
-      if (confirmed && firstWrite) rememberConfirmedWrite(ref)
-      return confirmed
-    } finally {
-      session.confirming = false
-    }
+    const confirmed = await confirm({
+      title: isDelete.value
+        ? t('api.tester.confirm.delete_title')
+        : firstWrite
+          ? t('api.tester.confirm.write_title')
+          : redactedCount.value
+            ? t('api.tester.confirm.redacted_title')
+            : t('api.tester.confirm.truncated_title'),
+      description: reasons.join(' '),
+      color: isDelete.value ? 'error' : 'warning',
+      confirmLabel: t('api.tester.send'),
+      confirmIcon: 'i-ph-paper-plane-tilt',
+      initialFocus: 'cancel',
+    })
+    if (confirmed && firstWrite) rememberConfirmedWrite(ref)
+    return confirmed
   }
   return { confirmSend }
 }

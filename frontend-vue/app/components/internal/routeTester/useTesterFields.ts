@@ -43,7 +43,7 @@ export function useTesterFields() {
   const session: TesterSession = {
     activeRef: null,
     inFlight: null,
-    confirming: false,
+    preparing: false,
     unmounted: false,
   }
   const filledRef = ref<string | null>(null)

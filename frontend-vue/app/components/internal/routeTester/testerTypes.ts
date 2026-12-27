@@ -21,7 +21,7 @@ export type ReadJson = <R>(url: string) => Promise<R>
 export interface TesterSession {
   activeRef: string | null
   inFlight: { controller: AbortController; ref: string } | null
-  confirming: boolean
+  preparing: boolean
   unmounted: boolean
 }
 

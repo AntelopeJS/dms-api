@@ -1,5 +1,6 @@
 import { Logging } from "@antelopejs/interface-core/logging";
 import { afterEach, expect, it, vi } from "vitest";
+import { requestCapturedTriggerOf } from "@/automation/request-captured";
 import { stop } from "@/index";
 import { startBackgroundWork } from "@/services/background";
 import { backdateRoutes, type RoutesStore } from "@/services/routes-sync";
@@ -33,5 +34,21 @@ it("logs why background work failed, but not what a stop cut", async () => {
 
   startBackgroundWork();
   await dateRoutesWhile(() => {});
+  expect(logged).toHaveBeenCalledOnce();
+});
+
+it("logs no failure for the scope read of a trigger that a stop cut", async () => {
+  const logged = vi.spyOn(Logging, "Error").mockImplementation(() => {});
+  const trigger = requestCapturedTriggerOf(() =>
+    Promise.reject(new Error("the database is gone")),
+  );
+  const arm = async () =>
+    trigger.deactivate(await trigger.activate({}, () => {}));
+  await stop();
+  await arm();
+  expect(logged).not.toHaveBeenCalled();
+
+  startBackgroundWork();
+  await arm();
   expect(logged).toHaveBeenCalledOnce();
 });

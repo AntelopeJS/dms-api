@@ -105,12 +105,12 @@ describe("getActivity", () => {
     const link = new URL(closed?.to ?? "", "http://console");
     expect(
       link.searchParams.get("since"),
-      "Whole minutes from the first 5xx to the last, the route's 5xx only: a linked filter, the page's period left as the user chose it.",
+      "Whole minutes from the first 5xx to the last, the route's 5xx only: a linked filter, on all time so the page's period cannot hide the incident.",
     ).toBe(new Date(NOW - 131 * MS_PER_MINUTE).toISOString());
     expect(link.searchParams.get("until")).toBe(
       new Date(NOW - 129 * MS_PER_MINUTE).toISOString(),
     );
-    expect(link.searchParams.get("api.period")).toBeNull();
+    expect(link.searchParams.get("api.period")).toBe("all");
     expect(link.searchParams.get("route")).toBe("POST /hook");
     expect(link.searchParams.get("requests.tab")).toBe("5xx");
     expect(closed?.params).toMatchObject({

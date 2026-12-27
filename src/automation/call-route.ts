@@ -106,7 +106,7 @@ export function callRouteActionOf(
           type: "integer",
           default: ROUTE_CALL_LIMITS.defaultTimeoutMs,
           minimum: 100,
-          maximum: 30_000,
+          maximum: ROUTE_CALL_LIMITS.maxTimeoutMs,
         },
         includeBody: {
           type: "boolean",

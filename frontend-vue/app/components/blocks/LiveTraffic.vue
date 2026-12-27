@@ -6,6 +6,7 @@ import {
   axisTicks,
   barTimeFormat,
   bucketLabel,
+  failuresAfter,
   liveStatus,
   minuteBars,
   peakBar,
@@ -79,16 +80,11 @@ onMounted(() => (mounted.value = true))
 const isLive = computed(() => !mounted.value || live.isLive.value)
 const failures = ref(0)
 
-async function poll() {
-  await refresh()
-  failures.value = error.value ? failures.value + 1 : 0
-}
-
 const followsNow = computed(() => !data.value || data.value.live)
 
 usePageLiveRefresh(
   () => {
-    if (followsNow.value) void poll()
+    if (followsNow.value) void refresh()
   },
   {
     realtimeTopic: props.realtimeTopic,
@@ -97,7 +93,7 @@ usePageLiveRefresh(
 )
 
 watch(pending, (loading) => {
-  if (!loading && error.value && failures.value === 0) failures.value = 1
+  if (!loading) failures.value = failuresAfter(failures.value, !!error.value)
 })
 
 const status = computed(() =>
@@ -163,15 +159,14 @@ const title = computed(() =>
 const kept = computed(() => {
   if (!data.value) return ''
   const days = data.value.retentionDays
-  if (props.maxBodyBytes === undefined) return t('api.live.kept_days', { days })
+  if (props.maxBodyBytes === undefined)
+    return t('api.live.kept_days', { days }, days)
   const limit = bodyLimit(props.maxBodyBytes)
-  if (limit.unit === 'none') return t('api.live.kept_no_bodies', { days })
-  return t('api.live.kept', {
-    days,
-    size: t(`api.live.size_${limit.unit}`, {
-      amount: formatNumber(limit.amount),
-    }),
+  if (limit.unit === 'none') return t('api.live.kept_no_bodies', { days }, days)
+  const size = t(`api.live.size_${limit.unit}`, {
+    amount: formatNumber(limit.amount),
   })
+  return t('api.live.kept', { days, size }, days)
 })
 
 const lastData = computed(() =>
@@ -195,7 +190,7 @@ const summary = computed(() => {
   const payload = data.value
   if (!payload || payload.total === 0) return t('api.live.summary_empty')
   const peak = peakBar(chart.value.bars)
-  return t('api.live.summary', {
+  const named = {
     bucket: bucketName.value,
     period: periodName.value,
     total: count(payload.total),
@@ -203,7 +198,8 @@ const summary = computed(() => {
     server: count(payload.serverErrors),
     peak: count(peak?.total ?? 0),
     time: peak ? stretch(peak.start) : '',
-  })
+  }
+  return t('api.live.summary', named, payload.total)
 })
 
 const hovered = ref<number | null>(null)
@@ -299,7 +295,7 @@ const share = (part: number, bar: { heights: Record<string, number> }) => {
           variant="outline"
           icon="i-ph-arrow-clockwise"
           :label="t('api.common.retry')"
-          @click="poll()"
+          @click="refresh()"
         />
         <span
           v-if="status === 'live'"

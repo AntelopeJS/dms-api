@@ -105,7 +105,7 @@ function barsOver(range: DrawnRange, bucketMs: number): DrawnBars {
   const last = barOf(live ? to : Math.max(to - 1, from), bucketMs);
   const count = live
     ? Math.ceil((to - from) / bucketMs)
-    : Math.floor((last - barOf(from, bucketMs)) / bucketMs) + 1;
+    : Math.ceil((last - from) / bucketMs) + 1;
   return { last, count: Math.max(count, 1) };
 }
 

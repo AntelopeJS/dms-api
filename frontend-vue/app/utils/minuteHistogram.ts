@@ -151,3 +151,8 @@ export function liveStatus(
   if (!live) return 'paused'
   return failures > 0 ? 'reconnecting' : 'live'
 }
+
+/** The failed reads in a row, once one more read ended, whatever asked for it. */
+export function failuresAfter(failures: number, failed: boolean): number {
+  return failed ? failures + 1 : 0
+}

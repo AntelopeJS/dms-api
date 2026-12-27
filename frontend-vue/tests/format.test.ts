@@ -11,6 +11,7 @@ import {
   formatPercent,
   formatRelativeDay,
   formatThreshold,
+  prettyBody,
   spanPart,
   unbreakable,
 } from '../app/utils/format'
@@ -159,6 +160,26 @@ describe('formatThreshold', () => {
     expect(formatThreshold(1500, 'en-GB')).toBe('1.5 s')
     expect(formatThreshold(2000, 'en-GB')).toBe('2 s')
     expect(plain(formatThreshold(1500, 'fr-FR'))).toBe('1,5 s')
+  })
+})
+
+describe('prettyBody', () => {
+  it('keeps the digits of a number past 2^53', () => {
+    expect(prettyBody('{"id":1234567890123456789,"rate":1.0}').text).toBe(
+      '{\n  "id": 1234567890123456789,\n  "rate": 1.0\n}',
+    )
+  })
+
+  it.each([
+    '{"a":[1,{"b":[]},{}],"c":"x, {\\"y\\": [1]} \\\\","d":null,"e":-1.5e-7}',
+    ' [ ] ',
+    '"text: a, b"',
+    '{\n\t"a" : [ true , false ]\n}',
+  ])('indents %s as JSON.stringify does', (text) => {
+    expect(prettyBody(text)).toEqual({
+      text: JSON.stringify(JSON.parse(text), null, 2),
+      json: true,
+    })
   })
 })
 

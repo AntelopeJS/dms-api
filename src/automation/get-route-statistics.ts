@@ -16,6 +16,7 @@ import {
   type TrafficBucket,
 } from "@/services/traffic";
 import {
+  isWindowPreset,
   resolveWindow,
   type TimeWindow,
   type WindowPreset,
@@ -23,6 +24,7 @@ import {
 import { fieldHint, nodeText, titledProperties } from "./i18n";
 import {
   DATE_TIME,
+  dateInput,
   nullable,
   objectSchema,
   PERIOD_INPUT,
@@ -74,12 +76,15 @@ function rounded(value: number | null): number | null {
   return value === null ? null : Math.round(value * 100) / 100;
 }
 
-/** The window a read input names, clamped to what is still stored. */
+/**
+ * The window a read input names, clamped to what is still stored: `since`,
+ * else the length of the period, up to `until` (now by default).
+ */
 export function inputWindow(
   input: {
     period?: WindowPreset;
-    since?: string;
-    until?: string;
+    since?: string | null;
+    until?: string | null;
     compare?: boolean;
   },
   fallback: WindowPreset,
@@ -87,10 +92,12 @@ export function inputWindow(
 ): TimeWindow {
   const comparison = input.compare === false ? "none" : "previous-period";
   return resolveWindow(
-    input.since
-      ? { from: input.since, to: input.until, comparison }
-      : { preset: input.period ?? fallback, comparison },
-    fallback,
+    {
+      from: dateInput("since", input.since)?.toISOString(),
+      to: dateInput("until", input.until)?.toISOString(),
+      comparison,
+    },
+    isWindowPreset(input.period) ? input.period : fallback,
     now,
   );
 }

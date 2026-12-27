@@ -14,8 +14,9 @@ import { issueSourceToken } from "./tester-source";
 /** What `api.call-route` asks for. */
 export interface RouteCallInput {
   route: string;
-  pathParams?: Record<string, string>;
-  query?: Record<string, string | string[]>;
+  /** A null value, wired from an empty output, counts as missing. */
+  pathParams?: Record<string, string | null> | null;
+  query?: Record<string, string | string[] | null> | null;
   body?: JsonBody;
   credential?: string | null;
   timeoutMs?: number;
@@ -50,9 +51,12 @@ export const ROUTE_CALL_LIMITS = {
   responseChars: 16_384,
   errorChars: 300,
   defaultTimeoutMs: 10_000,
+  maxTimeoutMs: 30_000,
 } as const;
 
 const BODYLESS_METHODS = new Set(["GET", "HEAD"]);
+/** The method of a route registered for every one. */
+const ANY_METHOD = "ANY";
 const DOT_SEGMENTS = new Set([".", ".."]);
 const HEADER_NAME = /^[A-Za-z0-9!#$%&'*+.^_`|~-]+$/;
 
@@ -69,7 +73,8 @@ function registeredOwners() {
     }));
 }
 
-const SIMPLE_PARAMETER = /^:[A-Za-z0-9_$-]+$/;
+/** A segment the router reads whole as one parameter: it ends a name at `_`, `$` and `-`. */
+const SIMPLE_PARAMETER = /^:[A-Za-z0-9]+$/;
 
 function refuseInternal(method: string, path: string): never {
   fail(
@@ -78,15 +83,22 @@ function refuseInternal(method: string, path: string): never {
 }
 
 /**
- * The registered handler a ref names, when a procedure may call it: not the
- * console's endpoints, not one the DMS registers, not a page layout, not the
- * automation API. Anything else fails
- * the step. The filled path is checked again by {@link prepareRouteCall}.
+ * The registered handler a ref names, one registered for every method
+ * included, when a procedure may call it: not the console's endpoints, not
+ * one the DMS registers, not a page layout, not the automation API. Anything
+ * else fails the step. The filled path is checked again by
+ * {@link prepareRouteCall}.
  */
 export function callableRoute(ref: string) {
   const parsed = parseRouteRef(ref);
   if (!parsed) fail(`"${ref}" is not a METHOD /path route`);
-  const found = findRouteHandler(ref);
+  if (parsed.method === ANY_METHOD) {
+    fail(
+      `"${ref}" answers every method: name the one to call, as in GET ${parsed.path}`,
+    );
+  }
+  const found =
+    findRouteHandler(ref) ?? findRouteHandler(`${ANY_METHOD} ${parsed.path}`);
   if (!found)
     fail(`No registered route answers ${parsed.method} ${parsed.path}`);
   const { handler } = found;
@@ -109,7 +121,7 @@ export function callableRoute(ref: string) {
  */
 export function fillPath(
   path: string,
-  params: Record<string, string> = {},
+  params?: RouteCallInput["pathParams"],
 ): string {
   return path
     .split("/")
@@ -121,8 +133,9 @@ export function fillPath(
         );
       }
       const name = segment.slice(1);
-      const value = Object.hasOwn(params, name) ? params[name] : undefined;
-      if (value === undefined || value === "") {
+      const value =
+        params && Object.hasOwn(params, name) ? params[name] : undefined;
+      if (value === undefined || value === null || value === "") {
         fail(`pathParams.${name} is required by the route`);
       }
       if (DOT_SEGMENTS.has(value)) {
@@ -133,10 +146,10 @@ export function fillPath(
     .join("/");
 }
 
-function queryString(query: RouteCallInput["query"] = {}): string {
+function queryString(query: RouteCallInput["query"]): string {
   const search = new URLSearchParams();
-  for (const [name, value] of Object.entries(query)) {
-    for (const each of Array.isArray(value) ? value : [value]) {
+  for (const [name, value] of Object.entries(query ?? {})) {
+    for (const each of [value ?? []].flat()) {
       search.append(name, each);
     }
   }
@@ -216,7 +229,10 @@ export async function prepareRouteCall(
     url,
     headers,
     body,
-    timeoutMs: input.timeoutMs ?? ROUTE_CALL_LIMITS.defaultTimeoutMs,
+    timeoutMs: Math.min(
+      input.timeoutMs ?? ROUTE_CALL_LIMITS.defaultTimeoutMs,
+      ROUTE_CALL_LIMITS.maxTimeoutMs,
+    ),
     requestId,
     logsPath: logsLink({ requestId }),
   };

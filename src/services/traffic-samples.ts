@@ -6,7 +6,12 @@ import type {
 import { LATE_LOG_MS, MS_PER_DAY, MS_PER_HOUR, MS_PER_MINUTE } from "@/types";
 import { aggregateMemo } from "./aggregate-cache";
 import { scopeRouteKey } from "./scope";
-import { CACHE_QUANTUM_MS, pinnedNow, type TimeRange } from "./window";
+import {
+  CACHE_QUANTUM_MS,
+  isPresetSpan,
+  pinnedNow,
+  type TimeRange,
+} from "./window";
 
 /**
  * The logged requests the traffic aggregates are built from: one scan of the
@@ -259,8 +264,9 @@ export async function samplesIn(
 }
 
 /**
- * The rows of `range` answered with at least `minStatus`; a rolling range
- * (ending now) extends the last scan of the same length.
+ * The rows of `range` answered with at least `minStatus`; a rolling preset
+ * (ending now) extends the last scan of the same length. A range of any other
+ * length is not kept: one from a fixed start has a new length on every read.
  */
 async function scanErrors(
   model: SampleSource,
@@ -269,9 +275,10 @@ async function scanErrors(
 ): Promise<SampleChunk[]> {
   const filters = { statusMin: minStatus };
   const to = range.to.getTime();
-  if (to < pinnedNow().getTime() - CACHE_QUANTUM_MS)
-    return scanSamples(model, range, filters);
-  const key = `errors:${minStatus}:${to - range.from.getTime()}`;
+  const span = to - range.from.getTime();
+  const isPast = to < pinnedNow().getTime() - CACHE_QUANTUM_MS;
+  if (isPast || !isPresetSpan(span)) return scanSamples(model, range, filters);
+  const key = `errors:${minStatus}:${span}`;
   return scanRolling(key, model, range, filters);
 }
 

@@ -7,8 +7,10 @@ import {
   shallowRef,
   watch,
 } from 'vue'
+import { isString } from '../../utils/guards'
 import {
   createRetentionGuard,
+  impactReading,
   isLowered,
   type RetentionChange,
   type RetentionImpact,
@@ -92,18 +94,20 @@ const impactRead = useApiData<RetentionImpact>(() =>
     : impactUrlOf(props.id, impactDays.value),
 )
 const impact = computed(() =>
-  lowered.value &&
-  impactDays.value === model.value &&
-  !impactRead.placeholder.value
-    ? impactRead.data.value
-    : null,
+  lowered.value && impactDays.value === model.value
+    ? impactReading({
+        data: impactRead.data.value,
+        placeholder: impactRead.placeholder.value,
+        failed: !!impactRead.error.value && !impactRead.pending.value,
+      })
+    : 'pending',
 )
 
 const impactText = computed(() => {
   const days = model.value
   if (!isLowered(days, props.initialValue)) return ''
   const value = impact.value
-  if (!value) return t('api.settings.retention.impact_pending')
+  if (isString(value)) return t(`api.settings.retention.impact_${value}`)
   if (value.requests === 0)
     return t(
       'api.settings.retention.impact_none',

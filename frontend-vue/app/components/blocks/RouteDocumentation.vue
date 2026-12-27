@@ -153,7 +153,7 @@ const latency = computed(() => {
 const exampleResponse = computed(() => route.value?.contract.exampleResponse)
 
 function openTester() {
-  void router.push({ query: { ...currentRoute.query, tab: '2' } })
+  void router.push({ query: { ...currentRoute.query, tab: 'tester' } })
 }
 
 function exampleOf(value: string | number | boolean | null | undefined) {

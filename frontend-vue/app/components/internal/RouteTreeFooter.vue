@@ -21,11 +21,15 @@ const { t } = useI18n()
   >
     <span class="min-w-0">
       {{
-        t(flatMode ? 'api.routes.tree.footer_flat' : 'api.routes.tree.footer', {
-          shown: formatCount(visible.length, locale),
-          total: formatCount(routes.length, locale),
-          folders: folders.length,
-        })
+        t(
+          flatMode ? 'api.routes.tree.footer_flat' : 'api.routes.tree.footer',
+          {
+            shown: formatCount(visible.length, locale),
+            total: formatCount(routes.length, locale),
+            folders: folders.length,
+          },
+          folders.length,
+        )
       }}
     </span>
     <span class="grow" />

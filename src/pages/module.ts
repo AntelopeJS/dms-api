@@ -101,10 +101,10 @@ function stateReadout(
   if (health.calls.value === 0) {
     return { tone: "info", text: "$api.module.readout.idle" };
   }
-  if (health.failingRoutes > 0) {
+  if (health.verdict === "down" || health.failingRoutes > 0) {
     return { tone: "error", text: "$api.module.readout.failing" };
   }
-  if (health.routes.needingAttention > 0) {
+  if (health.verdict === "degraded" || health.routes.needingAttention > 0) {
     return { tone: "warning", text: "$api.module.readout.attention" };
   }
   return { tone: "success", text: "$api.module.readout.healthy" };

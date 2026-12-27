@@ -274,7 +274,7 @@ describe("healthOutput", () => {
       routesNeedingAttention: 3,
       scope: "own",
       logsPath:
-        "/modules/api/logs?since=2026-11-20T09%3A40%3A00.000Z&requests.tab=5xx",
+        "/modules/api/logs?since=2026-11-20T09%3A40%3A00.000Z&api.period=all&requests.tab=5xx",
       checkedAt: "2026-11-20T10:00:03.000Z",
     });
   });
@@ -416,6 +416,17 @@ describe("the query of api.query-request-logs", () => {
       since: new Date("2026-11-20T00:00:00Z"),
       limit: 50,
     });
+  });
+
+  it("leaves out a date or a status wired from an empty output, and a cleared date", () => {
+    expect(
+      requestLogFilters({
+        since: "",
+        until: null,
+        statusMin: null,
+        statusMax: null,
+      }),
+    ).toEqual({ limit: 50 });
   });
 
   it("fails on a malformed route ref or date", () => {

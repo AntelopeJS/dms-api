@@ -149,7 +149,7 @@ function floorMinute(at: number): Date {
 /**
  * The incident's 5xx in the logs: its route, over whole minutes from its
  * first 5xx to its last (the next 5xx of the route is at least
- * {@link INCIDENT_GAP_MS} away), the period of the page.
+ * {@link INCIDENT_GAP_MS} away), whatever period the logs were last left on.
  */
 function incidentLink(incident: Incident): string {
   return logsLink({

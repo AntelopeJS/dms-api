@@ -49,6 +49,9 @@ describe("filtersFromQuery", () => {
     expect(
       filtersFromQuery({ filter_route: "is:POST /webhooks/stripe" }),
     ).toMatchObject({ routeMethod: "POST", uri: "/webhooks/stripe" });
+    expect(
+      filtersFromQuery({ filter_route: "is:GET /api/points/:lat,:lng" }).uri,
+    ).toBe("/api/points/:lat,:lng");
   });
 
   it("names the same route with or without its trailing slash", () => {
