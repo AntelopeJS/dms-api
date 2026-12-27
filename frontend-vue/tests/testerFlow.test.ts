@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadHistory } from '../app/utils/testerHistory'
-import { answered, settle, testerBench } from './helpers/tester'
+import {
+  answered,
+  routeDetail,
+  settle,
+  sourceToken,
+  testerBench,
+} from './helpers/tester'
 
 let bench: ReturnType<typeof testerBench>
 
@@ -41,5 +47,51 @@ describe('a call without an answer of the API', () => {
     expect(tester.result.value).toBeNull()
     expect(loadHistory('POST /api/orders')).toEqual([])
     expect(bench.presentError).toHaveBeenCalledOnce()
+  })
+})
+
+describe('a call that waits for its source token', () => {
+  function heldTokens() {
+    const grants: Array<() => void> = []
+    bench.askToken.mockImplementation(
+      () => new Promise((resolve) => grants.push(() => resolve(sourceToken()))),
+    )
+    return grants
+  }
+
+  it('leaves once, however often Send is pressed meanwhile', async () => {
+    const grants = heldTokens()
+    const { tester } = bench.mount()
+    void tester.send()
+    await settle()
+    void tester.send()
+    await settle()
+    grants[0]?.()
+    await settle()
+    await bench.answer(0, answered('ok'))
+    grants[1]?.()
+    await settle()
+    expect(bench.sent).toHaveLength(1)
+    void tester.send()
+    await settle()
+    expect(bench.sent).toHaveLength(2)
+  })
+
+  it('leaves as it was confirmed, whatever was typed since', async () => {
+    bench.route.value = routeDetail('DELETE', '/api/orders/:id')
+    const grants = heldTokens()
+    const { tester } = bench.mount()
+    tester.pathValues.id = '1'
+    tester.headers.push(tester.row('x-env', 'qa'))
+    await settle()
+    void tester.send()
+    await settle()
+    tester.pathValues.id = '2'
+    tester.headers.splice(0)
+    grants[0]?.()
+    await settle()
+    expect(bench.sent).toMatchObject([
+      { path: '/api/orders/1', headers: { 'x-env': 'qa' } },
+    ])
   })
 })
