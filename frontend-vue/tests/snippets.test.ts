@@ -220,6 +220,25 @@ describe('variables of a path in snippets', () => {
     )
     expect(toFetch(example)).toContain('fetch(`http://api.test/reset/${TOKEN}`')
   })
+
+  it.each([
+    ['user', 'USER_VALUE'],
+    ['uid', 'UID_VALUE'],
+    ['path', 'PATH_VALUE'],
+    ['id', 'ID'],
+    ['orderId', 'ORDER_ID'],
+  ])(
+    'names the parameter :%s $%s, never a variable the shell already sets',
+    (parameter, variable) => {
+      const path = `/files/:${parameter}`
+      expect(toCurl({ method: 'GET', path, origin: 'http://api.test' })).toBe(
+        [
+          `# ${variable}: value of the path parameter :${parameter}`,
+          `curl -X GET "http://api.test/files/$${variable}"`,
+        ].join('\n'),
+      )
+    },
+  )
 })
 
 describe('text of the request in snippets', () => {

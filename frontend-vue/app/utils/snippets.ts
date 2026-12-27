@@ -5,6 +5,7 @@ import {
   type JsonValue,
 } from './guards'
 import { decodedValue } from './http'
+import { SHELL_VARIABLES } from './shellVariables'
 
 /** The value capture puts in place of a secret. */
 export const REDACTED = '[REDACTED]'
@@ -115,7 +116,7 @@ interface Prepared {
   warnings: string[]
 }
 
-/** `apiKey`, `x-api-key` → `API_KEY`, `X_API_KEY`. */
+/** `apiKey`, `x-api-key` → `API_KEY`, `X_API_KEY`; `user` → `USER_VALUE`. */
 function variableName(raw: string): string {
   const name = raw
     .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
@@ -123,6 +124,7 @@ function variableName(raw: string): string {
     .replace(/^_+|_+$/g, '')
     .toUpperCase()
   if (!name) return 'VALUE'
+  if (SHELL_VARIABLES.has(name)) return `${name}_VALUE`
   return /^\d/.test(name) ? `_${name}` : name
 }
 
