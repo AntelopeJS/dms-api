@@ -1,4 +1,4 @@
-import { prettyBody } from './format'
+import { indentJson, prettyBody } from './format'
 import { acceptsRequestBody, decodedValue } from './http'
 import {
   PROXY_BODY_LIMIT,
@@ -191,7 +191,7 @@ export function jsonProblem(text: string): string | null {
 /** `text` indented, or null when it is not JSON. */
 export function formatJson(text: string): string | null {
   try {
-    return JSON.stringify(JSON.parse(text), null, 2)
+    return indentJson(text)
   } catch {
     return null
   }

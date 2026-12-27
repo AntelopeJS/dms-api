@@ -274,6 +274,9 @@ describe('building the request', () => {
     expect(jsonProblem('{"a":')).toEqual(expect.any(String))
     expect(formatJson('{"a":1}')).toBe('{\n  "a": 1\n}')
     expect(formatJson('{"a":')).toBeNull()
+    expect(formatJson('{"id":1234567890123456789}')).toBe(
+      '{\n  "id": 1234567890123456789\n}',
+    )
   })
 
   it('merges header layers whatever their case, and says who is authenticated', () => {
