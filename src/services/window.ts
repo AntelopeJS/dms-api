@@ -343,12 +343,20 @@ export function bucketOf(
   return date.getTime();
 }
 
+/**
+ * Start of the day after the one starting at `dayStart`. A day starts at 01:00
+ * where the clock skips its midnight, and the next one at midnight again.
+ */
+export function nextDay(dayStart: number): number {
+  const date = new Date(dayStart);
+  date.setDate(date.getDate() + 1);
+  return startOfDay(date.getTime());
+}
+
 function nextBucket(start: number, granularity: WindowGranularity): number {
   if (granularity === "minute") return start + MS_PER_MINUTE;
   if (granularity === "hour") return start + MS_PER_HOUR;
-  const date = new Date(start);
-  date.setDate(date.getDate() + 1);
-  return date.getTime();
+  return nextDay(start);
 }
 
 /**

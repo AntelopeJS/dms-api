@@ -37,6 +37,7 @@ import {
   bucketOf,
   bucketStarts,
   CACHE_QUANTUM_MS,
+  nextDay,
   pinnedNow,
   type TimeRange,
   type WindowGranularity,
@@ -287,12 +288,6 @@ const PAST_DAY_TTL_MS = 6 * 60 * 60 * 1000;
 function startOfDay(timestamp: number): number {
   const date = new Date(timestamp);
   date.setHours(0, 0, 0, 0);
-  return date.getTime();
-}
-
-function nextDay(dayStart: number): number {
-  const date = new Date(dayStart);
-  date.setDate(date.getDate() + 1);
   return date.getTime();
 }
 

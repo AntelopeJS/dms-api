@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { setConfig } from "@/config";
 import {
   bucketOf,
@@ -11,7 +11,10 @@ import { MS_PER_DAY, MS_PER_HOUR, MS_PER_MINUTE } from "@/types";
 const NOW = new Date("2026-10-07T15:00:02.000Z");
 const PINNED = new Date("2026-10-07T15:00:00.000Z");
 
-afterEach(() => setConfig());
+afterEach(() => {
+  setConfig();
+  vi.unstubAllEnvs();
+});
 
 describe("resolveWindow", () => {
   it("rolls a preset back from now, pinned to the cache step", () => {
@@ -225,6 +228,27 @@ describe("buckets", () => {
     expect(starts).toHaveLength(3);
     expect(starts).not.toContain(midnight.getTime());
   });
+
+  it.each([
+    ["Africa/Cairo", "2026-04-28T12:00:00.000Z"],
+    ["America/Santiago", "2026-09-10T15:00:00.000Z"],
+    ["Europe/Paris", "2026-04-02T12:00:00.000Z"],
+  ])(
+    "starts every day of a week as the calls of that day do, across the clock change of %s",
+    (zone, now) => {
+      vi.stubEnv("TZ", zone);
+      const week = resolveWindow(
+        { preset: "last-7-days" },
+        "last-24h",
+        new Date(now),
+      );
+      const starts = bucketStarts(week, "day");
+      const noons = starts.map((_, day) =>
+        new Date(week.from).setHours(12 + 24 * day, 0, 0, 0),
+      );
+      expect(starts).toEqual(noons.map((noon) => bucketOf(noon, "day")));
+    },
+  );
 
   it("files a timestamp under the start of its bucket", () => {
     expect(bucketOf(PINNED.getTime() + 25 * MS_PER_MINUTE, "hour")).toBe(
