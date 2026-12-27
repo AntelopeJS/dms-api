@@ -233,6 +233,15 @@ it("redacts a card number in a path, answered by a route or by none", async () =
   });
 });
 
+it("redacts a card number in the error an answer carries, as in its body", async () => {
+  const body = { error: `Card ${CARD} was declined` };
+  const response = new HTTPResult(402, body, "application/json");
+  expect(await storedFor("/pay", "/pay", {}, response)).toMatchObject({
+    responseBody: '{"error":"Card [REDACTED] was declined"}',
+    error: { message: "Card [REDACTED] was declined" },
+  });
+});
+
 it("stores the client address the DMS resolves, not the one the client claims", async () => {
   const claimed = "198.51.100.7, 203.0.113.9";
   serveClientIp(({ forwardedFor }) =>

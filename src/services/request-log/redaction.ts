@@ -313,9 +313,9 @@ export function redactHeaderValue(value: string): string {
   return redactWith((redactor) => redactor.links(value)).value;
 }
 
-/** `path` without the card numbers in it. */
-export function redactPath(path: string): string {
-  return redactWith((redactor) => redactor.text(path)).value;
+/** `text` without the card numbers in it. */
+export function redactCards(text: string): string {
+  return redactWith((redactor) => redactor.text(text)).value;
 }
 
 /** A body as stored, or why it is not. */

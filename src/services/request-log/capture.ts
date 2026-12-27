@@ -35,7 +35,7 @@ import {
   withoutMembersErasedSince,
 } from "./erasure";
 import { mapPathParams } from "./path-params";
-import { redactPath, redactSearchParams } from "./redaction";
+import { redactCards, redactSearchParams } from "./redaction";
 import {
   type CapturedBody,
   captureBody,
@@ -302,6 +302,14 @@ export function describeThrown(err: RequestContext["error"]): RequestLogError {
   }
 }
 
+/** An error may quote what the request or the answer held: its card numbers go. */
+function withoutCards({ message, stack }: RequestLogError): RequestLogError {
+  return {
+    message: redactCards(String(message)),
+    ...(isString(stack) && { stack: redactCards(stack) }),
+  };
+}
+
 /**
  * The route and the day the statistics count a request on: none without a
  * matched route, which would add a route per mistyped path, nor for the
@@ -334,7 +342,9 @@ function countedOn(
 function assembleLogRecord(input: LogInputs) {
   const { context, route, request, response } = input;
   const headers = context.rawRequest.headers;
-  const thrown = context.error ? describeThrown(context.error) : undefined;
+  const error = context.error
+    ? describeThrown(context.error)
+    : responseError(input.statusCode, context.response);
   const timestamp = new Date();
   const stored = storedRoute(route);
   return {
@@ -345,7 +355,7 @@ function assembleLogRecord(input: LogInputs) {
     rawPath: stored.rawPath,
     statusCode: input.statusCode,
     responseTimeMs: input.responseTimeMs,
-    error: thrown ?? responseError(input.statusCode, context.response),
+    error: error && withoutCards(error),
     routeId: route.matched?.id,
     routeMethod: route.routeMethod,
     source: input.mark?.source,
@@ -381,7 +391,7 @@ function assembleLogRecord(input: LogInputs) {
  */
 function storedRoute({ matched, uri, rawPath }: RequestRoute) {
   if (!matched) {
-    const path = redactPath(rawPath);
+    const path = redactCards(rawPath);
     return { uri: unmatchedUri(path), rawPath: path, pathParams: {} };
   }
   const pathParams: Record<string, string> = {};
@@ -391,7 +401,7 @@ function storedRoute({ matched, uri, rawPath }: RequestRoute) {
     pathParams[name] = stored;
     return stored;
   });
-  return { uri, rawPath: redactPath(path), pathParams };
+  return { uri, rawPath: redactCards(path), pathParams };
 }
 
 /**
