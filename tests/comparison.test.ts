@@ -321,6 +321,23 @@ describe("Overview comparisons", () => {
   });
 });
 
+it("lists no path without a measured call among the slowest routes", async () => {
+  const [call] = logs.rows;
+  const stray = {
+    ...call,
+    uri: "/.env",
+    statusCode: 404,
+    responseTimeMs: null,
+  };
+  logs = new FakeLogs([call, stray]);
+  const { items } = await getSlowestRoutes(
+    fakeModels(),
+    windowFor("none"),
+    null,
+  );
+  expect(items.map(({ route }) => route)).toEqual(["GET /a"]);
+});
+
 describe("a redirect", () => {
   it.each(["en-GB", "fr-FR"])(
     "is counted in a class whose %s name says 3xx",

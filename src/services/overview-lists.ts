@@ -150,7 +150,8 @@ function slowRouteVersus(
 
 /**
  * The routes with the highest average latency over the window, each with
- * its average over the period compared with when there is one.
+ * its average over the period compared with when there is one. A path no route
+ * answers has no measured call, so it is not listed.
  */
 export async function getSlowestRoutes(
   models: TrafficModels,
@@ -167,7 +168,7 @@ export async function getSlowestRoutes(
   for (const [key, buckets] of traffic.routes) {
     if (keys && !keys.has(key)) continue;
     const total = sumBuckets(buckets);
-    if (total.requests > 0) rows.push({ key, total });
+    if (total.timed > 0) rows.push({ key, total });
   }
   const items = rows
     .sort((a, b) => averageLatency(b.total) - averageLatency(a.total))
