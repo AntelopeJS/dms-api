@@ -468,9 +468,12 @@ export function toCurl(request: SnippetRequest): string {
   const lines = [`curl ${method} ${shellWord(prepared.url)}`]
   if (prepared.compressed) lines.push('  --compressed')
   for (const [name, value] of prepared.headers) {
-    lines.push(`  -H ${shellWord([`${name}: `, ...value])}`)
+    const empty = value.every((part) => isLiteral(part) && !part.trim())
+    const header = empty ? [`${name};`] : [`${name}: `, ...value]
+    lines.push(`  -H ${shellWord(header)}`)
   }
-  if (prepared.body) lines.push(`  -d ${shellWord(prepared.body.parts)}`)
+  if (prepared.body)
+    lines.push(`  --data-raw ${shellWord(prepared.body.parts)}`)
   return [...curlComments(prepared), lines.join(' \\\n')].join('\n')
 }
 

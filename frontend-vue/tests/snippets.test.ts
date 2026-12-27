@@ -29,7 +29,7 @@ describe('snippets', () => {
       [
         "curl -X POST 'https://api.acme.test/api/orders'",
         "  -H 'content-type: application/json'",
-        `  -d '{"note":"it'\\''s"}'`,
+        `  --data-raw '{"note":"it'\\''s"}'`,
       ].join(' \\\n'),
     )
   })
@@ -42,6 +42,19 @@ describe('snippets', () => {
         origin: 'http://api.test',
       }),
     ).toBe("curl -I 'http://api.test/api/orders'")
+  })
+
+  it('sends a text body that starts with @, which -d reads as a file name', () => {
+    expect(toCurl({ ...request, headers: {}, body: '@notes.txt' })).toContain(
+      "  --data-raw '@notes.txt'",
+    )
+  })
+
+  it('sends an empty header, which curl drops when written with a colon', () => {
+    const headers = { 'x-empty': '', 'x-env': 'qa' }
+    const curl = toCurl({ ...request, headers })
+    expect(curl).toContain("  -H 'x-empty;'")
+    expect(curl).toContain("  -H 'x-env: qa'")
   })
 
   it('writes a fetch call', () => {
@@ -136,7 +149,7 @@ describe('masked values in snippets', () => {
     expect(curl).not.toContain('host:')
     expect(curl).toContain(`  -H "x-api-key: $X_API_KEY"`)
     expect(curl).toContain(
-      `  -d '{"email":"a@b.c","password":"'"$PASSWORD"'","payment":{"apiKey":"'"$API_KEY"'"}}'`,
+      `  --data-raw '{"email":"a@b.c","password":"'"$PASSWORD"'","payment":{"apiKey":"'"$API_KEY"'"}}'`,
     )
     const fetch = toFetch(snippet)
     expect(fetch).toContain("const PASSWORD = '' // body field password")
@@ -162,7 +175,7 @@ describe('masked values in snippets', () => {
     )
     expect(curl).toContain('# PASSWORD: body value, masked')
     expect(curl).toContain('# Warning: the body was truncated when captured')
-    expect(curl).toContain(`  -d "user=ann&password=$PASSWORD"`)
+    expect(curl).toContain(`  --data-raw "user=ann&password=$PASSWORD"`)
   })
 
   it('says the body was not captured instead of sending none silently', () => {
@@ -182,7 +195,7 @@ describe('masked values in snippets', () => {
     expect(curl).toContain(
       '# Warning: the body was not captured (its JSON was invalid): add it before running',
     )
-    expect(curl).not.toContain(' -d ')
+    expect(curl).not.toContain(' --data-raw ')
     expect(omitted('POST', 'not-json')).toContain(
       '(only JSON bodies are captured)',
     )
@@ -309,7 +322,7 @@ describe('text of the request in snippets', () => {
       `body: JSON.stringify({"password":PASSWORD,"${key}":"${key}","icon":"${text}"}),`,
     )
     expect(toCurl(snippet)).toContain(
-      `  -d '{"password":"'"$PASSWORD"'","${key}":"${key}","icon":"${text}"}'`,
+      `  --data-raw '{"password":"'"$PASSWORD"'","${key}":"${key}","icon":"${text}"}'`,
     )
   })
 })
@@ -329,7 +342,7 @@ describe('control characters of the request in snippets', () => {
     const curl = toCurl(snippet)
     expect(curl).toContain(`  -H 'user-agent: a'$'\\x09''b'`)
     expect(curl).toContain(`  -H 'x-note: ''c'$'\\x09'''"$X_NOTE"`)
-    expect(curl).toContain(`  -d '{"note":"'$'\\x7f''d"}'`)
+    expect(curl).toContain(`  --data-raw '{"note":"'$'\\x7f''d"}'`)
     expect(toFetch(snippet)).toContain(
       'body: JSON.stringify({"note":"\\x7fd"}),',
     )
@@ -337,7 +350,7 @@ describe('control characters of the request in snippets', () => {
 
   it('leaves the line breaks and the indentation of a typed body', () => {
     const body = '{\n\t"note": {\n\t\t"a": 1\n\t}\n}'
-    expect(toCurl({ ...snippet, body })).toContain(`  -d '${body}'`)
+    expect(toCurl({ ...snippet, body })).toContain(`  --data-raw '${body}'`)
   })
 })
 
@@ -358,7 +371,7 @@ describe('snippets of a route and a text', () => {
     )
     expect(curl).toContain('# CARD_NUMBER_2: body field cardNumber, masked')
     expect(curl).toContain(
-      `  -d '{"note":"paid with '"$CARD_NUMBER"' thanks","cardNumber":"'"$CARD_NUMBER_2"'"}'`,
+      `  --data-raw '{"note":"paid with '"$CARD_NUMBER"' thanks","cardNumber":"'"$CARD_NUMBER_2"'"}'`,
     )
     expect(toFetch(snippet)).toContain(
       'body: `{"note":"paid with ${CARD_NUMBER} thanks","cardNumber":"${CARD_NUMBER_2}"}`,',
@@ -392,7 +405,7 @@ describe('snippets of a route and a text', () => {
       ),
     )
     expect(seen).toContain("  -H 'content-type: application/json'")
-    expect(seen).toContain(`  -d '{"customerId":"C-1"}'`)
+    expect(seen).toContain(`  --data-raw '{"customerId":"C-1"}'`)
   })
 
   it('writes the path value of the last call as it was requested, encoded once', () => {
