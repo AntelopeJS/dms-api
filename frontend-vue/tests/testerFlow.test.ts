@@ -39,6 +39,23 @@ describe('a call without an answer of the API', () => {
     expect(bench.presentError).not.toHaveBeenCalled()
   })
 
+  it('says a call is cancelled when its answer was already arriving', async () => {
+    const { tester } = bench.mount()
+    void tester.send()
+    await settle()
+    const bodies: ReadableStreamDefaultController[] = []
+    const body = new ReadableStream({
+      start: (controller) => void bodies.push(controller),
+    })
+    await bench.answer(0, new Response(body))
+    tester.cancel()
+    bodies[0]?.error(new DOMException('aborted', 'AbortError'))
+    await vi.waitFor(() => expect(tester.sending.value).toBe(false))
+    await settle()
+    expect(tester.result.value?.error).toBe('aborted')
+    expect(loadHistory('POST /api/orders')).toEqual([])
+  })
+
   it('only notifies of a call refused before it left', async () => {
     const { tester } = bench.mount()
     void tester.send()
