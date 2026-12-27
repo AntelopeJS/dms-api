@@ -2,6 +2,7 @@ import { byteLength } from '../../../utils/format'
 import { secretNames } from '../../../utils/testerHistory'
 import {
   markedHeaders,
+  neverSent,
   newRequestId,
   sendTesterRequest,
   TesterError,
@@ -81,7 +82,11 @@ export function useTesterSend(
         ...common,
       }
     } catch (cause) {
-      if (cause instanceof TesterError && cause.response) {
+      if (
+        cause instanceof TesterError &&
+        cause.response &&
+        neverSent(cause.code)
+      ) {
         presenter.presentError(cause, {
           fallbackKey: `api.tester.errors.${cause.code}.title`,
         })
