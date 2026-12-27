@@ -3,6 +3,7 @@ import {
   axisTicks,
   barTimeFormat,
   bucketLabel,
+  failuresAfter,
   liveStatus,
   minuteBars,
   peakBar,
@@ -140,5 +141,11 @@ describe('live indicator', () => {
     expect(liveStatus(true, 0, false)).toBe('past')
     expect(liveStatus(false, 0, false)).toBe('past')
     expect(liveStatus(true, 1, false)).toBe('reconnecting')
+  })
+
+  it('stops reconnecting once a read answers', () => {
+    const failed = failuresAfter(failuresAfter(0, true), true)
+    expect(liveStatus(true, failed, false)).toBe('reconnecting')
+    expect(liveStatus(true, failuresAfter(failed, false), false)).toBe('past')
   })
 })

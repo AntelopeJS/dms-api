@@ -6,6 +6,7 @@ import {
   axisTicks,
   barTimeFormat,
   bucketLabel,
+  failuresAfter,
   liveStatus,
   minuteBars,
   peakBar,
@@ -79,16 +80,11 @@ onMounted(() => (mounted.value = true))
 const isLive = computed(() => !mounted.value || live.isLive.value)
 const failures = ref(0)
 
-async function poll() {
-  await refresh()
-  failures.value = error.value ? failures.value + 1 : 0
-}
-
 const followsNow = computed(() => !data.value || data.value.live)
 
 usePageLiveRefresh(
   () => {
-    if (followsNow.value) void poll()
+    if (followsNow.value) void refresh()
   },
   {
     realtimeTopic: props.realtimeTopic,
@@ -97,7 +93,7 @@ usePageLiveRefresh(
 )
 
 watch(pending, (loading) => {
-  if (!loading && error.value && failures.value === 0) failures.value = 1
+  if (!loading) failures.value = failuresAfter(failures.value, !!error.value)
 })
 
 const status = computed(() =>
@@ -299,7 +295,7 @@ const share = (part: number, bar: { heights: Record<string, number> }) => {
           variant="outline"
           icon="i-ph-arrow-clockwise"
           :label="t('api.common.retry')"
-          @click="poll()"
+          @click="refresh()"
         />
         <span
           v-if="status === 'live'"
