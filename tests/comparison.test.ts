@@ -3,6 +3,7 @@ import type {
   RequestLogFilters,
   RequestLogSample,
 } from "@/db/models/request_log.model";
+import { isString } from "@/guards";
 import { clearAggregateCache } from "@/services/aggregate-cache";
 import {
   alignComparison,
@@ -28,6 +29,7 @@ import {
   type WindowComparison,
 } from "@/services/window";
 import { MS_PER_DAY, MS_PER_HOUR } from "@/types";
+import { localeMessages } from "./helpers/package";
 
 /** The logs table, in memory: what the traffic and the errors read. */
 class FakeLogs {
@@ -317,6 +319,30 @@ describe("Overview comparisons", () => {
       key: "api.overview.slowest.detail",
     });
   });
+});
+
+describe("a redirect", () => {
+  it.each(["en-GB", "fr-FR"])(
+    "is counted in a class whose %s name says 3xx",
+    async (locale) => {
+      const [call] = logs.rows;
+      logs = new FakeLogs([{ ...call, statusCode: 302 }]);
+      const window = windowFor("none");
+      const messages = localeMessages(`api-${locale}.json`);
+      const { items } = await getStatusClasses(fakeModels(), window, null);
+      const { series } = await getTrafficChart(fakeModels(), window, null);
+      const names = [
+        ...items.filter(({ value }) => value === 1).map(({ title }) => title),
+        ...series
+          .filter(({ data }) => data.some(({ y }) => y === 1))
+          .map(({ name }) => name),
+      ].filter(isString);
+      expect(names.map((name) => messages.get(name.slice(1)))).toEqual([
+        "2xx–3xx",
+        "2xx–3xx",
+      ]);
+    },
+  );
 });
 
 describe("a route answering within half a millisecond the period before", () => {

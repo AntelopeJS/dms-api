@@ -152,7 +152,7 @@
       },
       "traffic": {
         "title": "Traffic & errors",
-        "2xx": "2xx success",
+        "2xx": "2xx–3xx",
         "4xx": "4xx client",
         "5xx": "5xx server"
       },
@@ -161,7 +161,7 @@
         "description": "Calls per status class",
         "empty": "No responses in this period",
         "share": "{share} of calls",
-        "2xx": "2xx success",
+        "2xx": "2xx–3xx",
         "4xx": "4xx client",
         "5xx": "5xx server"
       },
