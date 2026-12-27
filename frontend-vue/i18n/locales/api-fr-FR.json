@@ -775,8 +775,8 @@
         "headers": "{count} en-tête non restauré | {count} en-têtes non restaurés",
         "redacted": "{count} valeur masquée à renseigner | {count} valeurs masquées à renseigner",
         "truncated": "corps tronqué à la capture",
-        "skipped": "Non restaurés : {names}. Authorization, Cookie et X-Api-Key ne sont jamais capturés.",
-        "credentials": "Authorization, Cookie et X-Api-Key ne sont jamais capturés : ajoutez-les si la route en a besoin.",
+        "skipped": "Non restaurés : {names}. Authorization, Cookie et X-Api-Key ne sont jamais capturés. Le testeur n'envoie pas de Cookie.",
+        "credentials": "Authorization, Cookie et X-Api-Key ne sont jamais capturés : ajoutez Authorization ou X-Api-Key si la route en a besoin. Le testeur n'envoie pas de Cookie.",
         "open": "Requête d'origine"
       },
       "confirm": {

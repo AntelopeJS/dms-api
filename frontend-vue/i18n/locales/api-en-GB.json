@@ -775,8 +775,8 @@
         "headers": "{count} header not restored | {count} headers not restored",
         "redacted": "{count} masked value to fill in | {count} masked values to fill in",
         "truncated": "body cut at capture",
-        "skipped": "Not restored: {names}. Authorization, Cookie and X-Api-Key are never captured.",
-        "credentials": "Authorization, Cookie and X-Api-Key are never captured: add them if the route needs them.",
+        "skipped": "Not restored: {names}. Authorization, Cookie and X-Api-Key are never captured. The tester sends no Cookie.",
+        "credentials": "Authorization, Cookie and X-Api-Key are never captured: add Authorization or X-Api-Key if the route needs it. The tester sends no Cookie.",
         "open": "Original request"
       },
       "confirm": {
