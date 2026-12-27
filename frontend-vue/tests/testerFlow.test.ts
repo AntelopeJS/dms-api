@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { loadHistory } from '../app/utils/testerHistory'
+import { loadDraft, loadHistory } from '../app/utils/testerHistory'
 import {
   answered,
   routeDetail,
@@ -47,6 +47,34 @@ describe('a call without an answer of the API', () => {
     expect(tester.result.value).toBeNull()
     expect(loadHistory('POST /api/orders')).toEqual([])
     expect(bench.presentError).toHaveBeenCalledOnce()
+  })
+})
+
+describe('the draft of a route', () => {
+  it('keeps what was typed just before another route was opened, however long it loads', async () => {
+    vi.useFakeTimers()
+    const { tester } = bench.mount()
+    tester.editBody('{"typed":true}')
+    await settle()
+    bench.route.value = null
+    await settle()
+    vi.advanceTimersByTime(1000)
+    bench.route.value = routeDetail('GET', '/api/customers')
+    await settle()
+    expect(loadDraft('POST /api/orders')?.request.body).toBe('{"typed":true}')
+  })
+
+  it('goes once the fields are back to the example', async () => {
+    vi.useFakeTimers()
+    const { tester } = bench.mount()
+    tester.editBody('{"typed":true}')
+    await settle()
+    vi.advanceTimersByTime(1000)
+    expect(loadDraft('POST /api/orders')).not.toBeNull()
+    tester.resetToExample()
+    await settle()
+    vi.advanceTimersByTime(1000)
+    expect(loadDraft('POST /api/orders')).toBeNull()
   })
 })
 

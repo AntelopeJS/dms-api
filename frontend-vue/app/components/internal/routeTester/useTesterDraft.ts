@@ -100,24 +100,20 @@ export function useTesterDraft(
   }
 
   let saveTimer: ReturnType<typeof setTimeout> | undefined
-  let saveRef: string | null = null
+  let unsaved: { ref: string; draft: TesterDraft | null } | null = null
 
   function flushDraft() {
-    if (saveTimer === undefined || !saveRef) return
     clearTimeout(saveTimer)
-    saveTimer = undefined
-    saveDraft(saveRef, currentDraft())
+    if (!unsaved) return
+    saveDraft(unsaved.ref, unsaved.draft)
+    unsaved = null
   }
 
   watch([draftRequest, origin, replayInfo, result], () => {
     if (!session.activeRef) return
-    if (saveTimer !== undefined) clearTimeout(saveTimer)
-    saveRef = session.activeRef
-    saveTimer = setTimeout(() => {
-      saveTimer = undefined
-      if (session.activeRef && saveRef === session.activeRef)
-        saveDraft(session.activeRef, currentDraft())
-    }, DRAFT_SAVE_DELAY_MS)
+    clearTimeout(saveTimer)
+    unsaved = { ref: session.activeRef, draft: currentDraft() }
+    saveTimer = setTimeout(flushDraft, DRAFT_SAVE_DELAY_MS)
   })
 
   watch(commonHeaders, () => saveCommonHeaders(rows(commonHeaders)), {
