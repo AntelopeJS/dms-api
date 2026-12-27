@@ -7,6 +7,7 @@ import {
   type JsonBody,
   MS_PER_DAY,
 } from "@/types";
+import { dayStartBefore } from "@/local-day";
 import { isRouteScope, ROUTE_SCOPES } from "./scope";
 import type { ApiSettingsPayload, ApiSettingsUpdate } from "./settings";
 import { getTodayTimestamp } from "./statistics-utils";
@@ -313,15 +314,15 @@ export interface RetentionImpactStores {
 }
 
 /**
- * The statistics a `days` retention prunes: the day rollups before the cutoff
- * their reads apply (today's midnight minus the retention).
+ * The statistics a `days` retention prunes: the day rollups before the oldest
+ * day their reads keep, `days` days before today.
  */
 export async function statisticsRetentionImpact(
   stats: RetentionImpactStores["stats"],
   days: number,
   today: number = getTodayTimestamp(),
 ): Promise<RetentionImpact> {
-  const cutoff = today - days * MS_PER_DAY;
+  const cutoff = dayStartBefore(today, days);
   const prunedDays = new Set<number>();
   let requests = 0;
   for (const route of await stats.getAll()) {

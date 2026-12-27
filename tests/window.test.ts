@@ -123,6 +123,19 @@ describe("resolveWindow", () => {
   });
 });
 
+describe("the oldest statistics a window reaches", () => {
+  it.each(["2026-11-05T11:00:00.000Z", "2026-04-10T11:00:00.000Z"])(
+    "start with a whole day across a clock change, at %s",
+    (at) => {
+      vi.stubEnv("TZ", "Europe/Paris");
+      setConfig({ statisticsLifetime: 60 * MS_PER_DAY });
+      const query = { from: "2020-01-01T00:00:00.000Z" };
+      const { from } = resolveWindow(query, "last-24h", new Date(at));
+      expect([from.getHours(), from.getMinutes()]).toEqual([0, 0]);
+    },
+  );
+});
+
 describe("resolveWindow bounds", () => {
   const FAR = "+275760-01-01T00:00:00.000Z";
 

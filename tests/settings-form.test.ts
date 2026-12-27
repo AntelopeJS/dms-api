@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { setConfig } from "@/config";
 import {
   configErrors,
@@ -208,6 +208,8 @@ describe("getSettingsFormContext", () => {
 });
 
 describe("retention impact", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
   const today = new Date("2026-10-10T00:00:00.000Z").getTime();
   const day = (daysAgo: number, requestsCount: number): DayStatistics => ({
     day: today - daysAgo * MS_PER_DAY,
@@ -237,6 +239,15 @@ describe("retention impact", () => {
       days: 0,
       requests: 0,
     });
+  });
+
+  it("keeps the oldest day of the retention after a clock change", async () => {
+    vi.stubEnv("TZ", "Europe/Paris");
+    const oldest = { ...day(0, 24), day: new Date(2026, 8, 6).getTime() };
+    const stats = { getAll: async () => [{ statistics: [oldest] }] };
+    const november = new Date(2026, 10, 5).getTime();
+    const impact = await statisticsRetentionImpact(stats, 60, november);
+    expect(impact).toEqual({ days: 0, requests: 0 });
   });
 
   it("counts the request logs older than the new retention", async () => {

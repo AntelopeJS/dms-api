@@ -1,6 +1,7 @@
 import { BasicDataModel } from "@antelopejs/interface-database-decorators";
 import { GetEventRollup } from "@antelopejs/interface-event-store";
 import { getConfig } from "../../config";
+import { dayStartBefore } from "../../local-day";
 import { MS_PER_DAY } from "../../types/constants";
 import {
   type DayStatistics,
@@ -28,9 +29,12 @@ type StoredDay = Awaited<
   ReturnType<ReturnType<typeof openDays>["read"]>
 >[number];
 
-/** The oldest day kept: today's midnight minus the retention. */
+/** The oldest day kept: as many days before today as the retention lasts. */
 function oldestDay(): number {
-  return new Date().setHours(0, 0, 0, 0) - getConfig().statisticsLifetime;
+  return dayStartBefore(
+    new Date().setHours(0, 0, 0, 0),
+    getConfig().statisticsLifetime / MS_PER_DAY,
+  );
 }
 
 /**
