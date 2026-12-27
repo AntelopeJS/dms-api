@@ -95,6 +95,16 @@ describe("fillPath", () => {
   });
 });
 
+describe("a segment the router reads as a parameter and a text", () => {
+  it.each(["/api/:user_id", "/api/:user-id", "/api/file.:ext"])(
+    "is refused: %s",
+    (path) => {
+      const params = { user_id: "42", "user-id": "42", ext: "42" };
+      expect(() => fillPath(path, params)).toThrow(/cannot be filled/);
+    },
+  );
+});
+
 describe("prepareRouteCall", () => {
   it("calls the DMS API origin anonymously, marked as the automation's, with its request id", async () => {
     origin = "https://api.example.com";

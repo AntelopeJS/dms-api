@@ -70,7 +70,8 @@ function registeredOwners() {
     }));
 }
 
-const SIMPLE_PARAMETER = /^:[A-Za-z0-9_$-]+$/;
+/** A segment the router reads whole as one parameter: it ends a name at `_`, `$` and `-`. */
+const SIMPLE_PARAMETER = /^:[A-Za-z0-9]+$/;
 
 function refuseInternal(method: string, path: string): never {
   fail(
