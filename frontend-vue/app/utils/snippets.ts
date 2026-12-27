@@ -464,7 +464,8 @@ function shellWord(parts: Part[]): string {
 /** The request as a `curl` command, one option per line. */
 export function toCurl(request: SnippetRequest): string {
   const prepared = prepare(request)
-  const lines = [`curl -X ${prepared.method} ${shellWord(prepared.url)}`]
+  const method = prepared.method === 'HEAD' ? '-I' : `-X ${prepared.method}`
+  const lines = [`curl ${method} ${shellWord(prepared.url)}`]
   if (prepared.compressed) lines.push('  --compressed')
   for (const [name, value] of prepared.headers) {
     lines.push(`  -H ${shellWord([`${name}: `, ...value])}`)

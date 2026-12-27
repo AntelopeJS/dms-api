@@ -34,6 +34,16 @@ describe('snippets', () => {
     )
   })
 
+  it('asks for the headers alone of a HEAD, whose body curl would wait for', () => {
+    expect(
+      toCurl({
+        method: 'HEAD',
+        path: '/api/orders',
+        origin: 'http://api.test',
+      }),
+    ).toBe("curl -I 'http://api.test/api/orders'")
+  })
+
   it('writes a fetch call', () => {
     expect(toFetch(request)).toBe(
       [
