@@ -119,7 +119,7 @@ export function decodedValue(value: string): string {
 export function parseRouteRef(
   ref: string | null | undefined,
 ): { method: string; path: string } | null {
-  const match = ref?.trim().match(/^([a-z]+)\s+(\/\S*)$/i)
+  const match = ref?.trim().match(/^([a-z]+|\*)\s+(\/\S*)$/i)
   return match ? { method: match[1].toUpperCase(), path: match[2] } : null
 }
 

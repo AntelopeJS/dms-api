@@ -56,6 +56,7 @@ describe('http', () => {
       method: 'PATCH',
       path: '/api/orders/:id',
     })
+    expect(parseRouteRef('* /hook')).toEqual({ method: '*', path: '/hook' })
     expect(parseRouteRef('nope')).toBeNull()
   })
 })

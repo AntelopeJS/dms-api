@@ -114,7 +114,7 @@ export function listRoutes(keys: ScopeKeys): RouteRow[] {
 export function parseRouteRef(
   ref: string | undefined,
 ): { method: string; path: string } | undefined {
-  const match = ref?.trim().match(/^([A-Za-z]+)\s+(\/\S*)$/);
+  const match = ref?.trim().match(/^([A-Za-z]+|\*)\s+(\/\S*)$/);
   if (!match) return undefined;
   return { method: match[1].toUpperCase(), path: normalizeRoutePath(match[2]) };
 }

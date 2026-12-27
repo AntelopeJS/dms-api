@@ -88,6 +88,15 @@ describe("the traffic a route's contract is read from", () => {
     expect(auth).toMatchObject({ status: "probable", unauthorized: 1 });
   });
 
+  it("is found for a route registered on the method *", async () => {
+    const rawPath = "/hook";
+    const { contract } = await detailAfter(routeHandler("*", rawPath), {
+      method: "POST",
+      rawPath,
+    });
+    expect(contract.total).toBe(1);
+  });
+
   it("counts a HEAD the GET handler served", async () => {
     const rawPath = "/api/orders";
     const { contract } = await detailAfter(routeHandler("get", rawPath), {
