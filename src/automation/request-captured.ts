@@ -9,6 +9,7 @@ import {
   STATUS_CLASS_RANGES,
 } from "@/db/models/request_log.status";
 import { normalizeRoutePath } from "@/db/tables/routes_statistics.table";
+import { logBackgroundFailure } from "@/services/background";
 import { onRequestCaptured } from "@/services/request-log/captured";
 import { scopeRouteKey } from "@/services/scope";
 import { MS_PER_MINUTE } from "@/types";
@@ -275,7 +276,7 @@ export function requestCapturedTriggerOf(
         try {
           keys = await readScope();
         } catch (err) {
-          Logging.Error(
+          logBackgroundFailure(
             "[dms-api] request-captured scope refresh failed:",
             err,
           );
