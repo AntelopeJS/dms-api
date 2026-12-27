@@ -1,5 +1,5 @@
 import { prettyBody } from './format'
-import { acceptsRequestBody } from './http'
+import { acceptsRequestBody, decodedValue } from './http'
 import {
   PROXY_BODY_LIMIT,
   type TesterErrorCode,
@@ -397,15 +397,6 @@ export interface ReplayedRequest {
   bodyMissing: boolean
   bodyOmitted: string | null
   bodyTruncated: boolean
-}
-
-/** `value` decoded once, or as it is when it does not decode. */
-export function decodedValue(value: string): string {
-  try {
-    return decodeURIComponent(value)
-  } catch {
-    return value
-  }
 }
 
 function replayHeaders(captured: CapturedRequest) {

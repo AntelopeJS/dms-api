@@ -107,6 +107,15 @@ export function pathSegments(path: string): PathSegment[] {
     .map((text) => ({ text, param: /^:[a-z_]/i.test(text) }))
 }
 
+/** `value` decoded once, or as it is when it does not decode. */
+export function decodedValue(value: string): string {
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return value
+  }
+}
+
 export function parseRouteRef(
   ref: string | null | undefined,
 ): { method: string; path: string } | null {

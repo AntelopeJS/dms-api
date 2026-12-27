@@ -4,6 +4,7 @@ import {
   type JsonObject,
   type JsonValue,
 } from './guards'
+import { decodedValue } from './http'
 
 /** The value capture puts in place of a secret. */
 export const REDACTED = '[REDACTED]'
@@ -53,6 +54,7 @@ export interface DocumentedRoute {
   requiresAuth: boolean
   contract: {
     exampleBody: unknown
+    /** As the call was requested: percent-encoded. */
     examplePath?: Record<string, string>
     exampleQuery?: Record<string, string | string[]>
   }
@@ -548,7 +550,12 @@ export function routeSnippetRequest(
     method: route.method,
     path: route.path,
     origin,
-    pathParams: route.contract.examplePath,
+    pathParams: Object.fromEntries(
+      Object.entries(route.contract.examplePath ?? {}).map(([name, value]) => [
+        name,
+        decodedValue(value),
+      ]),
+    ),
     query: route.contract.exampleQuery,
     headers: body ? { 'content-type': 'application/json' } : {},
     body,

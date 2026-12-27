@@ -335,6 +335,27 @@ describe('snippets of a route and a text', () => {
     expect(seen).toContain(`  -d '{"customerId":"C-1"}'`)
   })
 
+  it('writes the path value of the last call as it was requested, encoded once', () => {
+    const curl = toCurl(
+      routeSnippetRequest(
+        {
+          method: 'GET',
+          path: '/api/orders/:id',
+          requiresAuth: false,
+          contract: {
+            exampleBody: null,
+            examplePath: { id: 'commande-%C3%A9%2F1' },
+          },
+        },
+        'http://127.0.0.1:5011',
+        false,
+      ),
+    )
+    expect(curl).toBe(
+      "curl -X GET 'http://127.0.0.1:5011/api/orders/commande-%C3%A9%2F1'",
+    )
+  })
+
   it('fills path params and leaves the empty ones visible', () => {
     expect(fillPath('/api/orders/:id/lines/:line', { id: 'A 1' })).toBe(
       '/api/orders/A%201/lines/:line',
