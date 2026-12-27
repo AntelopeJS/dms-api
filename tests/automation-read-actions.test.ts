@@ -480,6 +480,8 @@ describe("api.list-routes", () => {
     ].map((entry) => entry.route);
     expect(first.total).toBe(4);
     expect(first.nextOffset).toBe(2);
+    const wired = await action.execute({ limit: 0, offset: 1 }, CTX);
+    expect(wired.nextOffset).toBe(2);
     expect(routes).toEqual([
       "GET /api/open",
       "GET /api/orders",

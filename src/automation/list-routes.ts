@@ -55,6 +55,7 @@ type ListRoutesOutput = {
 };
 
 const DEFAULT_LIMIT = 100;
+const MAX_LIMIT = 500;
 const UNAUTHORIZED = 401;
 const UNAUTHORIZED_WINDOW_DAYS = 7;
 
@@ -177,7 +178,7 @@ export function listRoutesActionOf(
           type: "integer",
           default: DEFAULT_LIMIT,
           minimum: 1,
-          maximum: 500,
+          maximum: MAX_LIMIT,
         },
         offset: { type: "integer", default: 0, minimum: 0 },
       }),
@@ -190,7 +191,11 @@ export function listRoutesActionOf(
       );
       const rows = filterRoutes(listRoutes(keys), input);
       const offset = input.offset ?? 0;
-      const page = rows.slice(offset, offset + (input.limit ?? DEFAULT_LIMIT));
+      const limit = Math.min(
+        Math.max(input.limit ?? DEFAULT_LIMIT, 1),
+        MAX_LIMIT,
+      );
+      const page = rows.slice(offset, offset + limit);
       const [stored, states, unauthorized] = await Promise.all([
         sources.stored(),
         sources.states(),
