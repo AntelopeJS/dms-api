@@ -102,7 +102,7 @@ function skipString(text: string, start: number): number {
  * Index just past the string, template, comment or regular expression that
  * starts at `start`; `start` itself when none does. What they hold is not code.
  */
-function skipLiteral(text: string, start: number): number {
+export function skipLiteral(text: string, start: number): number {
   const char = text[start];
   if (char === '"' || char === "'" || char === "`") {
     return skipString(text, start);
@@ -117,7 +117,7 @@ function skipLiteral(text: string, start: number): number {
 }
 
 /** Index of the bracket closing the one at `start`, -1 if unbalanced. */
-function closingOf(text: string, start: number): number {
+export function closingOf(text: string, start: number): number {
   const stack: string[] = [];
   let index = start;
   while (index < text.length) {
@@ -139,7 +139,7 @@ function closingOf(text: string, start: number): number {
 }
 
 /** `text` split on its top-level commas. */
-function splitTopLevel(text: string): string[] {
+export function splitTopLevel(text: string): string[] {
   const parts: string[] = [];
   let depth = 0;
   let from = 0;

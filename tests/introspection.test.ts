@@ -20,7 +20,8 @@ import {
 } from "./helpers/routes";
 
 const IMPORTS = `
-import { Controller, Get, MultiParameter, Parameter, PartialController, Transform } from "@antelopejs/interface-api";
+import { Controller, Get, HTTPResult, MultiParameter, Parameter, PartialController, Transform } from "@antelopejs/interface-api";
+import { assert } from "@antelopejs/interface-api-util";
 import { AuthUser, IfAuthUser } from "@antelopejs/interface-dms/auth";
 `;
 
@@ -153,6 +154,42 @@ export class Search extends Controller("/search") {
       { name: "tag", source: "query", multi: true },
       { name: "x-tag", source: "header", multi: true },
     ]);
+  });
+});
+
+describe("the errors a handler answers", () => {
+  function errorsOf(body: string): string[] {
+    const routes = inspectControllers(`
+export class Orders extends Controller("/orders") {
+  @Get() async handle(order: any) {
+    ${body}
+  }
+}`);
+    const codes = routes.get("handle")?.errorCodes ?? [];
+    return codes.map(({ status, reason }) => `${status}: ${reason}`);
+  }
+
+  it.each([
+    [`assert(order, 404, "No order");`, "404: No order"],
+    [`assert(Number.isInteger(order.id), 400, "Bad id");`, "400: Bad id"],
+    [`assert(order.has("a", 1), 409, { error: "Taken" });`, "409: Taken"],
+    [`throw new HTTPResult(400, "Can't refund");`, "400: Can't refund"],
+    [`throw new HTTPResult(400, 'Can\\'t refund');`, "400: Can't refund"],
+    [
+      "throw new HTTPResult(404, `No order ${order.id}`);",
+      "404: No order ${order.id}",
+    ],
+    [`throw new HTTPResult(500);`, "500: null"],
+  ])("reads the status and the whole reason of %s", (body, error) => {
+    expect(errorsOf(body)).toEqual([error]);
+  });
+
+  it("are none of those a comment or a text names", () => {
+    const body = `
+    // assert(order, 403, "Not yours")
+    /* throw new HTTPResult(410, "Gone") */
+    return "answers new HTTPResult(418, 'Teapot')";`;
+    expect(errorsOf(body)).toEqual([]);
   });
 });
 

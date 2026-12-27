@@ -1,3 +1,5 @@
+import { closingOf, skipLiteral, splitTopLevel } from "./decorators";
+
 /**
  * Best-effort error-code inference for route handlers.
  *
@@ -18,49 +20,50 @@ export interface InferredErrorCode {
 }
 
 /**
- * After the status, the reason: a string literal (group 2), or the `error`,
- * `message` or `reason` of an object literal (group 3), as in
- * `new HTTPResult(422, { error: "Insufficient stock" })`.
- *
- * `\)?\s*` between the symbol and the opening paren absorbs the
- * `(0, mod_1.assert)(...)` shape TypeScript emits for named imports.
+ * A call to `assert` or `HTTPResult` up to its opening bracket. The `\)?`
+ * absorbs the `(0, mod_1.assert)(...)` shape TypeScript emits for imports.
  */
-const ASSERT_PATTERN =
-  /\bassert\)?\s*\(\s*[^,)]+,\s*(\d{3})(?:\s*,\s*(?:['"`]([^'"`]*)['"`]|\{\s*(?:error|message|reason)\s*:\s*['"`]([^'"`]*)['"`]))?/g;
+const ERROR_CALL = /(?<![\w$])(assert|HTTPResult)\)?\s*\(/y;
+const STATUS = /^\d{3}\b/;
+const TEXT = /^(["'`])((?:\\[\s\S]|(?!\1)[^\\])*)\1$/;
+const REASON_FIELD = /^(?:error|message|reason)\s*:\s*([\s\S]*)$/;
 
-const HTTP_RESULT_PATTERN =
-  /\b(?:new\s+)?(?:[A-Za-z_$][\w$]*\.)?HTTPResult\)?\s*\(\s*(\d{3})(?:\s*,\s*(?:['"`]([^'"`]*)['"`]|\{\s*(?:error|message|reason)\s*:\s*['"`]([^'"`]*)['"`]))?/g;
+/**
+ * The reason after a status: a text, or the `error`, `message` or `reason` of
+ * an object, as in `new HTTPResult(422, { error: "Insufficient stock" })`.
+ */
+function reasonOf(argument = ""): string | null {
+  if (argument.startsWith("{")) {
+    const [reason] = splitTopLevel(argument.slice(1, -1)).flatMap((field) => {
+      const value = field.match(REASON_FIELD)?.[1];
+      return value === undefined ? [] : [reasonOf(value)];
+    });
+    return reason ?? null;
+  }
+  const text = argument.match(TEXT)?.[2];
+  return text?.replaceAll(/\\(["'`\\])/g, "$1") ?? null;
+}
 
 export function probeHandlerErrors(handler: Function): InferredErrorCode[] {
-  const source = handlerSource(handler);
-  if (!source) return [];
-
+  const text = handlerSource(handler);
   const found = new Map<number, InferredErrorCode>();
-
-  for (const match of source.matchAll(ASSERT_PATTERN)) {
-    const status = Number.parseInt(match[1], 10);
-    if (!isPlausibleErrorStatus(status)) continue;
-    if (!found.has(status)) {
-      found.set(status, {
-        status,
-        reason: match[2] ?? match[3] ?? null,
-        source: "assert",
-      });
+  for (let index = 0; index < text.length; index += 1) {
+    const next = skipLiteral(text, index);
+    if (next > index) {
+      index = next - 1;
+      continue;
     }
+    ERROR_CALL.lastIndex = index;
+    const call = ERROR_CALL.exec(text);
+    if (!call) continue;
+    const source = call[1] === "assert" ? "assert" : "HTTPResult";
+    const open = index + call[0].length - 1;
+    const args = splitTopLevel(text.slice(open + 1, closingOf(text, open)));
+    const [code = "", reason] = source === "assert" ? args.slice(1) : args;
+    const status = Number(code.match(STATUS)?.[0]);
+    if (!isPlausibleErrorStatus(status) || found.has(status)) continue;
+    found.set(status, { status, reason: reasonOf(reason), source });
   }
-
-  for (const match of source.matchAll(HTTP_RESULT_PATTERN)) {
-    const status = Number.parseInt(match[1], 10);
-    if (!isPlausibleErrorStatus(status)) continue;
-    if (!found.has(status)) {
-      found.set(status, {
-        status,
-        reason: match[2] ?? match[3] ?? null,
-        source: "HTTPResult",
-      });
-    }
-  }
-
   return [...found.values()].sort((a, b) => a.status - b.status);
 }
 
