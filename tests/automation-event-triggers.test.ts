@@ -388,6 +388,23 @@ type RoutesEmission = Parameters<
 >[0];
 
 describe("api.route-registered", () => {
+  it("reports nothing on a restart where a route is registered just after it is armed", async () => {
+    const store = new MemoryWatchStore();
+    const { emitted, emit } = recorder<RoutesEmission>();
+    for (let start = 0; start < 2; start += 1) {
+      const watch = createRouteWatch(() => store);
+      const trigger = routeRegisteredTriggerOf(watch);
+      const handle = await trigger.activate({}, emit);
+      await settle(1000);
+      registerRoutes(routeHandler("post", "/hooks/paid"));
+      await settle(120_000);
+      await trigger.deactivate(handle);
+      unregisterRoutes();
+    }
+    expect(store.writes).toBe(1);
+    expect(emitted).toEqual([]);
+  });
+
   it("polls once for every activation, writes once, and stops with the last one", async () => {
     const store = new MemoryWatchStore();
     const watch = createRouteWatch(() => store);
@@ -400,7 +417,7 @@ describe("api.route-registered", () => {
       { intervalSeconds: 10, changes: ["removed"] },
       second.emit,
     );
-    await settle();
+    await settle(10_000);
     registerRoutes(routeHandler("post", "/api/orders"));
     await settle(10_000);
     expect(store.writes).toBe(2);

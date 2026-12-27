@@ -41,6 +41,9 @@ export type RouteWatchStore = Pick<
 
 const SHORT_HASH_LENGTH = 16;
 
+/** How long after the first arming the routes are first read: another module may still register its own. */
+const FIRST_POLL_DELAY_MS = 10_000;
+
 function revisionOf(refs: string[]): string {
   return createHash("sha256")
     .update([...refs].sort().join("\n"))
@@ -135,6 +138,7 @@ export interface RouteWatch {
 export function createRouteWatch(store: () => RouteWatchStore): RouteWatch {
   const listeners = new Set<RouteWatchListener>();
   let timer: NodeJS.Timeout | undefined;
+  let firstPoll: NodeJS.Timeout | undefined;
   let timerIntervalMs: number | undefined;
   let polling = false;
 
@@ -161,6 +165,7 @@ export function createRouteWatch(store: () => RouteWatchStore): RouteWatch {
   const rearm = (): void => {
     if (listeners.size === 0) {
       clearInterval(timer);
+      clearTimeout(firstPoll);
       timer = undefined;
       timerIntervalMs = undefined;
       return;
@@ -173,7 +178,7 @@ export function createRouteWatch(store: () => RouteWatchStore): RouteWatch {
     clearInterval(timer);
     timerIntervalMs = intervalMs;
     timer = setInterval(() => void poll(), intervalMs);
-    if (first) void poll();
+    if (first) firstPoll = setTimeout(() => void poll(), FIRST_POLL_DELAY_MS);
   };
 
   return {
