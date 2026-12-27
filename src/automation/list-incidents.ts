@@ -61,12 +61,16 @@ const DEFAULT_LIMIT = 20;
 const SERVER_ERROR = 500;
 
 /**
- * The range a read covers: `since` to `until` (now by default) when `since`
- * is given, else the period up to now; never further back than the logs
- * are kept, nor past now.
+ * The range a read covers: `since`, else the length of the period, up to
+ * `until` (now by default); never further back than the logs are kept, nor
+ * past now.
  */
 export function readRange(
-  input: { period?: WindowPreset; since?: string; until?: string },
+  input: {
+    period?: WindowPreset;
+    since?: string | null;
+    until?: string | null;
+  },
   fallback: WindowPreset,
   now: Date = pinnedNow(),
 ): TimeRange {
@@ -74,7 +78,7 @@ export function readRange(
   const until = dateInput("until", input.until) ?? now;
   const range = since
     ? { from: since, to: until }
-    : presetRange(input.period ?? fallback, now);
+    : presetRange(input.period ?? fallback, until);
   return clampRange(range, horizonOf("minute", now), now);
 }
 

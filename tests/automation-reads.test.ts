@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { consoleLink, setDashboardOrigin } from "@/automation/console-link";
 import { requestLogAnswer } from "@/automation/get-request-log";
 import { errorGroupOutput } from "@/automation/get-route-errors";
+import { inputWindow } from "@/automation/get-route-statistics";
 import { incidentOutput, readRange } from "@/automation/list-incidents";
 import { filterRoutes } from "@/automation/list-routes";
 import { unhealthyRoutes } from "@/automation/list-unhealthy-routes";
@@ -89,6 +90,45 @@ describe("unhealthyRoutes", () => {
     });
     expect(down.topErrorMessage).toHaveLength(301);
   });
+});
+
+describe("the range of a read", () => {
+  const bounds = ({ from, to }: { from: Date; to: Date }) => [
+    from.toISOString(),
+    to.toISOString(),
+  ];
+  const reads = {
+    "api.list-incidents": readRange,
+    "api.get-route-statistics": inputWindow,
+  };
+
+  it.each(Object.entries(reads))(
+    "of %s is the period up to until, now when it is empty",
+    (_action, read) => {
+      const until = "2026-11-18T10:00:00.000Z";
+      expect(bounds(read({ until }, "last-24h", NOW))).toEqual([
+        "2026-11-17T10:00:00.000Z",
+        until,
+      ]);
+      expect(
+        bounds(read({ period: "last-hour", until }, "last-24h", NOW)),
+      ).toEqual(["2026-11-18T09:00:00.000Z", until]);
+      const empty = { period: "last-hour", since: null, until: "" } as const;
+      expect(bounds(read(empty, "last-24h", NOW))).toEqual([
+        new Date(NOW.getTime() - 60 * MINUTE).toISOString(),
+        NOW.toISOString(),
+      ]);
+    },
+  );
+
+  it.each(Object.entries(reads))(
+    "of %s fails on a since that is no date",
+    (_action, read) => {
+      expect(() => read({ since: "yesterday" }, "last-24h", NOW)).toThrow(
+        /since is not a date/,
+      );
+    },
+  );
 });
 
 describe("api.list-incidents", () => {
