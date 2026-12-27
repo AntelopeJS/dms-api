@@ -181,6 +181,14 @@ describe("api.request-captured", () => {
     });
   });
 
+  it("leaves no timer behind when it refuses a route without a method", async () => {
+    const trigger = requestCapturedTriggerOf(orders);
+    await expect(
+      trigger.activate({ routes: ["/api/orders"] }, () => undefined),
+    ).rejects.toThrow(/METHOD \/path/);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it("builds no summary while no activation listens", () => {
     let built = 0;
     notifyCaptured(() => {

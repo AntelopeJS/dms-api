@@ -270,6 +270,7 @@ export function requestCapturedTriggerOf(
     async activate(config, emit) {
       let keys: Set<string> | null | undefined;
       let stopped = false;
+      const matches = captureFilter(config, () => keys);
       const refresh = async () => {
         try {
           keys = await readScope();
@@ -285,7 +286,6 @@ export function requestCapturedTriggerOf(
       const timer = scoped
         ? setInterval(() => void refresh(), SCOPE_REFRESH_MS)
         : undefined;
-      const matches = captureFilter(config, () => keys);
       const cap = minuteCap(config.maxPerMinute ?? DEFAULT_MAX_PER_MINUTE);
       const unsubscribe = onRequestCaptured((row) => {
         if (stopped || !matches(row)) return;
