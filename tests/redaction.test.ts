@@ -207,6 +207,18 @@ describe("sanitizeBody", () => {
     ).toEqual(expected);
   });
 
+  it("keeps the digits of an integer past 2^53, unless they are a card number", () => {
+    const text =
+      '{"id":12345678901234567890,"ids":[-9007199254740993,7],"pay":4000000000000000006,"rate":1234567890123456.5}';
+    expect(sanitizeBody(parseBody(text), "application/json")).toEqual({
+      text: '{"id":12345678901234567890,"ids":[-9007199254740993,7],"pay":"[REDACTED]","rate":1234567890123456.5}',
+      redacted: 1,
+    });
+    expect(
+      sanitizeBody(parseBody("12345678901234567890"), "application/json"),
+    ).toEqual({ omitted: "not-json", redacted: 0 });
+  });
+
   it("keeps the answers for bodies that are not objects", () => {
     expect(sanitizeBody(parseBody("null"), "application/json")).toEqual({
       omitted: "not-json",

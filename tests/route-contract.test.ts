@@ -118,6 +118,19 @@ describe("the traffic a route's contract is read from", () => {
     ]);
   });
 
+  it("shows the digits of an integer past 2^53 in the example response", async () => {
+    const rawPath = "/api/orders";
+    const { contract } = await detailAfter(routeHandler("get", rawPath), {
+      method: "GET",
+      rawPath,
+      responseBody: '{"id":12345678901234567890}',
+    });
+    expect(contract.exampleResponse?.body).toBe(
+      '{\n  "id": 12345678901234567890\n}',
+    );
+    expect(contract.responseFields[0]?.types).toEqual(["number"]);
+  });
+
   it.each([
     ["/files/::path", "/files/a/b.txt", { path: "a/b.txt" }],
     [

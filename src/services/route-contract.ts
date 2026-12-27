@@ -12,6 +12,7 @@ import type { RequestLog } from "@/db/tables/request_log.table";
 import { normalizeRoutePath } from "@/db/tables/routes_statistics.table";
 import { isJsonValue, isNumber, isObject, isString } from "@/guards";
 import { MS_PER_DAY } from "@/types";
+import { parseExactJson } from "./exact-json";
 import type { RouteInspection } from "./introspection";
 import { pathParamNames } from "./request-log/path-params";
 import { exactQuantile } from "./statistics-utils";
@@ -202,7 +203,9 @@ function exampleResponse(log: RequestLog | undefined): ObservedResponse | null {
   if (!log?.responseBody) return null;
   const json = parseJson(log.responseBody);
   const text =
-    json === undefined ? log.responseBody : JSON.stringify(json, null, 2);
+    json === undefined
+      ? log.responseBody
+      : JSON.stringify(parseExactJson(log.responseBody), null, 2);
   return {
     status: log.statusCode,
     body: text.slice(0, RESPONSE_EXAMPLE_CHARS),

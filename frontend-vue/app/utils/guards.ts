@@ -17,6 +17,10 @@ export function isNumber(value: unknown): value is number {
   return typeof value === 'number'
 }
 
+export function isBigInt(value: unknown): value is bigint {
+  return typeof value === 'bigint'
+}
+
 export function isBoolean(value: unknown): value is boolean {
   return typeof value === 'boolean'
 }

@@ -1,10 +1,11 @@
 import type { JsonValue } from "@antelopejs/interface-dms/base/types/json";
 import { getConfig } from "@/config";
-import { isJsonValue, isNumber, isObject, isString } from "@/guards";
+import { isNumber, isObject, isString } from "@/guards";
 import {
   REQUEST_LOG_DEFAULT_HEADERS,
   TESTER_SOURCE_HEADER,
 } from "@/types/constants";
+import { parseExactJson } from "../exact-json";
 import { type BodyValue, bodyText } from "./body";
 
 const REDACTED = "[REDACTED]";
@@ -252,6 +253,9 @@ class Redactor {
       this.count++;
       return REDACTED;
     }
+    if (JSON.isRawJSON(value)) {
+      return this.text(value.rawJSON) === REDACTED ? REDACTED : value;
+    }
     if (Array.isArray(value)) {
       return value.map((item) => this.value(item, depth + 1));
     }
@@ -356,9 +360,9 @@ export function sanitizeBody(
     }
     const serialised: string | undefined =
       body.kind === "data" ? JSON.stringify(body.data) : text;
-    const parsed: unknown =
-      serialised === undefined ? undefined : JSON.parse(serialised);
-    if (!isJsonValue(parsed) || !isObject(parsed)) {
+    const parsed =
+      serialised === undefined ? undefined : parseExactJson(serialised);
+    if (!isObject(parsed) || JSON.isRawJSON(parsed)) {
       return { omitted: "not-json", redacted: 0 };
     }
     const { value, redacted } = redactValue(parsed);

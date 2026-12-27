@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { isNumber, isObject, isString } from '../../utils/guards'
+import { isBigInt, isNumber, isObject, isString } from '../../utils/guards'
 
 /** A JSON value as a foldable tree; a folded branch renders nothing below it. */
 const props = withDefaults(
@@ -31,11 +31,13 @@ const summary = computed(() => {
     : `{ ${t('api.request.json_keys', { count }, count)} }`
 })
 
-const leaf = computed(() => JSON.stringify(props.value))
+const leaf = computed(() =>
+  isBigInt(props.value) ? String(props.value) : JSON.stringify(props.value),
+)
 const leafTone = computed(() => {
   if (props.value === null) return 'text-dimmed'
   if (isString(props.value)) return 'text-success'
-  if (isNumber(props.value)) return 'text-info'
+  if (isNumber(props.value) || isBigInt(props.value)) return 'text-info'
   return 'text-warning'
 })
 </script>
