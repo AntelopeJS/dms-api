@@ -1,4 +1,14 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { getRequestLogActionOf } from "@/automation/get-request-log";
 import { getRouteDetailActionOf } from "@/automation/get-route-detail";
 import { getRouteErrorsActionOf } from "@/automation/get-route-errors";
@@ -10,12 +20,17 @@ import type {
   RequestLogSample,
   RequestLogSummaryRow,
 } from "@/db/models/request_log.model";
+import { clearAggregateCache } from "@/services/aggregate-cache";
 import { getRouteFacts } from "@/services/route-catalog";
 import type { ErrorGroup } from "@/services/route-health";
 import type { RouteTraffic } from "@/services/route-statistics";
 import { routeStates } from "@/services/route-state";
-import { emptyBucket, type TrafficBucket } from "@/services/traffic";
-import type { TimeRange, TimeWindow } from "@/services/window";
+import {
+  emptyBucket,
+  loadErrorSamples,
+  type TrafficBucket,
+} from "@/services/traffic";
+import { pinnedNow, type TimeRange, type TimeWindow } from "@/services/window";
 import {
   registerRoutes,
   routeHandler,
@@ -261,6 +276,41 @@ describe("api.list-incidents", () => {
     expect(NOW.getTime() - (reads[1]?.range.from.getTime() ?? 0)).toBe(
       30 * DAY,
     );
+  });
+});
+
+describe("api.list-incidents run again and again since one date", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("lets go of the requests of the runs before", async () => {
+    setFlagsFromString("--expose-gc");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const read: WeakRef<RequestLogSample>[] = [];
+    const logs = {
+      samples: () => {
+        const sample = error(5);
+        read.push(new WeakRef(sample));
+        return Promise.resolve([sample]);
+      },
+    };
+    const action = listIncidentsActionOf({
+      refresh,
+      scopeKeys: () => Promise.resolve(null),
+      errors: (range, keys) => loadErrorSamples(logs, range, keys, 500),
+      now: () => pinnedNow(),
+    });
+    for (let run = 0; run < 100; run += 1) {
+      vi.setSystemTime(NOW.getTime() + run * MINUTE);
+      await action.execute({ since: "2026-11-18T10:00:00Z" }, CTX);
+    }
+    clearAggregateCache();
+    await new Promise((done) => setTimeout(done, 0));
+    runInNewContext("gc()");
+
+    expect(read).toHaveLength(100);
+    expect(read.filter((sample) => sample.deref()).length).toBeLessThan(10);
   });
 });
 

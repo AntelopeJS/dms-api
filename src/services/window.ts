@@ -41,6 +41,11 @@ const PRESET_SPAN_MS: Record<WindowPreset, number> = {
   "last-30-days": 30 * MS_PER_DAY,
 };
 
+/** Whether a range of `spanMs` is as long as a preset. */
+export function isPresetSpan(spanMs: number): boolean {
+  return Object.values(PRESET_SPAN_MS).includes(spanMs);
+}
+
 export function isWindowPreset(value: unknown): value is WindowPreset {
   return WINDOW_PRESETS.some((preset) => preset === value);
 }
