@@ -130,6 +130,19 @@ export class Money$ extends Controller("/money") {
   });
 });
 
+describe("the parameters a handler declares", () => {
+  it("read every value of a query parameter without a source", () => {
+    const routes = inspectControllers(`
+export class Search extends Controller("/search") {
+  @Get() tagged(@MultiParameter("tag") tags: string[], @MultiParameter("x-tag", "header") headers: string[]) {}
+}`);
+    expect(routes.get("tagged")?.parameters).toMatchObject([
+      { name: "tag", source: "query", multi: true },
+      { name: "x-tag", source: "header", multi: true },
+    ]);
+  });
+});
+
 describe("the middleware of a route", () => {
   afterEach(unregisterRoutes);
 

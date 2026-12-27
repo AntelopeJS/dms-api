@@ -142,9 +142,9 @@ function declaredParameter(
   ) {
     return undefined;
   }
-  const [name, source = "param"] = decorated.args;
-  if (!name || !source || !isParameterSource(source)) return undefined;
   const multi = decorated.decorator === "MultiParameter";
+  const [name, source = multi ? "query" : "param"] = decorated.args;
+  if (!name || !source || !isParameterSource(source)) return undefined;
   return {
     name,
     source,
