@@ -72,6 +72,7 @@ describe("tester", () => {
         .toBe(200);
     });
 
+    await dms.restart();
     await dms.raw({
       path: "/fx/ok",
       headers: { [TESTER_HEADER]: signedWithSecret },

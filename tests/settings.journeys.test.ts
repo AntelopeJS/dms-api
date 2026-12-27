@@ -207,7 +207,6 @@ async function assertTheModuleRefusesToStartWithAValueTheFormWouldRefuse(
         `${name}: the module stops and says so`,
       )
       .toEqual({ started: false, said: true });
-    await dms.restart();
   }
   const accepted = await dms.startWith({
     statisticsLifetime: 60 * DAY,

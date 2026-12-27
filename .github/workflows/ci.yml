@@ -93,12 +93,16 @@ jobs:
       - run: pnpm build
 
   # The journeys that call the API or run commands, as Vitest integration
-  # tests against backends of the e2e playground on one MongoDB.
+  # tests against backends of the e2e playground, on one MongoDB per shard.
   journeys:
     needs: select
     if: needs.select.outputs.run == 'true'
     runs-on: ${{ vars.RUNNER_CI || (github.event.repository.visibility == 'public' && 'ubuntu-latest' || vars.RUNNER_CI_PRIVATE || 'blacksmith-2vcpu-ubuntu-2404') }}
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     env:
       TZ: UTC
     steps:
@@ -115,7 +119,7 @@ jobs:
           path: ~/.cache/mongodb-binaries
           key: journeys-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       - run: pnpm e2e:build
-      - run: pnpm test:journeys
+      - run: pnpm test:journeys --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
   # The journeys of e2e/ as a Playwright suite: the @smoke ones on a pull
   # request or a push, every journey in two shards in the merge queue, the
