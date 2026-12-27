@@ -328,7 +328,11 @@ export class Dms {
     return this.backend.restart();
   }
 
-  /** Restarts the backend with extra environment variables, runs `body`, then restarts it with the previous ones. */
+  /**
+   * Restarts the backend with extra environment variables and runs `body`.
+   * The previous environment is put back, not the backend: a test restarts
+   * it before its next call.
+   */
   async withEnv(
     env: Record<string, string>,
     body: () => Promise<void>,
@@ -340,7 +344,6 @@ export class Dms {
       await body();
     } finally {
       this.backend.extraEnv = previous;
-      await this.restart();
     }
   }
 

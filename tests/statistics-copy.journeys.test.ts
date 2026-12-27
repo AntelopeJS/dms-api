@@ -64,6 +64,7 @@ async function assertAnUpgradeCountsEachCallOnce(
       .soft(secondLog, "a second start copies nothing")
       .not.toMatch(/of route statistics|statistics copy failed/);
   });
+  await dms.restart();
   expect
     .soft(await oldTable(), "nothing writes to the old table")
     .toEqual(seeded);
