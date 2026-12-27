@@ -161,8 +161,9 @@ export function routeRecoveredTriggerOf(
     }),
     /**
      * Polls every route in scope and emits when a route a previous poll saw
-     * with a watched flag carries none any more. The first poll seeds the
-     * baseline silently; a route leaving the scope is forgotten.
+     * with a watched flag carries none any more, straight away or after a flag
+     * it does not watch. The first poll seeds the baseline silently; a route
+     * leaving the scope is forgotten.
      */
     async activate(config, emit) {
       const watched = new Set<RouteFlag>(
@@ -181,10 +182,13 @@ export function routeRecoveredTriggerOf(
           const next = new Map<string, Seen>();
           for (const route of routes.values()) {
             if (keys && !keys.has(route.key)) continue;
+            const flag = routeFlag(route.state);
+            const before = seen?.get(route.key)?.flag;
+            const ongoing = flag && before && !watched.has(flag);
             next.set(route.key, {
               method: route.method,
               uri: route.uri,
-              flag: routeFlag(route.state),
+              flag: ongoing ? before : flag,
             });
           }
           for (const [key, previous] of seen ?? []) {
