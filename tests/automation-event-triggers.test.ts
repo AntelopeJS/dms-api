@@ -94,6 +94,7 @@ describe("the filter of api.request-captured", () => {
 
   it("takes 5xx only by default, and each configured filter excludes", () => {
     expect(captureFilter({}, all)(captured({ statusCode: 404 }))).toBe(false);
+    expect(captureFilter({ statusMax: null }, all)(captured())).toBe(true);
     const cases: Array<
       [Parameters<typeof captureFilter>[0], Partial<RequestLogSummaryRow>]
     > = [

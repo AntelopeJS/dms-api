@@ -28,7 +28,7 @@ import { activeScopeKeys } from "./scope";
 interface RequestCapturedConfig {
   statusClasses?: RequestLogStatusClass[];
   statusMin?: number;
-  statusMax?: number;
+  statusMax?: number | null;
   methods?: string[];
   routes?: string[];
   pathPrefix?: string;
@@ -96,7 +96,7 @@ export function captureFilter(
   ];
   const { statusMin, statusMax, minResponseTimeMs, pathPrefix } = config;
   if (statusMin !== undefined) tests.push((row) => row.statusCode >= statusMin);
-  if (statusMax !== undefined) tests.push((row) => row.statusCode <= statusMax);
+  if (statusMax) tests.push((row) => row.statusCode <= statusMax);
   if (config.methods?.length) {
     const methods = new Set(
       config.methods.map((method) => method.toUpperCase()),
