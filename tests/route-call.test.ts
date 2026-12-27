@@ -32,6 +32,8 @@ beforeAll(() => {
   registerRoutes(
     routeHandler("get", "/api/orders/:id"),
     routeHandler("post", "/api/orders"),
+    routeHandler("any", "/api/proxy"),
+    routeHandler("any", "/api/monitoring/any"),
     routeHandler("get", "/api/monitoring/overview/health"),
     routeHandler("get", "/dms/fixture"),
     routeHandler("get", "/api/automation/runs"),
@@ -55,12 +57,22 @@ describe("callableRoute", () => {
     });
   });
 
+  it("resolves a method on a route registered for all, which must be named", () => {
+    expect(callableRoute("PUT /api/proxy")).toEqual({
+      method: "PUT",
+      path: "/api/proxy",
+      ref: "PUT /api/proxy",
+    });
+    expect(() => callableRoute("ANY /api/proxy")).toThrow(/GET \/api\/proxy/);
+  });
+
   it("refuses a path no route answers, the console, the DMS, the automation API and page layouts", () => {
     expect(() => callableRoute("DELETE /api/orders/:id")).toThrow(
       /No registered route/,
     );
     for (const ref of [
       "GET /api/monitoring/overview/health",
+      "GET /api/monitoring/any",
       "GET /dms/fixture",
       "GET /api/automation/runs",
       "GET /api/pages/home/pagelayout",

@@ -55,6 +55,8 @@ export const ROUTE_CALL_LIMITS = {
 } as const;
 
 const BODYLESS_METHODS = new Set(["GET", "HEAD"]);
+/** The method of a route registered for every one. */
+const ANY_METHOD = "ANY";
 const DOT_SEGMENTS = new Set([".", ".."]);
 const HEADER_NAME = /^[A-Za-z0-9!#$%&'*+.^_`|~-]+$/;
 
@@ -81,15 +83,22 @@ function refuseInternal(method: string, path: string): never {
 }
 
 /**
- * The registered handler a ref names, when a procedure may call it: not the
- * console's endpoints, not one the DMS registers, not a page layout, not the
- * automation API. Anything else fails
- * the step. The filled path is checked again by {@link prepareRouteCall}.
+ * The registered handler a ref names, one registered for every method
+ * included, when a procedure may call it: not the console's endpoints, not
+ * one the DMS registers, not a page layout, not the automation API. Anything
+ * else fails the step. The filled path is checked again by
+ * {@link prepareRouteCall}.
  */
 export function callableRoute(ref: string) {
   const parsed = parseRouteRef(ref);
   if (!parsed) fail(`"${ref}" is not a METHOD /path route`);
-  const found = findRouteHandler(ref);
+  if (parsed.method === ANY_METHOD) {
+    fail(
+      `"${ref}" answers every method: name the one to call, as in GET ${parsed.path}`,
+    );
+  }
+  const found =
+    findRouteHandler(ref) ?? findRouteHandler(`${ANY_METHOD} ${parsed.path}`);
   if (!found)
     fail(`No registered route answers ${parsed.method} ${parsed.path}`);
   const { handler } = found;
