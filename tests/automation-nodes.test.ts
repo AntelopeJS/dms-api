@@ -418,6 +418,17 @@ describe("the query of api.query-request-logs", () => {
     });
   });
 
+  it("leaves out a date or a status wired from an empty output, and a cleared date", () => {
+    expect(
+      requestLogFilters({
+        since: "",
+        until: null,
+        statusMin: null,
+        statusMax: null,
+      }),
+    ).toEqual({ limit: 50 });
+  });
+
   it("fails on a malformed route ref or date", () => {
     expect(() => requestLogFilters({ route: "/api/orders" })).toThrow(
       /METHOD \/path/,

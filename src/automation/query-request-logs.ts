@@ -28,10 +28,10 @@ interface QueryRequestLogsInput {
   uri?: string;
   method?: string;
   statusClass?: RequestLogStatusClass;
-  statusMin?: number;
-  statusMax?: number;
-  since?: string;
-  until?: string;
+  statusMin?: number | null;
+  statusMax?: number | null;
+  since?: string | null;
+  until?: string | null;
   requestId?: string;
   errorMessage?: string;
   cursor?: string;
@@ -56,8 +56,8 @@ export function requestLogFilters(
     routeMethod: route?.method,
     method: input.method,
     statusClass: input.statusClass,
-    statusMin: input.statusMin,
-    statusMax: input.statusMax,
+    statusMin: input.statusMin ?? undefined,
+    statusMax: input.statusMax ?? undefined,
     since: dateInput("since", input.since),
     until: dateInput("until", input.until),
     requestId: input.requestId,

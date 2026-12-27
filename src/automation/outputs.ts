@@ -91,12 +91,15 @@ export function requireRouteRef(ref: string) {
   return { ...parsed, ref: routeRef(parsed.method, parsed.path) };
 }
 
-/** A date input, or undefined when not given. A step given a non-date fails. */
+/**
+ * A date input, or undefined when not given: unset, null from an empty
+ * output, or the empty text of a cleared field. A step given a non-date fails.
+ */
 export function dateInput(
   name: string,
-  value: string | undefined,
+  value: string | null | undefined,
 ): Date | undefined {
-  if (value === undefined) return undefined;
+  if (!value) return undefined;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) {
     throw new Error(`${name} is not a date: "${value}"`);
