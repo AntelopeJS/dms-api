@@ -1,3 +1,4 @@
+import { copyText } from '../../../utils/clipboard'
 import {
   HISTORY_MAX,
   type HistoryEntry,
@@ -97,10 +98,7 @@ export function useTesterActions(
   }
 
   async function copyCurl() {
-    const copied = await navigator.clipboard.writeText(curl()).then(
-      () => true,
-      () => false,
-    )
+    const copied = await copyText(curl())
     if (copied) {
       toast.add({
         title: t('api.request.curl_copied'),

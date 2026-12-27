@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   capturedSnippetRequest,
   fillPath,
@@ -7,6 +7,7 @@ import {
   toFetch,
   withQuery,
 } from '../app/utils/snippets'
+import { copyText } from '../app/utils/clipboard'
 import { closestMatch } from '../app/utils/search'
 import {
   cachedDateFormat,
@@ -436,6 +437,24 @@ describe('snippets of a route and a text', () => {
     expect(withQuery('/api/orders', { page: '2', empty: '' })).toBe(
       '/api/orders?page=2',
     )
+  })
+})
+
+describe('copyText', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('says it failed on a page served over HTTP, which has no clipboard', async () => {
+    vi.stubGlobal('navigator', {})
+    expect(await copyText('curl')).toBe(false)
+  })
+
+  it('says whether the browser took the text', async () => {
+    const writeText = vi.fn().mockResolvedValueOnce(undefined)
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+    expect(await copyText('curl')).toBe(true)
+    expect(writeText).toHaveBeenCalledWith('curl')
+    writeText.mockRejectedValueOnce(new Error('denied'))
+    expect(await copyText('curl')).toBe(false)
   })
 })
 

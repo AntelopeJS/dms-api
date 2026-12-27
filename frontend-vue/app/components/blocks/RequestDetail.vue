@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { copyText } from '../../utils/clipboard'
 import { byteLength, formatMs, unbreakable } from '../../utils/format'
 import { errorStatus } from '../../utils/http'
 import {
@@ -189,10 +190,7 @@ const curl = computed(() =>
 )
 
 async function copyCurl() {
-  const copied = await navigator.clipboard.writeText(curl.value).then(
-    () => true,
-    () => false,
-  )
+  const copied = await copyText(curl.value)
   if (copied) {
     toast.add({
       title: t('api.request.curl_copied'),

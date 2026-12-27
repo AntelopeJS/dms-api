@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
+import { copyText } from '../../utils/clipboard'
 import { routeSnippetRequest, toCurl } from '../../utils/snippets'
 import { hasRequestBody } from '../../utils/http'
 import { windowParts } from '../../utils/routeExplorer'
@@ -162,10 +163,7 @@ async function copyCurl() {
       hasRequestBody(route.value.method),
     ),
   )
-  const copied = await navigator.clipboard.writeText(curl).then(
-    () => true,
-    () => false,
-  )
+  const copied = await copyText(curl)
   if (copied) {
     toast.add({
       title: t('api.request.curl_copied'),
