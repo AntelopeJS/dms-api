@@ -12,6 +12,9 @@ export type StatusTab = "2xx" | "4xx" | "5xx";
 /** The request table's tab listing every status. */
 const ALL_TAB = "all";
 
+/** The logs page's "All time" period: every request kept. */
+const ALL_TIME = "all";
+
 /** The page a link to the logs leaves from, which the logs page names. */
 type LinkOrigin = "overview" | "routes";
 
@@ -29,14 +32,15 @@ export interface LogsLinkOptions {
   /**
    * The period the figure that links here was computed over, so the logs
    * open on the same requests: the page's `PeriodSelector` reads it from
-   * `?api.period=last-24h`.
+   * `?api.period=last-24h`. Without one, a link that names a range or a
+   * request ID opens on "All time", and any other on the user's last choice.
    */
   period?: WindowPreset | null;
   /**
    * A range the requests must fall in, `[from, to)`: an incident's requests,
    * not the whole window's. A linked filter (`?since=` / `?until=`, ISO
-   * timestamps) within the page's period, which stays the one the user
-   * chose: the link names none of its own. Either bound may be left open.
+   * timestamps) that narrows the page's period and never widens it. Either
+   * bound may be left open.
    */
   range?: Partial<TimeRange>;
   /** Where the link leaves from: "Last 24 hours · from Overview". */
@@ -98,7 +102,10 @@ export function logsLink(options: LogsLinkOptions = {}): string {
   }
   const narrows = Object.keys(query).length > 0;
   if (options.slow) query.slow = "true";
-  if (options.period) query[PERIOD_QUERY_KEY] = options.period;
+  const period =
+    options.period ??
+    (options.range || options.requestId ? ALL_TIME : undefined);
+  if (period) query[PERIOD_QUERY_KEY] = period;
   if (options.from) query.from = options.from;
   const tab = options.tab ?? (narrows ? ALL_TAB : undefined);
   if (tab) query[`${LOGS_TABLE_KEY}.tab`] = tab;

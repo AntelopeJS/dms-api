@@ -274,7 +274,7 @@ describe("healthOutput", () => {
       routesNeedingAttention: 3,
       scope: "own",
       logsPath:
-        "/modules/api/logs?since=2026-11-20T09%3A40%3A00.000Z&requests.tab=5xx",
+        "/modules/api/logs?since=2026-11-20T09%3A40%3A00.000Z&api.period=all&requests.tab=5xx",
       checkedAt: "2026-11-20T10:00:03.000Z",
     });
   });

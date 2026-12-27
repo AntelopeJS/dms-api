@@ -178,7 +178,7 @@ describe("api.list-incidents", () => {
       topErrorMessage: "boom",
     });
     expect(incidents[1].logsPath).toBe(
-      "/modules/api/logs?route=POST+%2Fhook&since=2026-11-20T08%3A20%3A00.000Z&until=2026-11-20T08%3A21%3A00.001Z&requests.tab=5xx",
+      "/modules/api/logs?route=POST+%2Fhook&since=2026-11-20T08%3A20%3A00.000Z&until=2026-11-20T08%3A21%3A00.001Z&api.period=all&requests.tab=5xx",
     );
   });
 });

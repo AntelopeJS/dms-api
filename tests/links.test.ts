@@ -45,6 +45,15 @@ describe("logsLink", () => {
     expect(link.get("until")).toBe("1970-01-01T00:01:00.000Z");
     expect(link.get("api.period")).toBe("last-24h");
   });
+
+  it("opens a range or a request id on all time, not on a last choice that hides it", () => {
+    const range = { from: new Date(0), to: new Date(60_000) };
+    expect(query(logsLink({ range })).get("api.period")).toBe("all");
+    expect(query(logsLink({ requestId: "auto-1" })).get("api.period")).toBe(
+      "all",
+    );
+    expect(query(logsLink({ route: "GET /a" })).has("api.period")).toBe(false);
+  });
 });
 
 describe("the links the automation nodes hand on", () => {

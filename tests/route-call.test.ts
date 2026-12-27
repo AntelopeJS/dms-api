@@ -138,7 +138,7 @@ describe("prepareRouteCall", () => {
         ?.source,
     ).toBe("automation");
     expect(call.logsPath).toBe(
-      "/modules/api/logs?requestId=auto-run1-node1&requests.tab=all",
+      "/modules/api/logs?requestId=auto-run1-node1&api.period=all&requests.tab=all",
     );
   });
 
