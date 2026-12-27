@@ -209,9 +209,11 @@ function figureVersus(
 }
 
 const timedAverage = (bucket: TrafficBucket) =>
+  bucket.timed > 0 ? averageLatency(bucket) : null;
+const roundedAverage = (bucket: TrafficBucket) =>
   bucket.timed > 0 ? Math.round(averageLatency(bucket)) : null;
 const timedMax = (bucket: TrafficBucket) =>
-  bucket.timed > 0 ? Math.round(bucket.maxLatency) : null;
+  bucket.timed > 0 ? bucket.maxLatency : null;
 const calledErrorRate = (bucket: TrafficBucket) =>
   bucket.requests > 0 ? errorRate(bucket) : null;
 
@@ -475,9 +477,9 @@ export function latencyChart(
     },
   ];
   const value = Math.round(averageLatency(traffic.total));
-  const before = traffic.previous ? timedAverage(traffic.previous) : null;
+  const before = traffic.previous ? roundedAverage(traffic.previous) : null;
   const compared =
-    before === null ? {} : comparisonSeries(traffic, timedAverage);
+    before === null ? {} : comparisonSeries(traffic, roundedAverage);
   const highest = Math.max(
     slowThresholdMs,
     ...[...series, ...(compared.comparisonSeries ?? [])].flatMap((line) =>

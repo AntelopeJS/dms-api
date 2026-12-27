@@ -144,8 +144,7 @@ function slowRouteVersus(
 ): ComposedText | undefined {
   const comparison = shownComparison(window);
   if (!comparison || !previous) return undefined;
-  const total = sumBuckets(previous.routes.get(key) ?? []);
-  const before = total.timed > 0 ? Math.round(averageLatency(total)) : 0;
+  const before = averageLatency(sumBuckets(previous.routes.get(key) ?? []));
   return versusText(comparison, average, before, milliseconds);
 }
 
@@ -187,7 +186,7 @@ export async function getSlowestRoutes(
             calls: total.requests,
             max: total.maxLatency,
           }),
-          slowRouteVersus(window, average, previous, key),
+          slowRouteVersus(window, averageLatency(total), previous, key),
         ),
         route: ref,
         value: average,

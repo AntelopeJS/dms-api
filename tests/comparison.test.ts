@@ -319,6 +319,27 @@ describe("Overview comparisons", () => {
   });
 });
 
+describe("a route answering within half a millisecond the period before", () => {
+  it("is compared with its calls then, not said to have had none", async () => {
+    logs = new FakeLogs(
+      logs.rows.map((row) => ({
+        ...row,
+        responseTimeMs: (row.responseTimeMs ?? 0) / 100,
+      })),
+    );
+    const window = windowFor("previous-period");
+    const { items } = await getSlowestRoutes(fakeModels(), window, null);
+    const route = { method: "GET", path: "/a" };
+    const traffic = await loadRouteTraffic(fakeModels(), route, window);
+    const [, latency, , max] = routeSummary(traffic, 1000).items;
+    for (const text of [items[0]?.description, latency?.detail, max?.detail]) {
+      expect.soft(text).toMatchObject({
+        params: { versus: { key: "api.compare.versus.previous_period" } },
+      });
+    }
+  });
+});
+
 describe("Routes comparisons", () => {
   const route = { method: "GET", path: "/a" };
 
