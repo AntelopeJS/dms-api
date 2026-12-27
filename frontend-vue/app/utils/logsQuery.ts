@@ -31,25 +31,28 @@ export const LOG_METHODS = [
 ] as const
 
 /** Filters only a link sets: the bar shows them as chips, each removable. */
-export const LINK_FILTER_KEYS = ['route', 'path', 'error'] as const
+export const LINK_FILTER_KEYS = ['route', 'path', 'error', 'requestId'] as const
 export type LinkFilterKey = (typeof LINK_FILTER_KEYS)[number]
 
 /** Pages a link to the request logs may name as its origin (`?from=`). */
 const LINK_ORIGINS = ['overview', 'routes'] as const
 type LinkOrigin = (typeof LINK_ORIGINS)[number]
 
-/** An incident's range, `[from, to)`, which a link narrows the rows to. */
+/**
+ * An incident's range, `[from, to)`, which a link narrows the rows to. A link
+ * may name one bound alone.
+ */
 interface IncidentRange {
-  from: Date
-  to: Date
+  from?: Date
+  to?: Date
 }
 
 /**
  * The filters of the request logs, as the URL holds them: `?method=`,
- * `?slow=`, `?route=`, `?path=`, `?error=` and an incident's `?since=` and
- * `?until=` are the request table's arrival filters, which keep a reload,
- * Back and a shared link on one filter state. `?from=` names the page a link
- * came from.
+ * `?slow=`, `?route=`, `?path=`, `?error=`, `?requestId=` and an incident's
+ * `?since=` and `?until=` are the request table's arrival filters, which keep
+ * a reload, Back and a shared link on one filter state. `?from=` names the
+ * page a link came from.
  */
 export interface LogsFilters {
   method?: string
@@ -58,6 +61,7 @@ export interface LogsFilters {
   /** A path exactly as requested: one resource of a route. */
   path?: string
   error?: string
+  requestId?: string
   incident?: IncidentRange
   from?: LinkOrigin
 }
@@ -71,8 +75,18 @@ export interface LogsFiltersPatch {
   route?: null
   path?: null
   error?: null
+  requestId?: null
   /** Removes the incident's range. */
   incident?: null
+}
+
+/** The change that removes every filter a link sets. */
+export const NO_LINK_FILTERS: LogsFiltersPatch = {
+  route: null,
+  path: null,
+  error: null,
+  requestId: null,
+  incident: null,
 }
 
 function single(value: QueryValue): string | undefined {
@@ -93,11 +107,11 @@ function date(value: string | undefined): Date | undefined {
   return Number.isNaN(parsed.getTime()) ? undefined : parsed
 }
 
-/** `?since=` / `?until=`, when both read as dates. */
+/** `?since=` / `?until=`, each when it reads as a date, as the table does. */
 function readIncident(query: Query): IncidentRange | undefined {
   const from = date(single(query.since))
   const to = date(single(query.until))
-  return from && to ? { from, to } : undefined
+  return from || to ? { from, to } : undefined
 }
 
 /** The filters a URL query holds; a value the table would not apply is left out. */
@@ -108,6 +122,7 @@ export function readLogsFilters(query: Query): LogsFilters {
     route: single(query.route),
     path: single(query.path),
     error: single(query.error),
+    requestId: single(query.requestId),
     incident: readIncident(query),
     from: oneOf(LINK_ORIGINS, single(query.from)),
   }
@@ -135,8 +150,8 @@ export function linkedPeriod(period: LogsPeriod): LogsQuery {
 }
 
 /**
- * Whether a link's filters narrow the table: a route, a path, an error, an
- * incident's range.
+ * Whether a link's filters narrow the table: a route, a path, an error, a
+ * request ID, an incident's range.
  */
 function hasLinkFilters(filters: LogsFilters): boolean {
   return LINK_FILTER_KEYS.some((key) => !!filters[key]) || !!filters.incident
@@ -175,12 +190,15 @@ export function withLogsFilters(query: Query, patch: LogsFiltersPatch) {
   if ('route' in patch) set('route', null)
   if ('path' in patch) set('path', null)
   if ('error' in patch) set('error', null)
+  if ('requestId' in patch) set('requestId', null)
   if ('incident' in patch) {
     set('since', null)
     set('until', null)
   }
   const linked =
-    LINK_FILTER_KEYS.some((key) => next.has(key)) || next.has('since')
+    LINK_FILTER_KEYS.some((key) => next.has(key)) ||
+    next.has('since') ||
+    next.has('until')
   if (patch.allTime || !linked) next.delete('from')
   return Object.fromEntries(next)
 }
@@ -191,12 +209,9 @@ export function withLogsFilters(query: Query, patch: LogsFiltersPatch) {
  */
 export function clearedLogsFilters(query: Query): LogsQuery {
   return withLogsFilters(query, {
+    ...NO_LINK_FILTERS,
     method: null,
     slow: false,
-    route: null,
-    path: null,
-    error: null,
-    incident: null,
   })
 }
 

@@ -5,6 +5,7 @@ import {
   isRouteRef,
   LINK_FILTER_KEYS,
   LOG_METHODS,
+  NO_LINK_FILTERS,
   readLogsFilters,
   routeMethod,
   windowPreset,
@@ -72,6 +73,7 @@ interface Chip {
 function linkRemoval(key: LinkFilterKey): LogsFiltersPatch {
   if (key === 'route') return { route: null }
   if (key === 'path') return { path: null }
+  if (key === 'requestId') return { requestId: null }
   return { error: null }
 }
 
@@ -99,15 +101,18 @@ const chips = computed<Chip[]>(() => {
     return value ? [linkChip(key, value)] : []
   })
   const incident = current.incident
-  if (incident)
+  if (incident) {
+    const { from, to } = incident
+    const bounds = from && to ? 'incident' : from ? 'since' : 'until'
     list.push({
       key: 'incident',
-      label: t('api.logs.linked.incident', {
-        since: formatRelativeDay(incident.from, dateFormat.value),
-        until: formatRelativeDay(incident.to, dateFormat.value),
+      label: t(`api.logs.linked.${bounds}`, {
+        since: formatRelativeDay(from, dateFormat.value),
+        until: formatRelativeDay(to, dateFormat.value),
       }),
       remove: { incident: null },
     })
+  }
   return list
 })
 
@@ -238,7 +243,7 @@ defineShortcuts({
         color="neutral"
         variant="link"
         :label="t('api.logs.linked.clear')"
-        @click="apply({ route: null, path: null, error: null, incident: null })"
+        @click="apply(NO_LINK_FILTERS)"
       />
     </template>
 

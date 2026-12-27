@@ -303,7 +303,10 @@
         "route_unknown_hint": "Le lien ne nomme aucune route (MÉTHODE /chemin) : aucune requête n'y correspond.",
         "path": "Chemin = {value}",
         "error": "Erreur contient « {value} »",
+        "requestId": "ID de requête = {value}",
         "incident": "Incident {since} → {until}",
+        "since": "Début : {since}",
+        "until": "Fin : {until}",
         "remove": "Retirer le filtre {label}",
         "clear": "Retirer les filtres du lien"
       },
@@ -341,6 +344,7 @@
         "search_description": "La recherche porte sur les chemins, les ID de requête et les messages d'erreur.",
         "route_title": "Aucune requête pour {route}",
         "error_filter_title": "Aucune requête ne porte cette erreur",
+        "request_id_title": "Aucune requête n'a l'ID {id}",
         "incident_title": "Aucune requête pendant cet incident",
         "link_description": "Le filtre apporté par le lien ne correspond à aucune requête capturée.",
         "remove_link": "Retirer le filtre du lien",

@@ -303,7 +303,10 @@
         "route_unknown_hint": "The link names no route (METHOD /path): no request matches it.",
         "path": "Path is {value}",
         "error": "Error contains “{value}”",
+        "requestId": "Request ID is {value}",
         "incident": "Incident {since} → {until}",
+        "since": "Since {since}",
+        "until": "Until {until}",
         "remove": "Remove the filter {label}",
         "clear": "Clear linked filters"
       },
@@ -341,6 +344,7 @@
         "search_description": "The search looks in paths, request IDs and error messages.",
         "route_title": "No request for {route}",
         "error_filter_title": "No request carries this error",
+        "request_id_title": "No request has the ID {id}",
         "incident_title": "No request during this incident",
         "link_description": "The filter the link brought matches no captured request.",
         "remove_link": "Remove the linked filter",

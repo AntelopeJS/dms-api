@@ -5,6 +5,7 @@ import {
   hasLogsFilters,
   isAllTime,
   logsEmptyCause,
+  NO_LINK_FILTERS,
   readLogsFilters,
   windowPreset,
   withLogsFilters,
@@ -146,7 +147,11 @@ const content = computed(() => {
             ? t('api.logs.empty.route_title', { route: current.path })
             : current.error
               ? t('api.logs.empty.error_filter_title')
-              : t('api.logs.empty.incident_title'),
+              : current.requestId
+                ? t('api.logs.empty.request_id_title', {
+                    id: current.requestId,
+                  })
+                : t('api.logs.empty.incident_title'),
         description: [t('api.logs.empty.link_description'), narrowedLine]
           .filter(Boolean)
           .join(' '),
@@ -156,15 +161,7 @@ const content = computed(() => {
             icon: 'i-ph-x',
             color: 'neutral' as const,
             variant: 'outline' as const,
-            onClick: () =>
-              go(
-                withLogsFilters(route.query, {
-                  route: null,
-                  path: null,
-                  error: null,
-                  incident: null,
-                }),
-              ),
+            onClick: () => go(withLogsFilters(route.query, NO_LINK_FILTERS)),
           },
           ...widen(),
           ...(describeFilters(current).length ? [clearFilters()] : []),
