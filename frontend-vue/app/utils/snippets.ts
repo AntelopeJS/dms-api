@@ -191,7 +191,9 @@ function urlOf(request: SnippetRequest, variables: Variables): Part[] {
   request.path.split('/').forEach((segment, index) => {
     if (index > 0) url.push('/')
     if (!PATH_PARAM.test(segment)) {
-      url.push(segment)
+      url.push(
+        ...unmask(segment, () => 'path_value', 'value in the path', variables),
+      )
       return
     }
     const name = segment.slice(1)
@@ -199,10 +201,11 @@ function urlOf(request: SnippetRequest, variables: Variables): Part[] {
       request.pathParams && Object.hasOwn(request.pathParams, name)
         ? request.pathParams[name]
         : undefined
+    const where = `path parameter :${name}`
     url.push(
-      value
-        ? encodeURIComponent(value)
-        : variables.add(name, `value of the path parameter :${name}`),
+      ...(value
+        ? encodeParts(unmask(value, () => name, where, variables))
+        : [variables.add(name, `value of the ${where}`)]),
     )
   })
   const pairs = Object.entries(request.query ?? {}).flatMap(([key, value]) =>

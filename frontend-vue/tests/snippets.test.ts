@@ -191,6 +191,37 @@ describe('masked values in snippets', () => {
   })
 })
 
+describe('variables of a path in snippets', () => {
+  it('turns the masked values of a path into variables', () => {
+    const captured = toCurl(
+      capturedSnippetRequest(
+        { method: 'GET', rawPath: '/reset/[REDACTED]/caf%C3%A9' },
+        'http://api.test',
+      ),
+    )
+    expect(captured).toBe(
+      [
+        '# PATH_VALUE: value in the path, masked as [REDACTED] when the request was captured',
+        `curl -X GET "http://api.test/reset/$PATH_VALUE/caf%C3%A9"`,
+      ].join('\n'),
+    )
+    const route = {
+      method: 'GET',
+      path: '/reset/:token',
+      requiresAuth: false,
+      contract: { exampleBody: null, examplePath: { token: '[REDACTED]' } },
+    }
+    const example = routeSnippetRequest(route, 'http://api.test', false)
+    expect(toCurl(example)).toBe(
+      [
+        '# TOKEN: path parameter :token, masked as [REDACTED] when the request was captured',
+        `curl -X GET "http://api.test/reset/$TOKEN"`,
+      ].join('\n'),
+    )
+    expect(toFetch(example)).toContain('fetch(`http://api.test/reset/${TOKEN}`')
+  })
+})
+
 describe('text of the request in snippets', () => {
   it('keeps each key on one line of the comments, quoted unless plain', () => {
     const snippet = capturedSnippetRequest(
