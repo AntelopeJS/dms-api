@@ -14,7 +14,10 @@ import { normalizeRoutePath } from "@/db/tables/routes_statistics.table";
 import { RoutesPage } from "@/pages/routes";
 import { apiOrigin } from "@/services/api-origin";
 import { routeRef } from "@/services/links";
-import { isInternalTraffic } from "@/services/request-log/capture";
+import {
+  isDmsConsoleCall,
+  isInternalTraffic,
+} from "@/services/request-log/capture";
 import {
   type CatalogModels,
   findRoute,
@@ -152,9 +155,15 @@ export class RoutesController extends Controller("/api/monitoring/routes") {
         state.lastCallAt ?? (await lastCallBefore(detail.method, detail.path)),
       inScope: !keys || keys.has(scopeRouteKey(detail.method, detail.path)),
       /**
-       * The console's own routes are never logged: no Captured tab for them.
+       * The console's own routes, and those the DMS console calls by itself,
+       * are never logged: no Captured tab for them.
        */
-      captured: !isInternalTraffic(detail.path),
+      captured:
+        !isInternalTraffic(detail.path) &&
+        !isDmsConsoleCall({
+          location: detail.path,
+          module: detail.module ?? undefined,
+        }),
       requests24h: requests,
       healthWindowMinutes: HEALTH_THRESHOLDS.lookbackMinutes,
       healthWindow: health.healthWindow,

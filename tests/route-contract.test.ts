@@ -1,16 +1,24 @@
 import type { RouteHandler } from "@antelopejs/interface-api";
+import { ImplementInterface } from "@antelopejs/interface-core";
+import { ListModules } from "@antelopejs/interface-core/modules";
 import {
   GetModel,
   RegisterSchema,
 } from "@antelopejs/interface-database-decorators";
+import { GetApiBaseUrl } from "@antelopejs/interface-dms/api-base-url";
+import { User } from "@antelopejs/interface-dms/auth/db";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { requestLogs, RouteModel, routeStatistics } from "@/db";
+import { ApiSettings } from "@/db/tables/api_settings.table";
 import type { RequestLog } from "@/db/tables/request_log.table";
+import { RoutesController } from "@/routes/routes";
 import { clearAggregateCache } from "@/services/aggregate-cache";
 import { resolveRequestRoute } from "@/services/request-log/capture";
 import { mapPathParams } from "@/services/request-log/path-params";
 import { getRouteDetail } from "@/services/route-catalog";
+import { loadSettings } from "@/services/settings";
 import { SCHEMA_NAME } from "@/types";
+import { serveTable } from "./helpers/database";
 import { serveEvents } from "./helpers/events";
 import {
   registeredRoute,
@@ -117,5 +125,33 @@ describe("the traffic a route's contract is read from", () => {
       rawPath,
     });
     expect(contract.total).toBe(1);
+  });
+});
+
+describe("the detail of a route", () => {
+  it("says whether its calls are captured", async () => {
+    serveEvents();
+    ImplementInterface(
+      { GetApiBaseUrl, ListModules },
+      {
+        GetApiBaseUrl: () => Promise.resolve(undefined),
+        ListModules: () => Promise.resolve([]),
+      },
+    );
+    await serveTable("routes");
+    vi.spyOn(routeStatistics, "getAll").mockResolvedValue([]);
+    await loadSettings({
+      getSingleton: () =>
+        Promise.resolve(Object.assign(new ApiSettings(), { scope: "all" })),
+    });
+    registerRoutes(
+      routeHandler("get", "/api/orders"),
+      routeHandler("get", "/api/auth/me"),
+    );
+    const controller = new RoutesController();
+    const captured = async (route: string) =>
+      (await controller.getDetail(new User(), route)).captured;
+    expect(await captured("GET /api/orders")).toBe(true);
+    expect(await captured("GET /api/auth/me")).toBe(false);
   });
 });
