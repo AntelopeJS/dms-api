@@ -50,6 +50,58 @@ describe('a call without an answer of the API', () => {
   })
 })
 
+describe('the history of a route', () => {
+  const bodies = () =>
+    loadHistory('POST /api/orders').map((entry) => entry.result.body)
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+  })
+
+  async function send(tester: ReturnType<typeof bench.mount>['tester']) {
+    vi.setSystemTime(Date.now() + 1000)
+    void tester.send()
+    await settle()
+  }
+
+  it('keeps the calls of two browser tabs, newest first', async () => {
+    const one = bench.mount().tester
+    const two = bench.mount().tester
+    await send(one)
+    await bench.answer(0, answered('tab one'))
+    await send(two)
+    await bench.answer(1, answered('tab two'))
+    await send(one)
+    await bench.answer(2, answered('tab one again'))
+    expect(bodies()).toEqual(['tab one again', 'tab two', 'tab one'])
+    expect(one.history.value.map((entry) => entry.result.body)).toEqual(
+      bodies(),
+    )
+  })
+
+  it('keeps a call answered while the Tester was closed', async () => {
+    const first = bench.mount()
+    await send(first.tester)
+    first.unmount()
+    const { tester } = bench.mount()
+    await bench.answer(0, answered('late'))
+    await send(tester)
+    await bench.answer(1, answered('new'))
+    expect(bodies()).toEqual(['new', 'late'])
+  })
+
+  it('stops at 25 calls, the oldest dropped', async () => {
+    const { tester } = bench.mount()
+    for (let call = 0; call < 27; call++) {
+      await send(tester)
+      await bench.answer(call, answered(String(call)))
+    }
+    expect(bodies()).toEqual(
+      Array.from({ length: 25 }, (_, index) => String(26 - index)),
+    )
+  })
+})
+
 describe('a call that waits for its source token', () => {
   function heldTokens() {
     const grants: Array<() => void> = []

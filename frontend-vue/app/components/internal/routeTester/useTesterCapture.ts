@@ -4,9 +4,12 @@ import {
   capturedSummary,
   type TesterResult,
 } from '../../../utils/testerRequest'
+import { withStoredCalls } from '../../../utils/storedCalls'
 import { patchResult, saveHistory } from '../../../utils/testerHistory'
 import type { CapturedRow, ReadJson } from './testerTypes'
 import type { TesterState } from './useTesterState'
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /**
  * What the module captured of a call, and the answer the tester shows. The
@@ -31,8 +34,6 @@ export function useTesterCapture(state: TesterState) {
     capturedAvailable,
     session,
   } = state
-
-  const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
   async function findCaptured(
     read: ReadJson,
@@ -110,7 +111,8 @@ export function useTesterCapture(state: TesterState) {
     if (value.error === 'proxy_failed') patch.error = 'response_too_large'
     result.value = { ...value, ...patch }
     if (!session.activeRef) return
-    history.value = patchResult(history.value, id, patch)
+    const calls = withStoredCalls(session.activeRef, history.value)
+    history.value = patchResult(calls, id, patch)
     saveHistory(session.activeRef, history.value)
   }
 
