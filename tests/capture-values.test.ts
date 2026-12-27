@@ -7,7 +7,12 @@ import { getConfig, setConfig } from "@/config";
 import { construct } from "@/index";
 import { drainCaptures } from "@/services/request-log/capture";
 import { isSensitiveHeader } from "@/services/request-log/redaction";
-import { validateSettings } from "@/services/settings-form";
+import { getEffectiveSettings } from "@/services/settings";
+import {
+  editableValues,
+  toSettingsUpdate,
+  validateSettings,
+} from "@/services/settings-form";
 import { received, serveClientIp } from "./helpers/capture";
 import { serveEvents } from "./helpers/events";
 import {
@@ -99,7 +104,7 @@ it("starts without the credential headers it is set to capture, named in one war
       ),
     ],
   ]);
-  expect(getConfig().requestLogCaptureHeaders).toEqual(["X-Tenant", "accept"]);
+  expect(getConfig().requestLogCaptureHeaders).toEqual(["x-tenant", "accept"]);
 
   const log = await storedFor("/reset/:token", "/reset/1", {
     "x-access-key": SECRET,
@@ -118,6 +123,16 @@ it("captures a header the configuration names with spaces around it", async () =
   await construct({ requestLogCaptureHeaders: [" X-Tenant "] });
   const log = await storedFor("/orders", "/orders", { "x-tenant": "acme" });
   expect(log.requestHeaders).toEqual({ "x-tenant": "acme" });
+});
+
+it("keeps reading the header list from the configuration after another setting is saved", async () => {
+  await construct({ requestLogCaptureHeaders: ["X-Tenant", "Accept "] });
+  const saved = validateSettings(
+    { ...editableValues(getEffectiveSettings()), scope: "all" },
+    isSensitiveHeader,
+  );
+  if (!saved.ok) throw new Error("the form refused what it shows");
+  expect(toSettingsUpdate(saved.data).requestLogCaptureHeaders).toBeNull();
 });
 
 it("starts without a warning when no captured header carries a credential", async () => {
