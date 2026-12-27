@@ -1,5 +1,14 @@
 import type { Component } from 'vue'
-import { expect, it, vi } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
+import {
+  regionalDateTimeFormat,
+  regionalFormatLocale,
+  setRegionalPreferencesSource,
+} from '#dms-core/app/utils/regional'
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
 
 /** Loads the module entry with the DMS's auto-imported helpers it calls on load. */
 async function loadModule() {
@@ -67,4 +76,32 @@ it('registers the blocks the backend pages name, and nothing else', async () => 
     defaultRoute,
     { global: true },
   )
+})
+
+interface CellType {
+  id: string
+  formatter: {
+    default: (value: string, locale: string) => { children: string }
+  }
+}
+
+it('writes the time of a cell for the user being rendered, not for the first one', async () => {
+  const types: CellType[] = []
+  vi.stubGlobal('useDataTypes', () => ({
+    registerDataType: (type: CellType) => types.push(type),
+  }))
+  vi.stubGlobal('regionalFormatLocale', regionalFormatLocale)
+  vi.stubGlobal('regionalDateTimeFormat', regionalDateTimeFormat)
+  let timeZone = 'Asia/Tokyo'
+  setRegionalPreferencesSource(() => ({ timeZone }))
+  vi.stubGlobal('defineDmsPlugin', (setup: () => void) => setup())
+  vi.resetModules()
+  await import('../app/plugins/displays')
+  const cell = () =>
+    types
+      .find((type) => type.id === 'api:time')
+      ?.formatter.default('2026-10-10T12:00:00Z', 'en').children
+  expect(cell()).toContain('21:00:00')
+  timeZone = 'America/New_York'
+  expect(cell()).toContain('08:00:00')
 })
