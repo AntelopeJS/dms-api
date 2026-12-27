@@ -7,6 +7,7 @@ import {
   fillPath,
   type PreparedRouteCall,
   prepareRouteCall,
+  type RouteCallInput,
   sendRouteCall,
 } from "@/services/route-call";
 import { requestMark } from "@/services/tester-source";
@@ -76,8 +77,18 @@ describe("fillPath", () => {
     );
   });
 
-  it("refuses a missing, empty, inherited or dot value", () => {
-    expect(() => fillPath("/api/orders/:id", {})).toThrow(/pathParams.id/);
+  it("refuses a missing, null, empty, inherited or dot value", () => {
+    const unset: RouteCallInput["pathParams"][] = [
+      undefined,
+      null,
+      {},
+      { id: null },
+    ];
+    for (const params of unset) {
+      expect(() => fillPath("/api/orders/:id", params)).toThrow(
+        /pathParams.id/,
+      );
+    }
     expect(() => fillPath("/api/orders/:id", { id: "" })).toThrow();
     expect(() => fillPath("/api/:constructor", {})).toThrow();
     expect(() => fillPath("/api/orders/:id", { id: ".." })).toThrow(/\.\./);
@@ -126,6 +137,22 @@ describe("prepareRouteCall", () => {
     expect(call.headers.get("authorization")).toBe("Bearer s");
     expect(call.headers.get("content-type")).toBe("application/json");
     expect(call.body).toBe('{"a":1}');
+  });
+
+  it("leaves a null query, or a null parameter of one, out of the URL", async () => {
+    origin = "https://api.example.com";
+    const urlOf = async (query: RouteCallInput["query"]) =>
+      (
+        await prepareRouteCall(
+          { route: "POST /api/orders", query },
+          "r",
+          readOrigin,
+        )
+      ).url;
+    expect(await urlOf(null)).toBe("https://api.example.com/api/orders");
+    expect(await urlOf({ page: null, tag: ["a"] })).toBe(
+      "https://api.example.com/api/orders?tag=a",
+    );
   });
 
   it("refuses an unknown profile, a body on a GET, an oversized body and a missing origin", async () => {

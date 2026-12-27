@@ -14,8 +14,9 @@ import { issueSourceToken } from "./tester-source";
 /** What `api.call-route` asks for. */
 export interface RouteCallInput {
   route: string;
-  pathParams?: Record<string, string>;
-  query?: Record<string, string | string[]>;
+  /** A null value, wired from an empty output, counts as missing. */
+  pathParams?: Record<string, string | null> | null;
+  query?: Record<string, string | string[] | null> | null;
   body?: JsonBody;
   credential?: string | null;
   timeoutMs?: number;
@@ -109,7 +110,7 @@ export function callableRoute(ref: string) {
  */
 export function fillPath(
   path: string,
-  params: Record<string, string> = {},
+  params?: RouteCallInput["pathParams"],
 ): string {
   return path
     .split("/")
@@ -121,8 +122,9 @@ export function fillPath(
         );
       }
       const name = segment.slice(1);
-      const value = Object.hasOwn(params, name) ? params[name] : undefined;
-      if (value === undefined || value === "") {
+      const value =
+        params && Object.hasOwn(params, name) ? params[name] : undefined;
+      if (value === undefined || value === null || value === "") {
         fail(`pathParams.${name} is required by the route`);
       }
       if (DOT_SEGMENTS.has(value)) {
@@ -133,10 +135,10 @@ export function fillPath(
     .join("/");
 }
 
-function queryString(query: RouteCallInput["query"] = {}): string {
+function queryString(query: RouteCallInput["query"]): string {
   const search = new URLSearchParams();
-  for (const [name, value] of Object.entries(query)) {
-    for (const each of Array.isArray(value) ? value : [value]) {
+  for (const [name, value] of Object.entries(query ?? {})) {
+    for (const each of [value ?? []].flat()) {
       search.append(name, each);
     }
   }
