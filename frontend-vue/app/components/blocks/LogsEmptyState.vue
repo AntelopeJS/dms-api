@@ -166,6 +166,7 @@ const content = computed(() => {
                 }),
               ),
           },
+          ...widen(),
           ...(describeFilters(current).length ? [clearFilters()] : []),
         ],
       }
