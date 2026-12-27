@@ -7,12 +7,17 @@ import {
   UnregisterRoute,
 } from "@antelopejs/interface-api";
 import { ModuleKind, ScriptTarget, transpileModule } from "typescript";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   getRouteInspection,
   inferredTypeOf,
   type RouteInspection,
 } from "@/services/introspection";
+import {
+  registerRoutes,
+  routeHandler,
+  unregisterRoutes,
+} from "./helpers/routes";
 
 const IMPORTS = `
 import { Controller, Get, MultiParameter, Parameter, PartialController, Transform } from "@antelopejs/interface-api";
@@ -122,6 +127,40 @@ export class Money$ extends Controller("/money") {
   @Get() convert(@Parameter("currency", "query") currency: string) {}
 }`);
     expect(routes.get("convert")?.parameters[0]?.name).toBe("currency");
+  });
+});
+
+describe("the middleware of a route", () => {
+  afterEach(unregisterRoutes);
+
+  it.each([
+    ["any", "/api", "/api/orders", true],
+    ["*", "/api", "/api/orders", true],
+    ["", "/api", "/api/orders", true],
+    ["ANY", "/api", "/api/orders", true],
+    ["post", "/api", "/api/orders", false],
+    ["any", "/api/:id", "/api/orders/list", true],
+    ["any", "/api/orders", "/api", false],
+    ["any", "/docs/v-:major", "/docs/v-2/list", true],
+    ["any", "/docs/v-:major", "/docs/about", false],
+    ["any", "/files/:name.txt", "/files/a.b.txt", false],
+    ["any", "/::all", "/orders", true],
+    ["any", "/::all", "/", false],
+    ["any", "/::all/admin", "/shop/eu/admin", true],
+    ["any", "/::all/admin", "/shop/eu/admin/list", false],
+    ["any", "/::all/admin", "/admin", false],
+  ])("on '%s' %s for GET %s: %s, as the router runs it", (...row) => {
+    const [method, location, route, runs] = row;
+    const [, id = ""] = registerRoutes(
+      routeHandler(method, location, {
+        mode: "prefix",
+        callback: function requireAuth() {},
+      }),
+      routeHandler("get", route),
+    );
+    expect(getRouteInspection(id)?.authGuards).toEqual(
+      runs ? ["requireAuth"] : [],
+    );
   });
 });
 

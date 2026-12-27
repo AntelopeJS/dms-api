@@ -5,6 +5,7 @@ import {
   type RouteHandlerMode,
 } from "@antelopejs/interface-api";
 import { isFunction, isRecord } from "@/guards";
+import { segmentMatches } from "../request-log/path-params";
 import { isAuthMiddleware } from "./auth";
 import {
   type ControllerDecorators,
@@ -192,44 +193,46 @@ function inspectProperties(
   });
 }
 
+/** The method a middleware runs on as the router reads it: `*` and none are `any`. */
+function middlewareMethod(method: string): string {
+  const name = method.toLowerCase();
+  return name === "" || name === "*" ? "any" : name;
+}
+
 /**
- * URL pattern match for middleware location.
- *
- * AntelopeJS dispatches prefix/postfix by path-segment tree: a middleware
- * registered at `/foo/bar` runs for any request whose URL begins with
- * `/foo/bar`. Method matching: a middleware with method `"any"` matches
- * any HTTP method, otherwise an exact match is required.
- *
- * Dynamic segments in the middleware location (`:id`) are treated as
- * wildcards against the route's literal segments. This is the same shape
- * the dispatch uses; we don't attempt to be smarter than that.
+ * Whether a middleware runs on a route. The router runs one registered at
+ * `/foo/bar` on every path that begins with `/foo/bar`, for its method or any.
  */
 function middlewareMatches(
-  middlewareLocation: string,
-  middlewareMethod: string,
+  middleware: Pick<RouteHandler, "location" | "method">,
   routeLocation: string,
   routeMethod: string,
 ): boolean {
-  if (
-    middlewareMethod !== "any" &&
-    middlewareMethod.toLowerCase() !== routeMethod.toLowerCase()
-  ) {
-    return false;
-  }
-  return locationCovers(middlewareLocation, routeLocation);
+  const method = middlewareMethod(middleware.method);
+  return (
+    (method === "any" || method === routeMethod.toLowerCase()) &&
+    locationCovers(middleware.location, routeLocation)
+  );
 }
 
+/**
+ * Whether the paths of the route `full` begin with the pattern `prefix`. A
+ * `::name` takes at least one segment, and what follows it ends the path.
+ */
 function locationCovers(prefix: string, full: string): boolean {
   const prefixSegs = prefix.split("/").filter(Boolean);
   const fullSegs = full.split("/").filter(Boolean);
   if (prefixSegs.length > fullSegs.length) return false;
-  for (let i = 0; i < prefixSegs.length; i++) {
-    const a = prefixSegs[i];
-    const b = fullSegs[i];
-    if (a.startsWith(":") || a.startsWith("::")) continue;
-    if (a !== b) return false;
-  }
-  return true;
+  const catchAll = prefixSegs.findIndex((segment) => segment.startsWith("::"));
+  const head = catchAll < 0 ? prefixSegs : prefixSegs.slice(0, catchAll);
+  const tail = catchAll < 0 ? [] : prefixSegs.slice(catchAll + 1);
+  return (
+    head.every((segment, index) => segmentMatches(segment, fullSegs[index])) &&
+    tail.every(
+      (segment, index) =>
+        segment === fullSegs[fullSegs.length - tail.length + index],
+    )
+  );
 }
 
 function toMiddlewareInfo(
@@ -262,12 +265,7 @@ function applicableMiddleware(
 ): MiddlewareInfo[] {
   return listMiddlewareEntries()
     .filter(({ handler }) =>
-      middlewareMatches(
-        handler.location,
-        handler.method,
-        routeLocation,
-        routeMethod,
-      ),
+      middlewareMatches(handler, routeLocation, routeMethod),
     )
     .sort(comparePriorityThenMode)
     .map(({ id, handler, mode }) => toMiddlewareInfo(id, handler, mode));
