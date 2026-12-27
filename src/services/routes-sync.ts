@@ -1,4 +1,7 @@
-import { getRegisteredRoutes } from "@antelopejs/interface-api";
+import {
+  getRegisteredRouteHandlers,
+  type RouteHandler,
+} from "@antelopejs/interface-api";
 import { GetModuleInfo, ListModules } from "@antelopejs/interface-core/modules";
 import {
   type RouteModel,
@@ -14,7 +17,14 @@ import {
 import { MONITORING_API_PREFIX } from "@/types";
 import { logBackgroundFailure } from "./background";
 
-type RegisteredRoute = ReturnType<typeof getRegisteredRoutes>[number];
+type RegisteredRoute = Pick<RouteHandler, "method" | "location" | "module">;
+
+/** The routes the API registers, without the middleware that runs on them. */
+function listRegisteredRoutes(): RegisteredRoute[] {
+  return getRegisteredRouteHandlers()
+    .map(({ handler }) => handler)
+    .filter((handler) => handler.mode === "handler");
+}
 
 /** The routes table, as a sync reads and writes it. */
 export type RoutesStore = Pick<
@@ -55,7 +65,7 @@ async function getOwnModuleIds(): Promise<Set<string>> {
  * {@link getOwnModuleIds} without the console's module.
  */
 export async function getOwnRouteModules(
-  registeredRoutes: RegisteredRoute[] = getRegisteredRoutes(),
+  registeredRoutes: RegisteredRoute[] = listRegisteredRoutes(),
 ): Promise<ReadonlySet<string>> {
   return withoutConsole(await getOwnModuleIds(), registeredRoutes);
 }
@@ -73,14 +83,19 @@ function ownershipOf(
   return { module, own: module !== null && ownModules.has(module) };
 }
 
-/** Routes that exist in the DB but are no longer registered. */
-function computeDeletes(
-  existingByKey: Map<string, Route>,
-  registeredByKey: Map<string, RegisteredRoute>,
-): string[] {
-  return [...existingByKey.entries()]
-    .filter(([key]) => !registeredByKey.has(key))
-    .map(([, route]) => route._id);
+/**
+ * The stored row of each route, and the ids of its duplicates. The row with the
+ * lowest id is the one kept, so instances syncing at once delete the same rows.
+ */
+function splitDuplicates(rows: Route[]) {
+  const existingByKey = new Map<string, Route>();
+  const duplicateIds: string[] = [];
+  for (const row of [...rows].sort((a, b) => (a._id < b._id ? -1 : 1))) {
+    const key = getRouteKey(row.method, row.uri);
+    if (existingByKey.has(key)) duplicateIds.push(row._id);
+    else existingByKey.set(key, row);
+  }
+  return { existingByKey, duplicateIds };
 }
 
 /** Routes that are registered but absent from the DB. */
@@ -167,12 +182,11 @@ async function firstCalls(
 }
 
 /**
- * A route row is created when the console sees the route registered, and
- * deleted when it is no longer: a route that comes back (a module reloaded)
- * gets a new row, long after it was first called. Its creation date goes
- * back to its first recorded call, so it never reads "registered today" over
- * weeks of history. Nothing waits for it: the first read of the statistics may
- * count every stored request.
+ * A route row is created when the console first sees the route registered,
+ * which may be long after it was first called. Its creation date goes back to
+ * its first recorded call, so it never reads "registered today" over weeks of
+ * history. Nothing waits for it: the first read of the statistics may count
+ * every stored request.
  */
 export async function backdateRoutes(
   routesModel: RoutesStore,
@@ -210,8 +224,10 @@ let pendingSync: Promise<void> | undefined;
 
 /**
  * Synchronize registered routes with the database: insert the new ones (with
- * their module and own/module flag), update those whose ownership changed,
- * delete those no longer registered.
+ * their module and own/module flag), update those whose ownership changed, and
+ * delete every row but one of a route stored several times.
+ * A row whose route this process does not register stays: another instance, on
+ * another version of the project, may serve it.
  */
 async function runSync(
   routesModel: RoutesStore,
@@ -224,17 +240,11 @@ async function runSync(
   const ownModules = withoutConsole(localModules, registeredRoutes);
   const now = new Date();
 
-  const existingByKey = new Map(
-    existingRoutes.map((route) => [
-      getRouteKey(route.method, route.uri),
-      route,
-    ]),
-  );
+  const { existingByKey, duplicateIds } = splitDuplicates(existingRoutes);
   const registeredByKey = new Map(
     registeredRoutes.map((r) => [getRouteKey(r.method, r.location), r]),
   );
 
-  const idsToDelete = computeDeletes(existingByKey, registeredByKey);
   const routesToInsert = computeInserts(
     registeredByKey,
     existingByKey,
@@ -248,7 +258,7 @@ async function runSync(
   );
 
   await Promise.all([
-    ...idsToDelete.map((id) => routesModel.delete(id)),
+    ...duplicateIds.map((id) => routesModel.delete(id)),
     ...routesToInsert.map((r) => insertRoute(routesModel, r)),
     ...routesToUpdate.map((r) => routesModel.update(r)),
   ]);
@@ -258,7 +268,7 @@ async function runSync(
 /** Sync the routes table with `registeredRoutes` (see {@link runSync}). */
 export function syncRoutes(
   routesModel: RoutesStore,
-  registeredRoutes: RegisteredRoute[],
+  registeredRoutes: RegisteredRoute[] = listRegisteredRoutes(),
 ): Promise<void> {
   const sync = runSync(routesModel, registeredRoutes).finally(() => {
     if (pendingSync === sync) pendingSync = undefined;
@@ -271,14 +281,14 @@ export function syncRoutes(
  * Sync the routes table again when the registered routes changed since the
  * last sync: a module reloaded in development, or registered after the
  * console started. The scope is read from that table on every request, so
- * this keeps a route that appeared or vanished from being in or out of scope
- * until the next restart. Concurrent callers share one sync.
+ * this keeps a new route from being out of scope until the next restart.
+ * Concurrent callers share one sync.
  */
 export async function ensureRoutesSynced(
   routesModel: RoutesStore,
 ): Promise<void> {
   if (pendingSync) return pendingSync;
-  const registeredRoutes = getRegisteredRoutes();
+  const registeredRoutes = listRegisteredRoutes();
   if (signatureOf(registeredRoutes) === syncedSignature) return;
   await syncRoutes(routesModel, registeredRoutes);
   void backdateRoutes(routesModel);

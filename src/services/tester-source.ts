@@ -25,6 +25,9 @@ const TOKEN_SEPARATOR = ".";
 /** How long a token is accepted. The Tester asks for one before each call. */
 export const TESTER_SOURCE_TOKEN_TTL_MS = 15 * MS_PER_MINUTE;
 
+/** How far the clocks of two instances that share a secret may differ. */
+const CLOCK_SKEW_MS = MS_PER_MINUTE;
+
 /** Signs the tokens when no `testerSourceSecret` is configured. */
 const startKey = randomBytes(32);
 
@@ -82,7 +85,9 @@ function markOfToken(value: string, now: Date): RequestMark | undefined {
   const expiresAt = Number(expiry);
   if (!Number.isSafeInteger(expiresAt)) return undefined;
   const left = expiresAt - now.getTime();
-  if (left <= 0 || left > TESTER_SOURCE_TOKEN_TTL_MS) return undefined;
+  if (left <= 0 || left > TESTER_SOURCE_TOKEN_TTL_MS + CLOCK_SKEW_MS) {
+    return undefined;
+  }
   const signed = Buffer.from(given, "base64url");
   const expected = signature(parts.slice(0, 3).join(TOKEN_SEPARATOR));
   if (signed.length !== expected.length || !timingSafeEqual(signed, expected)) {

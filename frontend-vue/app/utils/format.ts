@@ -1,3 +1,5 @@
+import { isNumber, isObject, isString } from './guards'
+
 const MS_PER_SECOND = 1000
 const MS_PER_MINUTE = 60_000
 const MS_PER_DAY = 86_400_000
@@ -283,6 +285,28 @@ export function spanPart(ms: number): DurationPart {
   const hours = Math.round(minutes / MINUTES_PER_HOUR)
   if (hours <= 2 * HOURS_PER_DAY) return { amount: hours, unit: 'h' }
   return { amount: Math.round(hours / HOURS_PER_DAY), unit: 'd' }
+}
+
+const INTEGER = /^-?\d+$/
+
+/**
+ * The value of a JSON `text`, undefined when it is not JSON. An integer past
+ * 2^53, which a number would round to another one, comes as a bigint, unless
+ * the browser does not tell the text of a number.
+ */
+export function readExactJson(text: string): { value: unknown } | undefined {
+  try {
+    return {
+      value: JSON.parse(text, (...[, value, context]: unknown[]) => {
+        if (!isNumber(value) || Number.isSafeInteger(value)) return value
+        if (!isObject(context) || !('source' in context)) return value
+        const { source } = context
+        return isString(source) && INTEGER.test(source) ? BigInt(source) : value
+      }),
+    }
+  } catch {
+    return undefined
+  }
 }
 
 const JSON_TOKEN = /"[^"\\]*(?:\\.[^"\\]*)*"|[{}[\],:]|[^\s{}[\],:"]+/g

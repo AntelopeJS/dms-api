@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { byteLength, formatBytes } from '../../utils/format'
+import {
+  byteLength,
+  formatBytes,
+  prettyBody,
+  readExactJson,
+} from '../../utils/format'
 import { bodyOmission } from '../../utils/requestDrawer'
 import ApiJsonTree from './ApiJsonTree.vue'
 
@@ -34,19 +39,10 @@ const BODY_SETTINGS_LINK = '/modules/api/settings#requestLogMaxBodyKb'
 const { t } = useI18n()
 const { formatLocale: locale } = useRegionalFormat({ locale: 'format' })
 
-const parsed = computed<{ value: unknown } | undefined>(() => {
-  if (!props.body) return undefined
-  try {
-    return { value: JSON.parse(props.body) }
-  } catch {
-    return undefined
-  }
-})
-const text = computed(() =>
-  parsed.value
-    ? JSON.stringify(parsed.value.value, null, 2)
-    : (props.body ?? ''),
+const parsed = computed(() =>
+  props.body ? readExactJson(props.body) : undefined,
 )
+const text = computed(() => prettyBody(props.body).text)
 const raw = ref(false)
 
 const label = computed(() => {

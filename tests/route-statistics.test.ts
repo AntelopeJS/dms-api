@@ -1,4 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { ImplementInterface } from "@antelopejs/interface-core";
+import {
+  type EventRollupSelection,
+  internal,
+  type KeptRollupRow,
+} from "@antelopejs/interface-event-store";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setConfig } from "@/config";
+import { routeStatistics } from "@/db";
 import {
   errorRateChart,
   latencyChart,
@@ -12,6 +20,8 @@ import {
 } from "@/services/statistics-utils";
 import { sumBuckets, type TrafficBucket } from "@/services/traffic";
 import { resolveWindow, type WindowComparison } from "@/services/window";
+import { LATENCY_BUCKETS_MS, MS_PER_DAY } from "@/types";
+import { serveTable } from "./helpers/database";
 
 function bucket(start: number, fields: Partial<TrafficBucket>): TrafficBucket {
   return {
@@ -222,5 +232,95 @@ describe("route statistics comparisons", () => {
     expect(none).toMatchObject({ id: "requests", value: 10 });
     expect(none).not.toHaveProperty("detail");
     expect(none).not.toHaveProperty("detailTone");
+  });
+});
+
+describe("the oldest day of the statistics kept", () => {
+  const oldest = new Date("2026-09-05T22:00:00.000Z");
+  const counts = Object.fromEntries(
+    LATENCY_BUCKETS_MS.map((bound) => [`under${bound}`, 0]),
+  );
+  const stored = {
+    ...counts,
+    route: "GET:/a",
+    day: oldest,
+    calls: 24,
+    clientErrors: 0,
+    serverErrors: 0,
+    timed: 0,
+    totalMs: 0,
+    minMs: null,
+    maxMs: null,
+    slowest: 0,
+  };
+
+  beforeEach(async () => {
+    vi.stubEnv("TZ", "Europe/Paris");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-05T11:00:00.000Z"));
+    setConfig({ statisticsLifetime: 60 * MS_PER_DAY });
+    await serveTable("api_settings");
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+    setConfig();
+  });
+
+  it("is read after a clock change", async () => {
+    ImplementInterface(
+      { readRollup: internal.readRollup },
+      {
+        readRollup: ({ filter }: EventRollupSelection) =>
+          Promise.resolve(
+            filter.every(
+              (condition) =>
+                "op" in condition &&
+                condition.op === "gte" &&
+                +oldest >= Number(condition.value),
+            )
+              ? [stored]
+              : [],
+          ),
+      },
+    );
+    const [route] = await routeStatistics.getAll();
+    expect(route?.statistics).toMatchObject([
+      { day: +oldest, requestsCount: 24 },
+    ]);
+  });
+
+  it("is copied from the old table after a clock change", async () => {
+    const written: KeptRollupRow[] = [];
+    ImplementInterface(
+      {
+        readRollup: internal.readRollup,
+        writeKeptRows: internal.writeKeptRows,
+      },
+      {
+        readRollup: () => Promise.resolve([]),
+        writeKeptRows: (_partition, _rollup, rows) => {
+          written.push(...rows);
+          return Promise.resolve();
+        },
+      },
+    );
+    const day = (daysBefore: number) => ({
+      day: new Date(2026, 8, 6 - daysBefore).getTime(),
+      requestsCount: 24,
+      averageResponseTime: 0,
+      minResponseTime: 0,
+      maxResponseTime: 0,
+      totalResponseTime: 0,
+      clientErrorsCount: 0,
+      serverErrorsCount: 0,
+      timedRequestsCount: 0,
+      latencyHistogram: emptyHistogram(),
+    });
+    await routeStatistics.restore([
+      { method: "GET", uri: "/a", statistics: [day(1), day(0)] },
+    ]);
+    expect(written.map(({ groups }) => groups.day)).toEqual([oldest]);
   });
 });

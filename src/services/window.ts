@@ -1,3 +1,4 @@
+import { dayStartBefore } from "@/local-day";
 import { MS_PER_DAY, MS_PER_HOUR, MS_PER_MINUTE } from "@/types";
 import { getMaxLogDays, getMaxStatsDays } from "./period";
 
@@ -184,7 +185,9 @@ export function startOfDay(timestamp: number): number {
  */
 export function horizonOf(granularity: WindowGranularity, now: Date): Date {
   if (granularity === "day") {
-    return new Date(startOfDay(now.getTime()) - getMaxStatsDays() * MS_PER_DAY);
+    return new Date(
+      dayStartBefore(startOfDay(now.getTime()), getMaxStatsDays()),
+    );
   }
   return new Date(now.getTime() - getMaxLogDays() * MS_PER_DAY);
 }

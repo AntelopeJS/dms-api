@@ -3,7 +3,6 @@ import "./routes";
 import { drainCaptures } from "./services/request-log/capture";
 import "./pages";
 
-import { getRegisteredRoutes } from "@antelopejs/interface-api";
 import { Logging } from "@antelopejs/interface-core/logging";
 import {
   GetModel,
@@ -117,7 +116,7 @@ export async function start(): Promise<void> {
   const settingsModel = GetModel(ApiSettingsModel);
   await loadSettings(settingsModel);
   const routesModel = GetModel(RouteModel);
-  await syncRoutes(routesModel, getRegisteredRoutes());
+  await syncRoutes(routesModel);
 
   startBackgroundWork();
   startSettingsSync(settingsModel);

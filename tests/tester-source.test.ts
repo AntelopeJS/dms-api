@@ -54,6 +54,14 @@ describe("Tester source token", () => {
     expect(markOf(value, expired)).toBeUndefined();
   });
 
+  it("accepts a token from an instance whose clock is slightly ahead", () => {
+    const { value } = issueTesterSourceToken(OWNER, NOW);
+    const behind = new Date(NOW.getTime() - 50);
+    expect(markOf(value, behind)?.source).toBe("tester");
+    const farBehind = new Date(NOW.getTime() - 3_600_000);
+    expect(markOf(value, farBehind)).toBeUndefined();
+  });
+
   it("refuses a token signed with another key", () => {
     setConfig({ testerSourceSecret: "one" });
     const { value } = issueTesterSourceToken(OWNER, NOW);

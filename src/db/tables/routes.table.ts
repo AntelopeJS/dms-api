@@ -12,7 +12,8 @@ import { SCHEMA_NAME } from "../../types/constants";
 export const routesTableName = "routes";
 
 /**
- * The registered routes, as the module last saw them. The first page opened
+ * Every route an instance has registered, as the module last saw it: a row
+ * outlives the registration of its route. The first page opened
  * after a deploy may write them: that is no act of the member who opened it.
  */
 @ExcludeFromAuditTrail()

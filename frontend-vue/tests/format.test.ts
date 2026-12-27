@@ -11,6 +11,7 @@ import {
   formatPercent,
   formatRelativeDay,
   formatThreshold,
+  readExactJson,
   prettyBody,
   spanPart,
   unbreakable,
@@ -160,6 +161,14 @@ describe('formatThreshold', () => {
     expect(formatThreshold(1500, 'en-GB')).toBe('1.5 s')
     expect(formatThreshold(2000, 'en-GB')).toBe('2 s')
     expect(plain(formatThreshold(1500, 'fr-FR'))).toBe('1,5 s')
+  })
+})
+
+describe('readExactJson', () => {
+  it('gives an integer past 2^53 as a bigint and leaves the other values', () => {
+    expect(
+      readExactJson('{"id":12345678901234567890,"n":[7,1.5,1e30,"x"]}'),
+    ).toEqual({ value: { id: 12345678901234567890n, n: [7, 1.5, 1e30, 'x'] } })
   })
 })
 

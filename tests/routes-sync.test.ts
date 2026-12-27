@@ -189,6 +189,43 @@ describe("syncRoutes", () => {
     ).toEqual(["GET /api/orders", "POST /api/orders"]);
   });
 
+  it("keeps the row of a route only another instance registers", async () => {
+    await syncRoutes(store, SHOP_ROUTES);
+    await syncRoutes(store, SHOP_ROUTES.slice(0, 1));
+    expect(
+      [...routes.rows.values()].map((r) => `${r.method} ${r.uri}`),
+    ).toEqual(["GET /api/orders", "POST /api/orders"]);
+  });
+
+  it("stores the routes without the middleware registered on them", async () => {
+    registerRoutes(
+      routeHandler("get", "/api/orders"),
+      routeHandler("any", "/api", { mode: "prefix" }),
+      routeHandler("any", "/api", { mode: "monitor" }),
+    );
+    await ensureRoutesSynced(store);
+    expect(
+      [...routes.rows.values()].map((r) => `${r.method} ${r.uri}`),
+    ).toEqual(["GET /api/orders"]);
+  });
+
+  it("keeps the lowest id of the rows stored twice for one route", async () => {
+    for (const _id of ["b", "a", "c"]) {
+      await routes.insert({
+        _id,
+        uri: "/api/orders",
+        method: "GET",
+        module: "shop",
+        own: false,
+        updatedAt: new Date(NOW),
+      });
+    }
+    await syncRoutes(store, SHOP_ROUTES.slice(0, 1));
+    expect([...routes.rows.values()].map((r) => [r._id, r.own])).toEqual([
+      ["a", true],
+    ]);
+  });
+
   it("still reports an insert that failed for another reason", async () => {
     routes.insert = () => Promise.reject(new Error("storage failed"));
     await expect(syncRoutes(store, SHOP_ROUTES)).rejects.toThrow(
