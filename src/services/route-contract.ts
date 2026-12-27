@@ -269,7 +269,7 @@ export async function loadContractTraffic(
 ): Promise<ContractTraffic> {
   const since = new Date(now.getTime() - CONTRACT_WINDOW_DAYS * MS_PER_DAY);
   const filters = {
-    method,
+    routeMethod: method,
     since,
     until: now,
     uri: normalizeRoutePath(path),

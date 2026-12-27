@@ -25,6 +25,12 @@ function meets(event: StoredEvent, condition: EventCondition): boolean {
     if (condition.op === "gte") return Number(held) >= Number(condition.value);
     if (condition.op === "lt") return Number(held) < Number(condition.value);
   }
+  if ("any" in condition) {
+    return condition.any.some((each) => meets(event, each));
+  }
+  if ("all" in condition) {
+    return condition.all.every((each) => meets(event, each));
+  }
   throw new Error(`The test store answers no ${JSON.stringify(condition)}`);
 }
 
@@ -56,7 +62,7 @@ function isPast(event: StoredEvent, cursor: EventCursor | undefined): boolean {
  * append, one delay each in turn, so a longer delay before a shorter one makes
  * them readable out of order. It reads in time order, oldest first or a page
  * without a cursor, on `eq`, `in`, `gte` and `lt` conditions, the last two on
- * numbers, rewrites, and refuses the rest.
+ * numbers, and on `any` and `all` of them, rewrites, and refuses the rest.
  */
 export function serveEvents(
   rows: readonly StoredEvent[] = [],
