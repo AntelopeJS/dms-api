@@ -15,6 +15,7 @@ import {
   minutesOf,
   type RouteCalls,
 } from "./route-calls";
+import { logHorizon, withoutPart } from "./day-part";
 import { scopeRouteKey } from "./scope";
 import {
   emptyHistogram,
@@ -36,7 +37,6 @@ import {
   bucketOf,
   bucketStarts,
   CACHE_QUANTUM_MS,
-  horizonOf,
   pinnedNow,
   type TimeRange,
   type WindowGranularity,
@@ -307,9 +307,10 @@ function pastDayTtl(dayStart: number): number {
 
 /**
  * The minute-by-minute traffic of the day starting at `dayStart`, or null
- * when its logs are already pruned. A rolling 7-day window starts in the
- * middle of a day: the rollup of that day holds the whole of it, the profile
- * the part inside the window.
+ * when all its logs are past the retention. A rolling 7-day window starts in
+ * the middle of a day: the rollup of that day holds the whole of it, the
+ * profile the part inside the window. The profile of the day the retention
+ * cuts is only sure from {@link logHorizon} on.
  */
 function dayProfile(
   model: SampleSource,
@@ -318,7 +319,7 @@ function dayProfile(
   return dayProfiles.cached(
     `profile:${dayStart}`,
     async () => {
-      if (dayStart < horizonOf("hour", new Date()).getTime()) return null;
+      if (nextDay(dayStart) <= logHorizon()) return null;
       const range = {
         from: new Date(dayStart),
         to: new Date(nextDay(dayStart)),
@@ -481,6 +482,25 @@ function partialDay(
   return part;
 }
 
+/**
+ * The part of a day bucket before the minute `end`. The retention cuts the
+ * logs of its oldest day from the start: that day's part is the whole day
+ * without what came from `end` on, which the logs still hold.
+ */
+function dayUntil(
+  day: TrafficBucket,
+  minutes: MinuteTraffic[] | undefined,
+  end: number,
+): TrafficBucket {
+  if (day.start >= logHorizon()) {
+    return partialDay(day, minutes, (minute) => minute < end);
+  }
+  return withoutPart(
+    day,
+    partialDay(day, minutes, (minute) => minute >= end),
+  );
+}
+
 function daysOf(
   routes: RouteStatistics[],
   keep: (day: number) => boolean,
@@ -571,11 +591,7 @@ async function dayTraffic(
     }
     if (tail) {
       const last = buckets.length - 1;
-      buckets[last] = partialDay(
-        buckets[last],
-        tail.get(key),
-        (minute) => minute < toMinute,
-      );
+      buckets[last] = dayUntil(buckets[last], tail.get(key), toMinute);
     }
     routes.set(key, buckets);
   }
