@@ -1,4 +1,7 @@
-import { getRegisteredRoutes } from "@antelopejs/interface-api";
+import {
+  getRegisteredRouteHandlers,
+  type RouteHandler,
+} from "@antelopejs/interface-api";
 import { GetModuleInfo, ListModules } from "@antelopejs/interface-core/modules";
 import {
   type RouteModel,
@@ -14,7 +17,14 @@ import {
 import { MONITORING_API_PREFIX } from "@/types";
 import { logBackgroundFailure } from "./background";
 
-type RegisteredRoute = ReturnType<typeof getRegisteredRoutes>[number];
+type RegisteredRoute = Pick<RouteHandler, "method" | "location" | "module">;
+
+/** The routes the API registers, without the middleware that runs on them. */
+function listRegisteredRoutes(): RegisteredRoute[] {
+  return getRegisteredRouteHandlers()
+    .map(({ handler }) => handler)
+    .filter((handler) => handler.mode === "handler");
+}
 
 /** The routes table, as a sync reads and writes it. */
 export type RoutesStore = Pick<
@@ -55,7 +65,7 @@ async function getOwnModuleIds(): Promise<Set<string>> {
  * {@link getOwnModuleIds} without the console's module.
  */
 export async function getOwnRouteModules(
-  registeredRoutes: RegisteredRoute[] = getRegisteredRoutes(),
+  registeredRoutes: RegisteredRoute[] = listRegisteredRoutes(),
 ): Promise<ReadonlySet<string>> {
   return withoutConsole(await getOwnModuleIds(), registeredRoutes);
 }
@@ -246,7 +256,7 @@ async function runSync(
 /** Sync the routes table with `registeredRoutes` (see {@link runSync}). */
 export function syncRoutes(
   routesModel: RoutesStore,
-  registeredRoutes: RegisteredRoute[],
+  registeredRoutes: RegisteredRoute[] = listRegisteredRoutes(),
 ): Promise<void> {
   const sync = runSync(routesModel, registeredRoutes).finally(() => {
     if (pendingSync === sync) pendingSync = undefined;
@@ -266,7 +276,7 @@ export async function ensureRoutesSynced(
   routesModel: RoutesStore,
 ): Promise<void> {
   if (pendingSync) return pendingSync;
-  const registeredRoutes = getRegisteredRoutes();
+  const registeredRoutes = listRegisteredRoutes();
   if (signatureOf(registeredRoutes) === syncedSignature) return;
   await syncRoutes(routesModel, registeredRoutes);
   void backdateRoutes(routesModel);

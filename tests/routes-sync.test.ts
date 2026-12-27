@@ -197,6 +197,18 @@ describe("syncRoutes", () => {
     ).toEqual(["GET /api/orders", "POST /api/orders"]);
   });
 
+  it("stores the routes without the middleware registered on them", async () => {
+    registerRoutes(
+      routeHandler("get", "/api/orders"),
+      routeHandler("any", "/api", { mode: "prefix" }),
+      routeHandler("any", "/api", { mode: "monitor" }),
+    );
+    await ensureRoutesSynced(store);
+    expect(
+      [...routes.rows.values()].map((r) => `${r.method} ${r.uri}`),
+    ).toEqual(["GET /api/orders"]);
+  });
+
   it("still reports an insert that failed for another reason", async () => {
     routes.insert = () => Promise.reject(new Error("storage failed"));
     await expect(syncRoutes(store, SHOP_ROUTES)).rejects.toThrow(
