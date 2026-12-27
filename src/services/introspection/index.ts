@@ -311,18 +311,43 @@ export function handlerMethod(
   return isFunction(method) ? method : handler.callback;
 }
 
+/** The DMS decorator that reads the session of a request without requiring one. */
+const OPTIONAL_AUTH_DECORATOR = "IfAuthUser";
+
+/**
+ * The guards on the class of a controller, by name. A guard the class inherits
+ * is only known by its provider, which the class holds under a symbol, and is
+ * named `Auth`.
+ */
+function classGuardsOf(
+  properties: Record<PropertyKey, ComputedParameter>,
+  decorators: ControllerDecorators | undefined,
+): string[] {
+  const names = decorators?.classDecorators ?? [];
+  const guards = names.filter(isAuthDecorator);
+  if (guards.length > 0 || names.includes(OPTIONAL_AUTH_DECORATOR)) {
+    return guards;
+  }
+  const inherited = Object.getOwnPropertySymbols(properties).some(
+    (key) =>
+      Object.hasOwn(properties, key) &&
+      probeProperty(properties[key]).decorator === "Auth",
+  );
+  return inherited ? ["Auth"] : [];
+}
+
 function authGuardsOf(
   parameters: ParameterInfo[],
   properties: PropertyInfo[],
   middleware: MiddlewareInfo[],
-  decorators: ControllerDecorators | undefined,
+  classGuards: string[],
 ): string[] {
   return [
     ...new Set([
       ...middleware
         .filter((entry) => entry.isAuth && entry.mode === "prefix")
         .map((entry) => entry.callbackName),
-      ...(decorators?.classDecorators.filter(isAuthDecorator) ?? []),
+      ...classGuards,
       ...properties
         .map((property) => property.decorator)
         .filter(
@@ -364,7 +389,12 @@ function inspectHandler(id: string, handler: RouteHandler): RouteInspection {
     properties,
     applicableMiddleware: middleware,
     errorCodes: isHandler ? probeHandlerErrors(handlerMethod(handler)) : [],
-    authGuards: authGuardsOf(parameters, properties, middleware, decorators),
+    authGuards: authGuardsOf(
+      parameters,
+      properties,
+      middleware,
+      classGuardsOf(handler.properties, decorators),
+    ),
   };
 }
 
