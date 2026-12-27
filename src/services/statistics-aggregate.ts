@@ -1,6 +1,5 @@
 import type { RequestLogModel, RouteStatisticsModel } from "@/db";
 import type { DayStatistics, RouteStatistics } from "@/types";
-import { MS_PER_DAY } from "@/types";
 import { loadRouteHealth } from "./overview";
 import type { RouteState } from "./route-health";
 import { scopeRouteKey } from "./scope";
@@ -63,9 +62,14 @@ function scopedStats(
   );
 }
 
+/** Local midnight `days` calendar days before today, whatever their hours. */
+function midnightDaysAgo(days: number): number {
+  const date = new Date(getTodayTimestamp());
+  return date.setDate(date.getDate() - days);
+}
+
 function lastNDays(stats: DayStatistics[], n: number): DayStatistics[] {
-  const today = getTodayTimestamp();
-  const cutoff = today - (n - 1) * MS_PER_DAY;
+  const cutoff = midnightDaysAgo(n - 1);
   return stats.filter((s) => s.day >= cutoff);
 }
 
@@ -93,7 +97,7 @@ export async function getSummaryKpis(
     countStates(models.logs, keys),
   ]);
   const today = getTodayTimestamp();
-  const last24hCutoff = today - MS_PER_DAY;
+  const yesterday = midnightDaysAgo(1);
   let timedRequests = 0;
   let totalLatency = 0;
   let callsToday = 0;
@@ -103,7 +107,7 @@ export async function getSummaryKpis(
       timedRequests += day.timedRequestsCount;
       totalLatency += day.totalResponseTime;
       if (day.day === today) callsToday += day.requestsCount;
-      if (day.day >= last24hCutoff) {
+      if (day.day >= yesterday) {
         errors24h += day.clientErrorsCount + day.serverErrorsCount;
       }
     }
