@@ -417,6 +417,31 @@ describe("a window longer than a day", () => {
 });
 
 describe("a past range", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it.each([
+    ["2026-10-30T12:00:00.000Z", "2026-10-20T22:00:00.000Z"],
+    ["2026-04-03T12:00:00.000Z", "2026-03-24T23:00:00.000Z"],
+  ])(
+    "draws every request across a clock change, read at %s from %s",
+    async (now, start) => {
+      vi.stubEnv("TZ", "Europe/Paris");
+      vi.setSystemTime(new Date(now));
+      const from = Date.parse(start);
+      const rows = Array.from({ length: 8 * 24 }, (_, hour) => ({
+        timestamp: new Date(from + hour * MS_PER_HOUR),
+        method: "GET",
+        uri: "/a",
+        statusCode: 200,
+        responseTimeMs: 40,
+      }));
+      const to = new Date(from + 8 * MS_PER_DAY).toISOString();
+      const range = { from: start, to };
+      const traffic = await getLiveTraffic(new FakeLogs(rows), null, range);
+      expect(traffic.total).toBe(8 * 24);
+    },
+  );
+
   it("starts off the bar boundaries and draws in at most 120 whole bars", async () => {
     const from = NOW.getTime() - 6 * MS_PER_DAY;
     const to = NOW.getTime() - MS_PER_DAY;
