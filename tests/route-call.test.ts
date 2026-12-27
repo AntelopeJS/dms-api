@@ -149,6 +149,21 @@ describe("prepareRouteCall", () => {
     expect(call.body).toBe('{"a":1}');
   });
 
+  it("waits 30 seconds at most, whatever a step wires", async () => {
+    origin = "https://api.example.com";
+    const timeoutOf = async (timeoutMs?: number) =>
+      (
+        await prepareRouteCall(
+          { route: "POST /api/orders", timeoutMs },
+          "r",
+          readOrigin,
+        )
+      ).timeoutMs;
+    expect(await timeoutOf(600_000)).toBe(30_000);
+    expect(await timeoutOf(20_000)).toBe(20_000);
+    expect(await timeoutOf()).toBe(10_000);
+  });
+
   it("leaves a null query, or a null parameter of one, out of the URL", async () => {
     origin = "https://api.example.com";
     const urlOf = async (query: RouteCallInput["query"]) =>

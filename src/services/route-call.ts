@@ -51,6 +51,7 @@ export const ROUTE_CALL_LIMITS = {
   responseChars: 16_384,
   errorChars: 300,
   defaultTimeoutMs: 10_000,
+  maxTimeoutMs: 30_000,
 } as const;
 
 const BODYLESS_METHODS = new Set(["GET", "HEAD"]);
@@ -219,7 +220,10 @@ export async function prepareRouteCall(
     url,
     headers,
     body,
-    timeoutMs: input.timeoutMs ?? ROUTE_CALL_LIMITS.defaultTimeoutMs,
+    timeoutMs: Math.min(
+      input.timeoutMs ?? ROUTE_CALL_LIMITS.defaultTimeoutMs,
+      ROUTE_CALL_LIMITS.maxTimeoutMs,
+    ),
     requestId,
     logsPath: logsLink({ requestId }),
   };
