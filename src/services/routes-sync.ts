@@ -83,6 +83,21 @@ function ownershipOf(
   return { module, own: module !== null && ownModules.has(module) };
 }
 
+/**
+ * The stored row of each route, and the ids of its duplicates. The row with the
+ * lowest id is the one kept, so instances syncing at once delete the same rows.
+ */
+function splitDuplicates(rows: Route[]) {
+  const existingByKey = new Map<string, Route>();
+  const duplicateIds: string[] = [];
+  for (const row of [...rows].sort((a, b) => (a._id < b._id ? -1 : 1))) {
+    const key = getRouteKey(row.method, row.uri);
+    if (existingByKey.has(key)) duplicateIds.push(row._id);
+    else existingByKey.set(key, row);
+  }
+  return { existingByKey, duplicateIds };
+}
+
 /** Routes that are registered but absent from the DB. */
 function computeInserts(
   registeredByKey: Map<string, RegisteredRoute>,
@@ -209,7 +224,8 @@ let pendingSync: Promise<void> | undefined;
 
 /**
  * Synchronize registered routes with the database: insert the new ones (with
- * their module and own/module flag) and update those whose ownership changed.
+ * their module and own/module flag), update those whose ownership changed, and
+ * delete every row but one of a route stored several times.
  * A row whose route this process does not register stays: another instance, on
  * another version of the project, may serve it.
  */
@@ -224,12 +240,7 @@ async function runSync(
   const ownModules = withoutConsole(localModules, registeredRoutes);
   const now = new Date();
 
-  const existingByKey = new Map(
-    existingRoutes.map((route) => [
-      getRouteKey(route.method, route.uri),
-      route,
-    ]),
-  );
+  const { existingByKey, duplicateIds } = splitDuplicates(existingRoutes);
   const registeredByKey = new Map(
     registeredRoutes.map((r) => [getRouteKey(r.method, r.location), r]),
   );
@@ -247,6 +258,7 @@ async function runSync(
   );
 
   await Promise.all([
+    ...duplicateIds.map((id) => routesModel.delete(id)),
     ...routesToInsert.map((r) => insertRoute(routesModel, r)),
     ...routesToUpdate.map((r) => routesModel.update(r)),
   ]);
