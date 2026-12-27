@@ -97,6 +97,19 @@ describe("the traffic a route's contract is read from", () => {
     expect(contract.total).toBe(1);
   });
 
+  it("describes the items of a body that is a list", async () => {
+    const rawPath = "/api/lines";
+    const { contract } = await detailAfter(routeHandler("post", rawPath), {
+      method: "POST",
+      rawPath,
+      requestBody: '[{"sku":"A"},{"sku":"A"}]',
+    });
+    expect(contract.exampleBody).toEqual([{ sku: "A" }, { sku: "A" }]);
+    expect(contract.bodyFields).toEqual([
+      { name: "sku", types: ["string"], required: true, example: "A" },
+    ]);
+  });
+
   it("counts a HEAD the GET handler served", async () => {
     const rawPath = "/api/orders";
     const { contract } = await detailAfter(routeHandler("get", rawPath), {

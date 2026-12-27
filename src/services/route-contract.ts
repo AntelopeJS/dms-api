@@ -56,6 +56,7 @@ export interface ObservedContract {
   total: number;
   /** The most recent successful JSON body, the tester's starting point. */
   exampleBody: unknown;
+  /** Fields of those bodies, or of their items when they are lists. */
   bodyFields: InferredField[];
   /** Successful requests the bodies, examples and response were read from. */
   sampled: number;
@@ -303,7 +304,7 @@ export function contractOf({
 }: ContractTraffic): ObservedContract {
   const bodies = successful
     .map((log) => parseJson(log.requestBody))
-    .filter(isRecord);
+    .filter(isObject);
   const queryParams = new Set<string>();
   for (const log of [...successful, ...latest]) {
     for (const key of Object.keys(log.query ?? {})) queryParams.add(key);
@@ -313,7 +314,7 @@ export function contractOf({
     windowDays: CONTRACT_WINDOW_DAYS,
     total: samples.length,
     exampleBody: bodies[0] ?? null,
-    bodyFields: inferBodyFields(bodies),
+    bodyFields: inferBodyFields(bodies.flat().filter(isRecord)),
     sampled: successful.length,
     queryParams: [...queryParams].sort(),
     statuses: observedStatuses(samples),
