@@ -390,7 +390,11 @@ const metrics = computed<HeroMetric[]>(() => {
         tone="primary"
         :title="t('api.health.first_run.title')"
         :description="
-          t('api.health.first_run.description', { count: data.routes.value })
+          t(
+            'api.health.first_run.description',
+            { count: data.routes.value },
+            data.routes.value,
+          )
         "
         :actions="[
           {

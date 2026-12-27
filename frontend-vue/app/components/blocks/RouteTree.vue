@@ -205,11 +205,12 @@ function stateLabel(state: RouteState) {
 function requestsLabel(route: RouteRow) {
   const count = formatCount(route.requests, locale.value)
   return requestsWindow.value
-    ? t('api.routes.tree.requests_window', {
-        count,
-        window: requestsWindow.value,
-      })
-    : t('api.routes.tree.requests', { count })
+    ? t(
+        'api.routes.tree.requests_window',
+        { count, window: requestsWindow.value },
+        route.requests,
+      )
+    : t('api.routes.tree.requests', { count }, route.requests)
 }
 
 function folderId(path: string) {

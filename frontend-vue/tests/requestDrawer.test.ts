@@ -188,6 +188,28 @@ describe('a captured body and a link', () => {
   })
 })
 
+describe('a count of one, and of none in French', () => {
+  const vueI18nForm = (text: string, count: number) => {
+    const forms = text.split(' | ')
+    return forms[forms.length === 2 ? Number(count !== 1) : Math.min(count, 2)]
+  }
+
+  it('is written in the singular', () => {
+    for (const { api } of [enGB, frFR]) {
+      const { kept, kept_days, kept_no_bodies, summary, total } = api.live
+      const { requests, requests_window, footer } = api.routes.tree
+      const counted = [requests, requests_window, footer, total]
+      const texts = [kept, kept_days, kept_no_bodies, summary, ...counted]
+      for (const text of [...texts, api.health.first_run.description]) {
+        expect(vueI18nForm(text, 1)).toBeDefined()
+        expect(vueI18nForm(text, 1)).not.toBe(vueI18nForm(text, 2))
+        if (api === frFR.api && !texts.slice(0, 4).includes(text))
+          expect(vueI18nForm(text, 0)).toBe(vueI18nForm(text, 1))
+      }
+    }
+  })
+})
+
 describe("the route's latency line", () => {
   it('keeps each percentile with its value, in every locale', () => {
     for (const messages of [enGB, frFR]) {
