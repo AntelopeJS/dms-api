@@ -101,6 +101,11 @@ function filterValue(raw: string | undefined): string | undefined {
   return filterValues(raw)[0];
 }
 
+/** `is:GET /at/:lat,:lng` → `GET /at/:lat,:lng`: a route path may hold a comma. */
+function routeFilter(query: SourceQuery): string | undefined {
+  return query.filter_route?.replace(/^[a-z_]+:/, "").trim() || undefined;
+}
+
 const STATUS_TONES: Partial<Record<ReturnType<typeof statusClassOf>, Tone>> = {
   "5xx": "error",
   "4xx": "warning",
@@ -167,7 +172,7 @@ export function filtersFromQuery(
   if (filterValue(query.filter_slow) === "true") {
     filters.slowThresholdMs = getConfig().requestSlownessThreshold;
   }
-  const route = parseRouteRef(filterValue(query.filter_route));
+  const route = parseRouteRef(routeFilter(query));
   if (route) {
     filters.routeMethod = route.method;
     filters.uri = normalizeRoutePath(route.path);
@@ -243,7 +248,7 @@ function rowDuration(duration: number | null): number | null {
  * no request matches it, rather than every request.
  */
 export function namesUnknownRoute(query: SourceQuery): boolean {
-  const raw = filterValue(query.filter_route);
+  const raw = routeFilter(query);
   return raw !== undefined && parseRouteRef(raw) === undefined;
 }
 
@@ -273,7 +278,7 @@ function matchesNothing(
   options: RequestLogListOptions,
 ): boolean {
   if (scope && scope.size === 0) return true;
-  if (options.requireRoute && filterValue(query.filter_route) === undefined) {
+  if (options.requireRoute && routeFilter(query) === undefined) {
     return true;
   }
   return namesUnknownRoute(query);
