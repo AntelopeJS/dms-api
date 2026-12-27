@@ -410,7 +410,8 @@
         "not_json": "Not stored: only JSON bodies are captured.",
         "malformed": "Not stored: the JSON was invalid, so its secrets could not be masked safely.",
         "empty": "The body was empty.",
-        "not_read": "Not stored: the request was answered before a handler read its body (unknown route, refused by a guard)."
+        "not_read": "Not stored: the request was answered before a handler read its body (unknown route, refused by a guard).",
+        "pseudonymised": "Erased: the request mentioned a member who was deleted."
       },
       "body_settings": "Body capture in API settings",
       "body_size_of": "{kept} of {total}",
@@ -654,7 +655,8 @@
         "not-json": "not a JSON body",
         "malformed": "invalid JSON",
         "empty": "empty body",
-        "not-read": "answered before a handler read it"
+        "not-read": "answered before a handler read it",
+        "pseudonymised": "erased with a deleted member"
       },
       "remove": "Remove",
       "add_header": "Add header",

@@ -393,6 +393,7 @@ const OMISSIONS = new Map([
   ['not-json', 'only JSON bodies are captured'],
   ['malformed', 'its JSON was invalid'],
   ['not-read', 'no handler read it'],
+  ['pseudonymised', 'it was erased with a deleted member'],
 ])
 
 function warningsOf(request: SnippetRequest, body: Body | undefined): string[] {

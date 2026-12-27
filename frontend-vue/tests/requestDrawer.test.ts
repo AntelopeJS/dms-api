@@ -111,6 +111,14 @@ describe('a captured body and a link', () => {
     expect(bodyOmission('not-read')).toBe('not-read')
   })
 
+  it('says a body was erased with a deleted member', () => {
+    expect(bodyOmission('pseudonymised')).toBe('pseudonymised')
+    for (const { api } of [enGB, frFR]) {
+      expect(api.request.body_omitted).toHaveProperty('pseudonymised')
+      expect(api.tester.body_omitted).toHaveProperty('pseudonymised')
+    }
+  })
+
   it('tells a request id from what a link may hold', () => {
     expect(isRequestId('0359c490-1b2c-4d5e-8f90-123456789abc')).toBe(true)
     expect(isRequestId('<script>/../settings')).toBe(false)

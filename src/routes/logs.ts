@@ -136,7 +136,7 @@ async function logDetail(id: string, table: LogTable, reader: User) {
     query: log.query,
     ...capturedOf(log),
     redactions: log.redactions,
-    error: log.error ?? null,
+    error: log.error?.message || log.error?.stack ? log.error : null,
     route: ref,
     routeRegistered: route !== undefined,
     slowThresholdMs,

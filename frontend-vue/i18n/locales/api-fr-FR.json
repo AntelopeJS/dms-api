@@ -410,7 +410,8 @@
         "not_json": "Non stocké : seuls les corps JSON sont capturés.",
         "malformed": "Non stocké : le JSON était invalide, ses secrets ne pouvaient pas être masqués sans risque.",
         "empty": "Le corps était vide.",
-        "not_read": "Non stocké : la requête a reçu sa réponse avant qu'un handler lise son corps (route inconnue, refus d'un guard)."
+        "not_read": "Non stocké : la requête a reçu sa réponse avant qu'un handler lise son corps (route inconnue, refus d'un guard).",
+        "pseudonymised": "Effacé : la requête mentionnait un membre supprimé."
       },
       "body_settings": "Capture des corps dans Réglages API",
       "body_size_of": "{kept} sur {total}",
@@ -654,7 +655,8 @@
         "not-json": "corps non JSON",
         "malformed": "JSON invalide",
         "empty": "corps vide",
-        "not-read": "réponse envoyée avant qu’un handler ne le lise"
+        "not-read": "réponse envoyée avant qu’un handler ne le lise",
+        "pseudonymised": "effacé avec un membre supprimé"
       },
       "remove": "Retirer",
       "add_header": "Ajouter un en-tête",
