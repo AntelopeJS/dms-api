@@ -89,7 +89,9 @@ export function unhealthyRoutes(
   routes: RouteHealthState[],
   input: ListUnhealthyRoutesInput,
 ): UnhealthyRoute[] {
-  const flags = new Set<RouteFlag>(input.flags ?? ROUTE_FLAGS);
+  const flags = new Set<RouteFlag>(
+    input.flags?.length ? input.flags : ROUTE_FLAGS,
+  );
   return routesNeedingAttention(routes)
     .filter((route) => {
       const flag = routeFlag(route.state);

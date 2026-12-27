@@ -73,6 +73,7 @@ describe("unhealthyRoutes", () => {
         (entry) => entry.uri,
       ),
     ).toEqual(["/down", "/degraded", "/recovered", "/slow", "/warn"]);
+    expect(unhealthyRoutes(routes, { flags: [] })).toHaveLength(4);
   });
 
   it("keeps the flags asked, and hands on the top error cut at 300 characters", () => {
