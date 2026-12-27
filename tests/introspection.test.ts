@@ -91,6 +91,40 @@ export class Greeting extends Controller("/greeting") {
   });
 });
 
+describe("the decorators read from the source of a controller", () => {
+  it("survive a quote, a bracket or a comment among the arguments before them", () => {
+    const routes = inspectControllers(`
+const strip = (pattern: RegExp) => (_context: unknown, value: unknown) => String(value).replace(pattern, "");
+@AuthUser()
+export class Search extends Controller("/search") {
+  @Get() quoted(@Parameter("q", "query") @Transform(strip(/["(]/g)) q: string) {}
+  @Get() commented(@Parameter("r", "query") @Transform((_context, value) => {
+    // it isn't cut
+    return \`\${"\`"}\${Number(value) / 2}\`;
+  }) r: string) {}
+  @Get() after(@Parameter("page", "query") page: string) {}
+}`);
+    expect(
+      [...routes.values()].map(({ parameters, authGuards }) => [
+        parameters[0]?.name,
+        ...authGuards,
+      ]),
+    ).toEqual([
+      ["q", "AuthUser"],
+      ["r", "AuthUser"],
+      ["page", "AuthUser"],
+    ]);
+  });
+
+  it("are found for a class whose name holds a dollar sign", () => {
+    const routes = inspectControllers(`
+export class Money$ extends Controller("/money") {
+  @Get() convert(@Parameter("currency", "query") currency: string) {}
+}`);
+    expect(routes.get("convert")?.parameters[0]?.name).toBe("currency");
+  });
+});
+
 describe("inferredTypeOf", () => {
   it("maps the classes a parameter can declare", () => {
     expect(inferredTypeOf("Number", "param")).toBe("number");
