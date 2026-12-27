@@ -311,12 +311,9 @@ export function evaluateHealth(
   if (current !== OK) {
     let stateStart = last;
     while (stateStart > 0 && states[stateStart - 1] === current) stateStart--;
+    const entered = stateStart === 0 ? null : minuteTime(series, stateStart);
     const since =
-      current === DOWN
-        ? stateStart === 0
-          ? null
-          : minuteTime(series, stateStart)
-        : start;
+      current === DOWN || states[stateStart - 1] === DOWN ? entered : start;
     return {
       verdict: current === DOWN ? "down" : "degraded",
       incident: { start, end: null },
