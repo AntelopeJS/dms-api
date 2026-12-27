@@ -194,6 +194,23 @@ export function stepFrom<T extends ExplorerRoute>(
 }
 
 /**
+ * The routes ↑ / ↓ walk: every route of the open folders, and one per closed
+ * folder, standing for the folder itself: the current route when the folder
+ * holds it, else its first.
+ */
+export function walkedRoutes<T extends ExplorerRoute>(
+  folders: RouteFolder<T>[],
+  collapsed: ReadonlySet<string>,
+  current: string | null,
+): T[] {
+  return folders.flatMap(({ path, routes }) => {
+    if (!collapsed.has(path)) return routes
+    const standIn = routes.find((route) => route.ref === current) ?? routes[0]
+    return standIn ? [standIn] : []
+  })
+}
+
+/**
  * The route a page opened without one shows: the last one looked at, if it
  * is still listed, else the one needing a look first.
  */

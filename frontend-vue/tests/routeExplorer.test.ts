@@ -13,6 +13,7 @@ import {
   ROW_REM,
   type RouteState,
   stepFrom,
+  walkedRoutes,
   windowParts,
 } from '../app/utils/routeExplorer'
 
@@ -147,6 +148,25 @@ describe('keyboard', () => {
       'GET /api/orders/:id',
     )
     expect(stepFrom([], null, 1)).toBeUndefined()
+  })
+
+  it('stops on a closed folder, so that it can be opened again', () => {
+    const folders = groupRoutes(ROUTES, listedFolders(ROUTES))
+    const walk = (closed: string[], current: string | null) =>
+      walkedRoutes(folders, new Set(closed), current).map(({ ref }) => ref)
+    const auth = ['POST /auth/2fa/verify', 'POST /auth/login', 'GET /auth/me']
+    const orders = walk([], null).slice(0, 3)
+    expect(walk([], null)).toEqual([...orders, ...auth, 'GET /health'])
+    expect(walk(['/auth'], 'GET /auth/me')).toEqual([
+      ...orders,
+      'GET /auth/me',
+      'GET /health',
+    ])
+    expect(walk(['/auth'], 'GET /health')).toEqual([
+      ...orders,
+      auth[0],
+      'GET /health',
+    ])
   })
 
   it('names options with ids an aria reference can hold', () => {
