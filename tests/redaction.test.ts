@@ -88,6 +88,24 @@ describe("card numbers", () => {
     expect(redacted).toBe(3);
   });
 
+  it("redacts a card number written next to other digits, and keeps those", () => {
+    const { value, redacted } = redactValue([
+      "4242 4242 4242 4242 12/28",
+      "4242424242424242 123",
+      "order 5 5105-1051-0510-5100",
+      "4242424242424242 5555555555554444",
+      "10 42 42 42 42 42 42 42 42",
+    ]);
+    expect(value).toEqual([
+      "[REDACTED] 12/28",
+      "[REDACTED] 123",
+      "order 5 [REDACTED]",
+      "[REDACTED] [REDACTED]",
+      "10 42 42 42 42 42 42 42 42",
+    ]);
+    expect(redacted).toBe(5);
+  });
+
   it("leaves a long numeric id that no card network issues", () => {
     const ids = ["52345678901234565", "400000000000000002", "2000000000000006"];
     for (const id of ids)

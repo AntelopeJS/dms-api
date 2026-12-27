@@ -120,12 +120,14 @@ export function isSensitiveHeader(name: string): boolean {
 }
 
 /**
- * A run of 13 to 19 digits, spaces or dashes allowed between them, starting
- * like a card network does (2 to 6): Mastercard, Visa, Amex, Discover, JCB,
- * UnionPay. Epoch timestamps in milliseconds (13 digits starting with 1) and
- * phone numbers stay out of it.
+ * A run of 13 digits or more, a space or a dash allowed between two: a card
+ * number may be one part of it, beside an expiry date or another number.
  */
-const CARD_NUMBER = /(?<![0-9])[2-6](?:[ -]?[0-9]){12,18}(?![0-9])/g;
+const DIGIT_RUN = /(?<![0-9])[0-9](?:[ -]?[0-9]){12,}/g;
+
+const CARD_MAX_DIGITS = 19;
+/** Cards are written in groups of 3 digits or more: `10 20 30` is a list. */
+const CARD_MIN_GROUP = 3;
 
 /** The Luhn checksum every payment card number carries. */
 export function passesLuhn(digits: string): boolean {
@@ -170,6 +172,22 @@ export function isCardNumber(digits: string): boolean {
   );
 }
 
+/**
+ * How many of `parts`, digit groups and the separators between them in turn,
+ * the longest card number starting at the group `start` spans. 0 without one.
+ */
+function cardSpan(parts: readonly string[], start: number): number {
+  let digits = "";
+  let span = 0;
+  for (let at = start; at < parts.length; at += 2) {
+    digits += parts[at];
+    if (parts[at].length < CARD_MIN_GROUP) break;
+    if (digits.length > CARD_MAX_DIGITS) break;
+    if (isCardNumber(digits)) span = at - start + 1;
+  }
+  return span;
+}
+
 /** A `name=value` of the query or the fragment of a link. */
 const LINK_PARAMETER = /([?&#])([^?&#=\s]+)=([^&#\s"<>]+)/g;
 
@@ -199,10 +217,22 @@ class Redactor {
 
   /** `text` with every card number in it replaced. */
   text(text: string): string {
-    return text.replace(CARD_NUMBER, (match) => {
-      if (!isCardNumber(match.replace(/[ -]/g, ""))) return match;
-      this.count++;
-      return REDACTED;
+    return text.replace(DIGIT_RUN, (run) => {
+      if (isCardNumber(run.replace(/[ -]/g, ""))) {
+        this.count++;
+        return REDACTED;
+      }
+      const parts = run.split(/([ -])/);
+      let kept = "";
+      let at = 0;
+      while (at < parts.length) {
+        const span = cardSpan(parts, at);
+        if (span) this.count++;
+        const end = at + (span || 1);
+        kept += (span ? REDACTED : parts[at]) + (parts[end] ?? "");
+        at = end + 1;
+      }
+      return kept;
     });
   }
 
