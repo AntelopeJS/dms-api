@@ -13,6 +13,7 @@ import {
   inferredTypeOf,
   type RouteInspection,
 } from "@/services/introspection";
+import { documentParameters } from "@/services/route-contract";
 import {
   registerRoutes,
   routeHandler,
@@ -143,6 +144,26 @@ export class Items extends Controller("/items") {
     expect(
       [...routes.values()].map(({ parameters }) => parameters),
     ).toMatchObject([[id], [id]]);
+  });
+
+  it("stay strings when declared so, whatever their last value looks like", () => {
+    const routes = inspectControllers(`
+export class Zips extends Controller("/zips") {
+  @Get(":zip") find(@Parameter("zip") zip: string, @Parameter("page", "query") page: string | true | undefined) {}
+}`);
+    const inspection = routes.get("find");
+    if (!inspection) throw new Error("no route");
+    const typesFor = (zip: string) =>
+      documentParameters(
+        inspection,
+        [{ pathParams: { zip }, query: { page: "2" }, requestHeaders: {} }],
+        [],
+      ).map(({ name, type }) => [name, type]);
+    expect(typesFor("1000")).toEqual([
+      ["zip", "string"],
+      ["page", "number"],
+    ]);
+    expect(typesFor("2026-10-09")).toContainEqual(["zip", "date"]);
   });
 
   it("read every value of a query parameter without a source", () => {

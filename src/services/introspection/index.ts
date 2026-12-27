@@ -29,6 +29,8 @@ interface ParameterInfo {
   source: ParameterSource;
   multi: boolean;
   inferredType: InferredType;
+  /** Declared `string` in the handler, not only assumed to be one. */
+  isDeclaredString?: boolean;
   modifierCount: number;
   /** The decorator that declared it, when the compiled source names it. */
   decorator?: string;
@@ -150,6 +152,7 @@ function declaredParameter(
     source,
     multi,
     inferredType: multi ? "object" : inferredTypeOf(decorated.type, source),
+    isDeclaredString: decorated.type === "String",
   };
 }
 

@@ -342,6 +342,9 @@ export interface DocumentedParameter {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}(?:T[\d:.]+(?:Z|[+-]\d{2}:?\d{2})?)?$/;
 
+/** The types of {@link valueType} a parameter declared `string` can still be. */
+const TEXT_FORMATS = new Set(["uuid", "date"]);
+
 /** The type a parameter's value reads as. */
 export function valueType(value: string): string {
   if (/^-?\d+(?:\.\d+)?$/.test(value)) return "number";
@@ -426,6 +429,7 @@ export function documentParameters(
     const parameter = declared.get(`${source}:${entry.name}`);
     const value = example(entry.in, entry.name);
     let type = value ? valueType(value) : "string";
+    if (parameter?.isDeclaredString && !TEXT_FORMATS.has(type)) type = "string";
     if (parameter?.multi) type = `${type}[]`;
     else if (
       parameter &&
