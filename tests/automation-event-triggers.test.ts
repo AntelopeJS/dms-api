@@ -361,9 +361,23 @@ describe("pollRouteWatch", () => {
         routePath: "/modules/api/routes?route=DELETE+%2Fapi%2Forders%2F%3Aid",
       },
     ]);
-    expect(diff?.deliveryId).toMatch(
-      /^api\.route-registered:[0-9a-f]{16}:[0-9a-f]{16}$/,
-    );
+  });
+
+  it("gives a deploy, its rollback and the same deploy again three deliveryIds", async () => {
+    const store = new MemoryWatchStore();
+    const ids = new Set<string | undefined>();
+    const deploy = async (...paths: string[]) => {
+      unregisterRoutes();
+      registerRoutes(...paths.map((path) => routeHandler("get", path)));
+      const diff = await pollRouteWatch(store, new Date());
+      await settle(60_000);
+      return diff?.deliveryId;
+    };
+    await deploy("/a");
+    ids.add(await deploy("/a", "/b"));
+    ids.add(await deploy("/a"));
+    ids.add(await deploy("/a", "/b"));
+    expect(ids.size).toBe(3);
   });
 
   it("reports a change once when two instances see it: the second write loses", async () => {

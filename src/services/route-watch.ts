@@ -111,7 +111,12 @@ export async function pollRouteWatch(
     return null;
   }
   return {
-    deliveryId: `api.route-registered:${stored.revision.slice(0, SHORT_HASH_LENGTH)}:${revision.slice(0, SHORT_HASH_LENGTH)}`,
+    deliveryId: [
+      "api.route-registered",
+      stored.revision.slice(0, SHORT_HASH_LENGTH),
+      revision.slice(0, SHORT_HASH_LENGTH),
+      stored.updatedAt.toISOString(),
+    ].join(":"),
     registered: rows
       .filter((row) => !before.has(row.ref))
       .map((row) => registeredChange(row, own)),
