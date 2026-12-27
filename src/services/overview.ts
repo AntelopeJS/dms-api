@@ -478,7 +478,7 @@ function shareOrGap(part: number, bucket: TrafficBucket): number | null {
  * rise of the errors stays visible instead of disappearing under a full bar;
  * a bucket without a call is a gap, not a 0 %. The delta is in points, and
  * the share of errors over the period compared with is a dashed line: the
- * height the stacked columns had then.
+ * height the stacked columns had then. No call then, no comparison.
  */
 export async function getErrorShareChart(
   models: TrafficModels,
@@ -487,8 +487,9 @@ export async function getErrorShareChart(
 ): Promise<ChartCardPayload> {
   const { current, previous } = await scopedWindowTraffic(models, window, keys);
   const value = roundPercent(errorShare(sumBuckets(current)));
-  const previousValue = previous
-    ? roundPercent(errorShare(sumBuckets(previous)))
+  const before = previous && sumBuckets(previous);
+  const previousValue = before?.requests
+    ? roundPercent(errorShare(before))
     : undefined;
   const chart: ChartCardPayload = {
     value,

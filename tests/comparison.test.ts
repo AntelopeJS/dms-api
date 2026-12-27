@@ -240,6 +240,17 @@ describe("Overview comparisons", () => {
     expect(line?.data.filter((point) => point.y === 0)).toHaveLength(24);
   });
 
+  it("compares the error share with nothing when nobody called the period before", async () => {
+    logs = new FakeLogs(
+      logs.rows.filter(({ timestamp }) => +timestamp >= +now - MS_PER_DAY),
+    );
+    const window = windowFor("previous-period");
+    const chart = await getErrorShareChart(fakeModels(), window, null);
+    expect(chart.value).toBe(25);
+    expect(chart).not.toHaveProperty("previousValue");
+    expect(chart).not.toHaveProperty("delta");
+  });
+
   it("drops the series, the delta and the vs figure without a comparison", async () => {
     for (const window of [windowFor("none"), unkeptWindow()]) {
       for (const chart of [
