@@ -29,7 +29,7 @@ Monitors the project's own HTTP API: it captures each request of the routes in s
 - The Tester forwards calls through the module's own frontend server route `POST /api/_dms-api/tester` (`frontend-vue/dms.server.ts`). dms-frontend has no tester route of its own.
 - The DMS and renderer versions it needs: https://github.com/AntelopeJS/dms-api#compatibility.
 - A route reads "Auth unknown" when the check happens inside the handler; guard with the DMS auth decorators or name the middleware in `authMiddlewareCallbacks`.
-- The console is owner-only: the DMS grants module-scoped permissions to the owner alone, so no role can be given the console or one of its blocks, and a member gets a 403 naming the block's permission.
+- The console is owner-only: the DMS grants module-scoped permissions to the owner alone, so no role can be given the console or one of its blocks, and a member gets a 403.
 - Request logs can hold application data; secret-looking keys are always redacted.
 - The project must load an event store, which keeps the request logs and the statistics: `@antelopejs/event-store-database` puts them in the project's database. Without one, the start stops with `dms-api requires @antelopejs/interface-event-store`.
 - A request shows in the console within a few seconds of its answer, not at once. Logs and statistics past their retention are deleted once a night.
