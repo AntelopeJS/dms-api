@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   HEALTH,
   healthSchema,
+  INTERVAL_WAIT_MS,
   TRIGGER_PATH,
   WITH_NODES,
 } from "./helpers/automation";
@@ -132,9 +133,9 @@ async function assertRouteRegisteredReportsTheChangeSinceTheStoredSetOnce(
   await seedRouteWatch(dms, ["GET /fx/gone", "GET /fx/ok"]);
   await dms.withEnv(WITH_NODES, async () => {
     const first = await activate(dms, ROUTES_CHANGED, { intervalSeconds: 10 });
-    await new Promise((done) => setTimeout(done, 2_000));
+    await new Promise((done) => setTimeout(done, INTERVAL_WAIT_MS));
     const second = await activate(dms, ROUTES_CHANGED, { intervalSeconds: 10 });
-    await new Promise((done) => setTimeout(done, 2_000));
+    await new Promise((done) => setTimeout(done, INTERVAL_WAIT_MS));
     const changes = (await emissions(dms, first)).map((row) =>
       changesSchema.parse(row),
     );
