@@ -114,6 +114,12 @@ it("starts without the credential headers it is set to capture, named in one war
   expect(JSON.stringify(log)).not.toContain(SECRET);
 });
 
+it("captures a header the configuration names with spaces around it", async () => {
+  await construct({ requestLogCaptureHeaders: [" X-Tenant "] });
+  const log = await storedFor("/orders", "/orders", { "x-tenant": "acme" });
+  expect(log.requestHeaders).toEqual({ "x-tenant": "acme" });
+});
+
 it("starts without a warning when no captured header carries a credential", async () => {
   const warn = vi.spyOn(Logging, "Warn").mockReturnValue();
   await construct({ ...PROFILE, requestLogCaptureHeaders: ["accept"] });
