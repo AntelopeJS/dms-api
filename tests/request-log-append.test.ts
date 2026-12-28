@@ -1,13 +1,16 @@
 import { setTimeout as pause } from "node:timers/promises";
 import { ImplementInterface } from "@antelopejs/interface-core";
+import { Logging } from "@antelopejs/interface-core/logging";
 import {
   type EventStoreProvider,
   internal,
   type StoredEvent,
 } from "@antelopejs/interface-event-store";
 import { afterEach, expect, it, vi } from "vitest";
+import { stop } from "@/index";
 import { drainCaptures } from "@/services/request-log/capture";
 import { issueTesterSourceToken } from "@/services/tester-source";
+import { MS_PER_MINUTE } from "@/types";
 import { answered, handled } from "./helpers/capture";
 import {
   registeredRoute,
@@ -36,7 +39,32 @@ function serveAppends(
   return taken;
 }
 
-afterEach(() => {
+const FAILED = "[dms-api] request log capture failed:";
+
+const OUTAGE_START = new Date("2026-12-22T10:00:00.000Z");
+const FIRST_LOGGED = "Error first logged at 2026-12-22T10:00:00.000Z";
+
+/** Has every append fail with `refusal`, and returns the lines logged as errors. */
+function refuseAppends(refusal: (event: StoredEvent) => Error) {
+  vi.useFakeTimers({
+    now: OUTAGE_START,
+    toFake: ["Date", "setInterval", "clearInterval"],
+  });
+  const store: Pick<EventStoreProvider, "append"> = {
+    append: (_partition, [event]) => Promise.reject(refusal(event)),
+  };
+  ImplementInterface({ append: internal.append }, store);
+  return vi.spyOn(Logging, "Error").mockReturnValue().mock.calls;
+}
+
+async function answerBurst(count: number): Promise<void> {
+  for (let index = 0; index < count; index++) answered(`/burst/${index}`, 200);
+  await drainCaptures();
+}
+
+afterEach(async () => {
+  await stop();
+  vi.restoreAllMocks();
   vi.useRealTimers();
   unregisterRoutes();
 });
@@ -137,4 +165,67 @@ it("stores the route the API selected, with that route's path params", async () 
       pathParams: { team: "a", id: "7" },
     },
   ]);
+});
+
+it("logs an outage in full once, then one count a minute, until a minute without a repeat", async () => {
+  const down = new Error("connect ECONNREFUSED");
+  const lines = refuseAppends(() => down);
+  await answerBurst(300);
+  expect(lines.splice(0)).toEqual([[FAILED, down]]);
+
+  vi.advanceTimersByTime(MS_PER_MINUTE);
+  expect(lines.splice(0)).toEqual([[FAILED, `299 more ${FIRST_LOGGED}`]]);
+
+  await answerBurst(40);
+  vi.advanceTimersByTime(MS_PER_MINUTE);
+  expect(lines.splice(0)).toEqual([[FAILED, `40 more ${FIRST_LOGGED}`]]);
+
+  vi.advanceTimersByTime(10 * MS_PER_MINUTE);
+  expect(lines).toEqual([]);
+  await answerBurst(1);
+  expect(lines).toEqual([[FAILED, down]]);
+});
+
+it("logs a second failure in full during an outage, and counts each apart", async () => {
+  const timedOut = new RangeError("timed out");
+  const diskFull = new Error("disk full");
+  const lines = refuseAppends(({ rawPath }) =>
+    rawPath === "/burst/7" || rawPath === "/burst/8" ? diskFull : timedOut,
+  );
+  await answerBurst(20);
+  expect(lines.splice(0)).toEqual([
+    [FAILED, timedOut],
+    [FAILED, diskFull],
+  ]);
+
+  vi.advanceTimersByTime(MS_PER_MINUTE);
+  expect(lines).toEqual([
+    [FAILED, `17 more Range${FIRST_LOGGED}, 1 more ${FIRST_LOGGED}`],
+  ]);
+});
+
+it("counts the failures together past ten messages, as some hold an id", async () => {
+  const lines = refuseAppends(({ _id }) => new Error(`duplicate key ${_id}`));
+  await answerBurst(300);
+  expect(lines.splice(0)).toHaveLength(10);
+
+  vi.advanceTimersByTime(MS_PER_MINUTE);
+  expect(lines).toEqual([[FAILED, "290 more with other messages"]]);
+});
+
+it("tells at the exit of the process the failures that came after the stop", async () => {
+  const closed = new Error("client was closed");
+  const lines = refuseAppends(() => closed);
+  const exitListeners = process.listeners("exit");
+  await stop();
+  await answerBurst(30);
+  expect(lines.splice(0)).toEqual([[FAILED, closed]]);
+
+  const [tell, ...rest] = process
+    .listeners("exit")
+    .filter((listener) => !exitListeners.includes(listener));
+  expect(rest).toEqual([]);
+  tell(0);
+  expect(lines).toEqual([[FAILED, `29 more ${FIRST_LOGGED}`]]);
+  expect(process.listeners("exit")).toEqual(exitListeners);
 });

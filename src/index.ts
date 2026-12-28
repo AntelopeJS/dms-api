@@ -1,6 +1,6 @@
 import { ApiSettingsModel, RouteModel } from "./db";
 import "./routes";
-import { drainCaptures } from "./services/request-log/capture";
+import { captureFailures, drainCaptures } from "./services/request-log/capture";
 import "./pages";
 
 import { Logging } from "@antelopejs/interface-core/logging";
@@ -24,6 +24,7 @@ import { setDashboardOrigin } from "./automation/console-link";
 import { type DmsApiConfig, getBaseConfig, setConfig } from "./config";
 import { registerLiveTopics } from "./realtime";
 import { reportOutdatedApiProvider } from "./services/api-provider";
+import { feedFailures } from "./services/live-feed";
 import {
   loadSettings,
   startBackgroundWork,
@@ -140,5 +141,7 @@ export async function stop(): Promise<void> {
   stopSettingsSync();
   stopStatisticsCopy();
   await drainCaptures();
+  captureFailures.stop();
+  feedFailures.stop();
   stopErasures();
 }

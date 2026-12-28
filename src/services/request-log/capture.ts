@@ -11,7 +11,6 @@ import {
   type RegisteredRouteHandler,
   type RequestContext,
 } from "@antelopejs/interface-api";
-import { Logging } from "@antelopejs/interface-core/logging";
 import { getClientIp } from "@antelopejs/interface-dms/client-ip";
 import { type DmsApiConfig, getConfig } from "@/config";
 import { requestLogs, unmatchedUri } from "@/db";
@@ -23,6 +22,7 @@ import {
   getRouteStatsKey,
   normalizeRoutePath,
 } from "@/db/tables/routes_statistics.table";
+import { FailureLog } from "@/services/background";
 import { recordLiveRequest } from "@/services/live-feed";
 import { type RequestMark, requestMark } from "@/services/tester-source";
 import { NS_TO_MS, REQUEST_ID_HEADER, REQUEST_ID_MAX_LENGTH } from "@/types";
@@ -98,15 +98,18 @@ export class RequestLogCapture extends Controller("/") {
 
   @Monitor("any", "/", HandlerPriority.LOWEST)
   capture(@Context() context: CaptureContext) {
-    const capture = logRejection(
-      persistLog(context),
-      "[dms-api] request log capture failed:",
-    ).finally(() => captures.delete(capture));
+    const capture = persistLog(context)
+      .catch((err: unknown) => captureFailures.add(err))
+      .finally(() => captures.delete(capture));
     captures.add(capture);
   }
 }
 
 const captures = new Set<Promise<void>>();
+
+export const captureFailures = new FailureLog(
+  "[dms-api] request log capture failed:",
+);
 
 const DRAIN_TIMEOUT_MS = 5_000;
 
@@ -140,17 +143,6 @@ function headerValue(
 export function requestIdOf(headers: IncomingHttpHeaders): string | undefined {
   const id = headerValue(headers, REQUEST_ID_HEADER);
   return id && id.length <= REQUEST_ID_MAX_LENGTH ? id : undefined;
-}
-
-async function logRejection(
-  work: Promise<void>,
-  message: string,
-): Promise<void> {
-  try {
-    await work;
-  } catch (err) {
-    Logging.Error(message, err);
-  }
 }
 
 interface BodyCapture {
