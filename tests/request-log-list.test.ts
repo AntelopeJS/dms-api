@@ -312,7 +312,8 @@ function fakeModel() {
 describe("listRequestLogs", () => {
   it("answers the page with its total", async () => {
     const model = fakeModel();
-    const page = await listRequestLogs(model, { limit: "100000" }, null);
+    const query = { preset: "last-hour", limit: "100000" };
+    const page = await listRequestLogs(model, query, null);
     expect(page).toEqual({ results: [], total: 3 });
     expect(model.rows).toHaveBeenCalledWith(
       expect.anything(),
