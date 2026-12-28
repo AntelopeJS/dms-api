@@ -76,9 +76,12 @@ describe('the period', () => {
     expect(windowPreset(null)).toBeUndefined()
   })
 
-  it('carries a preset on a link to the request logs, nothing else', () => {
+  it('carries a preset or a custom range on a link to the request logs', () => {
     expect(linkedPeriod(lastDay)).toEqual({ 'api.period': 'last-24h' })
-    expect(linkedPeriod(customPeriod)).toEqual({})
+    expect(linkedPeriod(customPeriod)).toEqual({
+      'api.from': incident.from.toISOString(),
+      'api.to': incident.to.toISOString(),
+    })
     expect(linkedPeriod(null)).toEqual({})
   })
 })
@@ -110,6 +113,15 @@ describe('withLogsFilters', () => {
         { allTime: true },
       ),
     ).toEqual({ route: 'GET /a', 'api.period': 'all' })
+  })
+
+  it('leaves the custom range once all time is asked for', () => {
+    expect(
+      withLogsFilters(
+        { ...linkedPeriod(customPeriod), 'requests.tab': '5xx' },
+        { allTime: true },
+      ),
+    ).toEqual({ 'requests.tab': '5xx', 'api.period': 'all' })
   })
 
   it('forgets the origin with the last linked filter', () => {
@@ -264,6 +276,23 @@ describe('a request ID in the link', () => {
     ])
     expect(logsEmptyCause('firstRun', '', filters, allTime)).toBe('link')
     expect(clearedLogsFilters(query)).toEqual({ 'requests.tab': 'all' })
+  })
+})
+
+describe('a highest status in the link', () => {
+  const query = { statusMax: '399', 'requests.tab': 'all', from: 'overview' }
+
+  it('is a filter to show, to remove and to clear', () => {
+    const filters = readLogsFilters(query)
+    expect(filters.statusMax).toBe('399')
+    expect(logsEmptyCause('firstRun', '', filters, allTime)).toBe('link')
+    const cleared = { 'requests.tab': 'all' }
+    expect(withLogsFilters(query, { statusMax: null })).toEqual(cleared)
+    expect(clearedLogsFilters(query)).toEqual(cleared)
+  })
+
+  it('is left out when the table would not apply it', () => {
+    expect(readLogsFilters({ statusMax: 'ok' }).statusMax).toBeUndefined()
   })
 })
 
