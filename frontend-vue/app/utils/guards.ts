@@ -5,6 +5,16 @@ export interface JsonObject {
   [key: string]: JsonValue
 }
 
+/** A JSON value whose integers past 2^53 are bigints. */
+export type ExactJson =
+  | string
+  | number
+  | bigint
+  | boolean
+  | null
+  | ExactJson[]
+  | { [key: string]: ExactJson }
+
 export function isObject(value: unknown): value is object {
   return typeof value === 'object' && value !== null
 }

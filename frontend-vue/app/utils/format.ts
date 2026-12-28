@@ -1,4 +1,29 @@
-import { isNumber, isObject, isString } from './guards'
+import {
+  type ExactJson,
+  isNumber,
+  type JsonObject,
+  type JsonValue,
+} from './guards'
+
+/** What a `JSON.parse` reviver learns of a scalar: its text, in a browser that tells it. */
+interface JsonSource {
+  source?: string
+}
+
+declare global {
+  interface JSON {
+    parse(
+      text: string,
+      reviver: (
+        key: string,
+        value: JsonValue,
+        context?: JsonSource,
+      ) => ExactJson,
+    ): ExactJson
+    /** What `stringify` writes as `text`. In every browser that tells a {@link JsonSource}. */
+    rawJSON(text: string): JsonObject
+  }
+}
 
 const MS_PER_SECOND = 1000
 const MS_PER_MINUTE = 60_000
@@ -290,18 +315,29 @@ export function spanPart(ms: number): DurationPart {
 const INTEGER = /^-?\d+$/
 
 /**
- * The value of a JSON `text`, undefined when it is not JSON. An integer past
- * 2^53, which a number would round to another one, comes as a bigint, unless
- * the browser does not tell the text of a number.
+ * The digits of an integer past 2^53, which a number would round to another
+ * one. Undefined for any other value, and in a browser that does not tell the
+ * text of a number.
  */
-export function readExactJson(text: string): { value: unknown } | undefined {
+export function longInteger(
+  value: JsonValue,
+  context: JsonSource = {},
+): string | undefined {
+  if (!isNumber(value) || Number.isSafeInteger(value)) return undefined
+  const { source } = context
+  return source !== undefined && INTEGER.test(source) ? source : undefined
+}
+
+/**
+ * The value of a JSON `text`, undefined when it is not JSON. An integer past
+ * 2^53 comes as a bigint where {@link longInteger} knows its digits.
+ */
+export function readExactJson(text: string): { value: ExactJson } | undefined {
   try {
     return {
-      value: JSON.parse(text, (...[, value, context]: unknown[]) => {
-        if (!isNumber(value) || Number.isSafeInteger(value)) return value
-        if (!isObject(context) || !('source' in context)) return value
-        const { source } = context
-        return isString(source) && INTEGER.test(source) ? BigInt(source) : value
+      value: JSON.parse(text, (_key, value, context) => {
+        const digits = longInteger(value, context)
+        return digits === undefined ? value : BigInt(digits)
       }),
     }
   } catch {

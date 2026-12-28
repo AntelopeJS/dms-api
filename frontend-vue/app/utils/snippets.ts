@@ -1,9 +1,5 @@
-import {
-  isJsonValue,
-  isString,
-  type JsonObject,
-  type JsonValue,
-} from './guards'
+import { readExactJson } from './format'
+import { type ExactJson, isBigInt, isObject, isString } from './guards'
 import {
   decodedValue,
   encodePathValue,
@@ -254,23 +250,15 @@ function headersOf(
   return { headers, compressed }
 }
 
-interface JsonBody {
-  parts: Part[]
-  inline: boolean
-}
-
-function isJsonObject(value: JsonValue): value is JsonObject {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
 /**
  * A JSON body, its masked values turned into variables named after their
- * key. A value masked inside a text (a card number in a note) is a variable
- * of its own within the string: `inline`, it is no JavaScript literal.
+ * key. It is `text` when no JavaScript literal can write it: a value masked
+ * inside a text (a card number in a note) is a variable of its own within the
+ * string, and a number would round an integer past 2^53.
  */
-function jsonBody(json: JsonValue, variables: Variables): JsonBody {
+function jsonBody(json: ExactJson, variables: Variables): Body {
   const parts: Part[] = []
-  let inline = false
+  let kind: Body['kind'] = 'json'
   const write = (text: string) => {
     const last = parts.at(-1)
     if (isLiteral(last)) parts[parts.length - 1] = last + text
@@ -281,7 +269,7 @@ function jsonBody(json: JsonValue, variables: Variables): JsonBody {
       .split(REDACTED)
       .map((text) => JSON.stringify(text).slice(1, -1))
     const whole = value === REDACTED
-    if (rest.length > 0 && !whole) inline = true
+    if (rest.length > 0 && !whole) kind = 'text'
     write(`"${first}`)
     for (const text of rest) {
       const field = `body field ${commentKey(path)}`
@@ -297,7 +285,7 @@ function jsonBody(json: JsonValue, variables: Variables): JsonBody {
     }
     write('"')
   }
-  const walk = (value: JsonValue, key: string) => {
+  const walk = (value: ExactJson, key: string) => {
     if (isString(value)) {
       writeString(value, key)
     } else if (Array.isArray(value)) {
@@ -307,25 +295,22 @@ function jsonBody(json: JsonValue, variables: Variables): JsonBody {
         walk(item, isString(item) ? 'item' : key)
       })
       write(']')
-    } else if (isJsonObject(value)) {
+    } else if (isObject(value)) {
       write('{')
       Object.entries(value).forEach(([name, item], index) => {
         write(`${index > 0 ? ',' : ''}${JSON.stringify(name)}:`)
         walk(item, name)
       })
       write('}')
+    } else if (isBigInt(value)) {
+      kind = 'text'
+      write(String(value))
     } else {
       write(JSON.stringify(value))
     }
   }
   walk(json, '')
-  return { parts, inline }
-}
-
-function parseJson(text: string): JsonValue {
-  const parsed: unknown = JSON.parse(text)
-  if (!isJsonValue(parsed)) throw new SyntaxError('Not JSON')
-  return parsed
+  return { kind, parts }
 }
 
 function bodyOf(
@@ -335,18 +320,16 @@ function bodyOf(
   const body = request.body
   if (!body || METHODS_WITHOUT_BODY.has(request.method.toUpperCase()))
     return undefined
-  try {
-    const json = parseJson(body)
-    if (!body.includes(REDACTED)) return { kind: 'json', parts: [body] }
-    const { parts, inline } = jsonBody(json, variables)
-    return { kind: inline ? 'text' : 'json', parts }
-  } catch {
-    const formKey = (before: string) =>
-      before.match(/([^=&\s]+)=$/)?.[1] ?? 'value'
-    return {
-      kind: 'text',
-      parts: unmask(body, formKey, 'body value', variables),
-    }
+  const json = readExactJson(body)
+  if (json) {
+    const written = jsonBody(json.value, variables)
+    return body.includes(REDACTED) ? written : { ...written, parts: [body] }
+  }
+  const formKey = (before: string) =>
+    before.match(/([^=&\s]+)=$/)?.[1] ?? 'value'
+  return {
+    kind: 'text',
+    parts: unmask(body, formKey, 'body value', variables),
   }
 }
 

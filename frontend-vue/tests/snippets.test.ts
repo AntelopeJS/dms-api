@@ -72,6 +72,20 @@ describe('snippets', () => {
     )
   })
 
+  it.each([
+    ['{"id":12345678901234567890}', '\'{"id":12345678901234567890}\''],
+    [
+      '{"ids":[-9007199254740993,7],"pin":"[REDACTED]"}',
+      `'{"ids":[-9007199254740993,7],"pin":"'"$PIN"'"}'`,
+    ],
+  ])('keeps the digits of the integers of %s', (body, sent) => {
+    expect(toCurl({ ...request, body })).toContain(`  --data-raw ${sent}`)
+    expect(
+      toFetch({ ...request, body }),
+      'As text: a JavaScript number would round them.',
+    ).toMatch(/ body: ["`]\{.*(4567890|4740993)/)
+  })
+
   it('says where the API and the token come from when it cannot fill them', () => {
     const curl = toCurl({
       method: 'GET',

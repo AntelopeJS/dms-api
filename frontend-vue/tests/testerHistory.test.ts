@@ -231,6 +231,18 @@ describe('the credentials of a stored call', () => {
     )
   })
 
+  it('masks them without changing an integer past 2^53 beside them', () => {
+    const body =
+      '{"orderId":12345678901234567890,"ids":[-9007199254740993,7],"password":"s3cr3t"}'
+    const masked = body.replace('s3cr3t', '[REDACTED]')
+    saveHistory('POST /x', [
+      { ...entry(1), request: request({ body }), result: result({ body }) },
+    ])
+    const [saved] = loadHistory('POST /x')
+    expect(saved.request.body).toBe(masked)
+    expect(saved.result.body).toBe(masked)
+  })
+
   it('stores a body without any as it was typed', () => {
     const body = '{ "id": 12345678901234567890 }'
     saveHistory('POST /x', [{ ...entry(1), request: request({ body }) }])
