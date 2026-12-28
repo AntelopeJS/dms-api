@@ -186,6 +186,19 @@ describe("getLiveTraffic", () => {
     }
   });
 
+  it("draws every day of a year kept, none of its requests left out", async () => {
+    setConfig({ requestLogRetention: 366 * MS_PER_DAY });
+    const rows = history(366);
+    const query = { preset: "all" };
+    const traffic = await getLiveTraffic(new FakeLogs(rows), null, query, NOW);
+    const first = traffic.buckets[0].start;
+    expect(traffic.bucketMs).toBe(MS_PER_DAY);
+    expect(first - Date.parse(traffic.from)).toBeLessThan(MS_PER_DAY);
+    expect(traffic.total).toBe(
+      rows.filter(({ timestamp }) => timestamp.getTime() >= first).length,
+    );
+  });
+
   it("keeps the routes out of scope out of a long window", async () => {
     const logs = new FakeLogs([...history(8), ...history(8, "/b")]);
     const traffic = await getLiveTraffic(

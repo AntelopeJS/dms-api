@@ -263,6 +263,18 @@ describe("buckets", () => {
     },
   );
 
+  it("starts at the second 02:00 of the night the clock goes back", () => {
+    vi.stubEnv("TZ", "Europe/Brussels");
+    const second = Date.parse("2026-10-25T01:00:00.000Z");
+    const range = {
+      from: new Date(second + 30 * MS_PER_MINUTE),
+      to: new Date(second + 3.5 * MS_PER_HOUR),
+    };
+    expect(bucketStarts(range, "hour")).toEqual(
+      [0, 1, 2, 3].map((hour) => second + hour * MS_PER_HOUR),
+    );
+  });
+
   it("files a timestamp under the start of its bucket", () => {
     expect(bucketOf(PINNED.getTime() + 25 * MS_PER_MINUTE, "hour")).toBe(
       bucketOf(PINNED.getTime(), "hour"),

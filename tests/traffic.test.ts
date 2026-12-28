@@ -410,12 +410,12 @@ describe("the requests of the last day", () => {
 describe("the past days of statistics", () => {
   afterEach(() => vi.useRealTimers());
 
-  it("leave out what came after a range that ended earlier today", async () => {
+  it.each([3, 7])("count October %i, 4:00, to today, 8:00", async (day) => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 9, 7, 18));
     const rows = history(Date.now());
     const { models: m } = models(rows);
-    const from = new Date(2026, 9, 3, 8);
+    const from = new Date(2026, 9, day, 4);
     const to = new Date(2026, 9, 7, 8);
     const total = sumBuckets(await loadTraffic(m, { from, to }, "day", null));
     expect(total.requests).toBe(countIn(rows, from, to));
