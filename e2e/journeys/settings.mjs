@@ -34,7 +34,7 @@ export const journeys = guarded([
         tab.shows(/1 to 366 days\./),
         tab.shows(/30 days\s+No 30D comparison with the period before/),
         tab.shows(/90 days\s+Default · keeps the 30D comparison/),
-        tab.shows(/0 to 10,240 KB\. 0 turns body capture off\./),
+        tab.shows(/0 turns body capture off\. The maximum is the limit set in the module configuration\./),
         tab.shows(/50 to 600,000 ms, in steps of 50\./),
         tab.shows(/Error rate warning[\s\S]*5%\s+Fixed in this version/),
         tab.shows(/Down threshold[\s\S]*20%\s+Fixed in this version/),
