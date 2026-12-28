@@ -9,8 +9,14 @@ import type {
   StatusTotal,
 } from "@/db/models/request_log.model";
 import { STATUS_CLASS_RANGES } from "@/db/models/request_log.status";
+import { requestIdPrefix } from "@/db/models/request_log.search";
 import { normalizeRoutePath } from "@/db/tables/routes_statistics.table";
-import { MS_PER_DAY, REQUEST_LOG_LIST_MAX_ROWS } from "@/types";
+import {
+  MS_PER_DAY,
+  MS_PER_HOUR,
+  MS_PER_MINUTE,
+  REQUEST_LOG_LIST_MAX_ROWS,
+} from "@/types";
 import { aggregateMemo } from "../aggregate-cache";
 import { routeRef } from "../links";
 import { getMaxLogDays } from "../period";
@@ -18,6 +24,7 @@ import { parseRouteRef } from "../route-catalog";
 import {
   currentRange,
   DEFAULT_WINDOW,
+  horizonOf,
   isWindowPreset,
   parseDate,
   type TimeRange,
@@ -327,8 +334,55 @@ const MAX_SHARED_TOTALS = 32;
 const SHARED_TOTALS_MS = 1_000;
 const sharedTotals = aggregateMemo<StatusTotal[]>(MAX_SHARED_TOTALS);
 
+const SETTLED_TOTALS_MS = 5 * MS_PER_MINUTE;
+const SETTLING_MS = 2 * MS_PER_MINUTE;
+const MIN_SETTLED_SPAN_MS = MS_PER_HOUR;
+const settledTotals = aggregateMemo<StatusTotal[]>(MAX_SHARED_TOTALS);
+
+type TotalsSource = Pick<RequestLogModel, "statusTotals">;
+
+function settledStep(at: Date): number {
+  return Math.floor(at.getTime() / SETTLED_TOTALS_MS) * SETTLED_TOTALS_MS;
+}
+
+function settledRange({ since }: RequestLogFilters): TimeRange {
+  const now = new Date();
+  const horizon = horizonOf("hour", now);
+  const oldest = since && since > horizon ? since : horizon;
+  return {
+    from: new Date(settledStep(oldest) + SETTLED_TOTALS_MS),
+    to: new Date(settledStep(now) - SETTLING_MS),
+  };
+}
+
+function isCountedWhole(filters: RequestLogFilters, settled: TimeRange) {
+  const { until, requestId, search } = filters;
+  if (until || requestId || (search && requestIdPrefix(search))) return true;
+  return settled.to.getTime() - settled.from.getTime() < MIN_SETTLED_SPAN_MS;
+}
+
+async function periodTotals(
+  model: TotalsSource,
+  filters: RequestLogFilters,
+): Promise<StatusTotal[]> {
+  const settled = settledRange(filters);
+  if (isCountedWhole(filters, settled)) return model.statusTotals(filters);
+  const { since, ...others } = filters;
+  const { from, to } = settled;
+  const parts = await Promise.all([
+    model.statusTotals({ ...others, since, until: from }),
+    settledTotals.cached(
+      JSON.stringify([from, to, others]),
+      () => model.statusTotals({ ...others, since: from, until: to }),
+      SETTLED_TOTALS_MS,
+    ),
+    model.statusTotals({ ...others, since: to }),
+  ]);
+  return parts.flat();
+}
+
 async function countRequests(
-  model: Pick<RequestLogModel, "statusTotals">,
+  model: TotalsSource,
   query: SourceQuery,
   filters: RequestLogFilters,
 ): Promise<number> {
@@ -337,7 +391,7 @@ async function countRequests(
   const start = isWindowPreset(preset) ? preset : from;
   const totals = await sharedTotals.cached(
     JSON.stringify([start, query.filter_since, others]),
-    () => model.statusTotals({ ...others, since }),
+    () => periodTotals(model, { ...others, since }),
     SHARED_TOTALS_MS,
   );
   const { min, max = Infinity } = statusClass
@@ -348,7 +402,13 @@ async function countRequests(
     .reduce((sum, { requests }) => sum + requests, 0);
 }
 
-/** One page of the request table, scoped and filtered. */
+/**
+ * One page of the request table, scoped and filtered. Over a period of hours up
+ * to now, `total` counts the first and the last minutes at each load, and what
+ * lies between them every 5 minutes. For 5 minutes at most, it leaves out a
+ * request readable more than 2 minutes after its timestamp, and still counts
+ * one deleted before the end of its retention.
+ */
 export async function listRequestLogs(
   model: Pick<RequestLogModel, "rows" | "statusTotals">,
   query: SourceQuery,
