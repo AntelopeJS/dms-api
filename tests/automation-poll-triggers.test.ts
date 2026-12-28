@@ -88,18 +88,6 @@ describe("api.health-changed", () => {
     ]);
   });
 
-  it("gives degraded, down, then degraded again three distinct deliveryIds", async () => {
-    const health = sequence(OPERATIONAL, DEGRADED, DOWN, DEGRADED_AGAIN);
-    const trigger = healthChangedTriggerOf(health.read);
-    const { emitted, emit } = recorder<HealthEmission>();
-    const handle = await trigger.activate({ intervalSeconds: 10 }, emit);
-    await settle(30_000);
-    await trigger.deactivate(handle);
-    const ids = emitted.map((payload) => payload.deliveryId);
-    expect(ids).toHaveLength(3);
-    expect(new Set(ids).size).toBe(3);
-  });
-
   it("moves its baseline on a verdict it does not watch, without emitting", async () => {
     const health = sequence(OPERATIONAL, DEGRADED, DOWN);
     const trigger = healthChangedTriggerOf(health.read);

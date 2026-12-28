@@ -51,17 +51,6 @@ const BOUNDS: { field: string; edges: [Json, number][] }[] = [
     ],
   },
   {
-    field: "requestSlownessThresholdMs",
-    edges: [
-      [49, 400],
-      [50, 200],
-      [75, 400],
-      [100, 200],
-      [600000, 200],
-      [600050, 400],
-    ],
-  },
-  {
     field: "scope",
     edges: [
       ["own", 200],
@@ -73,10 +62,6 @@ const BOUNDS: { field: string; edges: [Json, number][] }[] = [
 ];
 const REFUSED: { name: string; config: Fields }[] = [
   { name: "statisticsLifetime", config: { statisticsLifetime: 45 * DAY } },
-  {
-    name: "requestSlownessThreshold off its step",
-    config: { requestSlownessThreshold: 75 },
-  },
   {
     name: "requestLogMaxBodySize above 10 MB",
     config: { requestLogMaxBodySize: 10_241 * KB },

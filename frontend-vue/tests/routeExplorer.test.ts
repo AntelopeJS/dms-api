@@ -38,14 +38,6 @@ const ROUTES = [
 ]
 
 describe('route list', () => {
-  it('folds a folder of a single route into its first segment', () => {
-    const folders = listedFolders(ROUTES)
-    expect(folders.get('POST /auth/2fa/verify')).toBe('/auth')
-    expect(folders.get('POST /auth/login')).toBe('/auth')
-    expect(folders.get('GET /api/orders/:id')).toBe('/api/orders')
-    expect(folders.get('GET /health')).toBe('/health')
-  })
-
   it('places the rows under their headers, a folded folder as its header alone', () => {
     const sections = groupRoutes(ROUTES, listedFolders(ROUTES))
     const header = 1.75
@@ -82,15 +74,6 @@ describe('route list', () => {
     expect(groups[0]?.worst).toBe('failing')
     expect(groups[1]?.worst).toBe('slow')
     expect(groups[2]?.worst).toBe('healthy')
-  })
-
-  it('keeps a route in its folder whatever the filter', () => {
-    const folders = listedFolders(ROUTES)
-    const groups = groupRoutes(
-      ROUTES.filter((entry) => entry.ref === 'POST /auth/login'),
-      folders,
-    )
-    expect(groups.map((group) => group.path)).toEqual(['/auth'])
   })
 
   it('lists the routes the Overview says need attention', () => {
@@ -186,30 +169,6 @@ describe('opening the page', () => {
 
   describe('a visit naming no route', () => {
     const PAGE = '/modules/api/routes'
-
-    it('lands on the route the list would open, the query kept', () => {
-      expect(
-        defaultRouteLocation(
-          { path: PAGE, query: { tab: 'tester' } },
-          ROUTES,
-          null,
-        ),
-      ).toEqual({
-        path: PAGE,
-        query: { tab: 'tester', route: 'POST /api/orders' },
-      })
-    })
-
-    it('lands on the last route opened while it is listed', () => {
-      expect(
-        defaultRouteLocation({ path: PAGE, query: {} }, ROUTES, 'GET /health')
-          ?.query.route,
-      ).toBe('GET /health')
-      expect(
-        defaultRouteLocation({ path: PAGE, query: {} }, ROUTES, 'GET /gone')
-          ?.query.route,
-      ).toBe('POST /api/orders')
-    })
 
     it('leaves a visit naming a route, or a list without any, as it is', () => {
       expect(

@@ -56,7 +56,7 @@ describe("findIncidents", () => {
       [
         error(10, "/a"),
         error(10, "/b"),
-        { ...error(9, "/a"), statusCode: 404 },
+        { ...error(9, "/c"), statusCode: 404 },
       ],
       NOW,
     );

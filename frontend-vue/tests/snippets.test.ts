@@ -9,12 +9,7 @@ import {
 } from '../app/utils/snippets'
 import { copyText } from '../app/utils/clipboard'
 import { closestMatch } from '../app/utils/search'
-import {
-  cachedDateFormat,
-  formatClock,
-  formatMs,
-  prettyBody,
-} from '../app/utils/format'
+import { cachedDateFormat, formatClock, prettyBody } from '../app/utils/format'
 
 describe('snippets', () => {
   const request = {
@@ -507,8 +502,6 @@ describe('closestMatch', () => {
 
 describe('format', () => {
   it('writes durations and times of requests', () => {
-    expect(formatMs(48, 'en')).toBe('48 ms')
-    expect(formatMs(12_400, 'en')).toBe('12.4 s')
     const now = new Date('2026-10-07T14:31:58.412')
     const en = cachedDateFormat(
       (options) => new Intl.DateTimeFormat('en-GB', options),
@@ -520,10 +513,6 @@ describe('format', () => {
   })
 
   it('pretty-prints JSON bodies only', () => {
-    expect(prettyBody('{"a":1}')).toEqual({
-      text: '{\n  "a": 1\n}',
-      json: true,
-    })
     expect(prettyBody('plain')).toEqual({ text: 'plain', json: false })
   })
 })

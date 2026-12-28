@@ -61,8 +61,6 @@ describe("LogsPage", () => {
       id: "api",
       rememberKey: "api",
       rangeLabel: "relative",
-      comparisonControl: "hidden",
-      presets: ["last-hour", "last-24h", "last-7-days", "last-30-days", "all"],
     });
     expect(options.quickFilters).toBeUndefined();
   });

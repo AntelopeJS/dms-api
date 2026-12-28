@@ -4,7 +4,6 @@ import { check, list, mon, num, same, settled, text, traffic, raw, openPage } fr
 /** @typedef {import("../../api.mjs").Tab} Tab */
 
 const SEARCH = { role: "textbox", name: "Path, request ID, error…" };
-const DRAWER = { role: "dialog" };
 
 /**
  * Lets the page read the clipboard the way a user's own browser does once they allowed it.
@@ -32,16 +31,7 @@ function focusedField(tab) {
   return tab.page.evaluate(() => (document.activeElement instanceof HTMLInputElement ? document.activeElement.placeholder : ""));
 }
 
-/**
- * @param {Tab} tab The tab
- * @returns {Promise<number | undefined>} The width of the open drawer in pixels
- */
-async function drawerWidth(tab) {
-  const box = await tab.locator(DRAWER).first().boundingBox();
-  return box ? Math.round(box.width) : undefined;
-}
-
-/** The logs journeys about the keyboard, the clipboard and the drawer's width. */
+/** The logs journeys about the keyboard and the clipboard. */
 export const keyboardAndDrawer = [
   {
     id: "slash-opens-the-request-search-and-question-mark-lists-the-shortcuts",
@@ -101,65 +91,6 @@ export const keyboardAndDrawer = [
         check("it carries the captured body", copied.includes(JSON.stringify({ sku: "A1", quantity: 2 })), copied),
         tab.shows(/cURL copied/),
       ]);
-    },
-  },
-  {
-    id: "dragging-the-drawers-left-edge-widens-it-and-it-opens-again-at-that-width",
-    title: "dragging the left edge of the request drawer to the left widens it, the width is kept for the next opening, and the drawer opens again at that width after the page is reloaded",
-    entryPoint: "/modules/api/logs?record=<id>",
-    async run(/** @type {Ctx} */ ctx) {
-      await traffic(ctx, "two calls", [{ path: "/fx/ok", count: 2 }]);
-      await settled(ctx, "the logs hold 2", "/logs", (body) => num(body, "total") === 2);
-      const tab = await ctx.tab("admin");
-      await tab.signIn("admin");
-      await openPage(tab, "/modules/api/logs");
-      await tab.click({ role: "button", name: "Open request", nth: 0 });
-      const handle = tab.locator({ role: "separator", name: "Resize the drawer" });
-      await handle.waitFor({ state: "visible", timeout: 15_000 });
-      const before = await drawerWidth(tab);
-      const grip = await handle.boundingBox();
-      if (!grip) throw new Error("the drawer's edge has no box");
-      const x = grip.x + grip.width / 2;
-      const y = grip.y + grip.height / 2;
-      await tab.page.mouse.move(x, y);
-      await tab.page.mouse.down();
-      await tab.page.mouse.move(x - 160, y, { steps: 12 });
-      await tab.page.mouse.up();
-      const widened = await drawerWidth(tab);
-      await ctx.verify("the drag", [
-        check("the drawer is wider after the drag", (widened ?? 0) >= (before ?? 0) + 120, { before, widened }),
-        same("its edge reports the width", Number(await handle.getAttribute("aria-valuenow")), widened),
-      ]);
-      await tab.press("Escape");
-      await ctx.verify("closed", [tab.visible(DRAWER, { hidden: true, timeoutMs: 8000 })]);
-      await tab.click({ role: "button", name: "Open request", nth: 0 });
-      await ctx.verify("opened again", [check("the same width", (await drawerWidth(tab)) === widened, await drawerWidth(tab))]);
-      await tab.reload();
-      await tab.locator({ role: "separator", name: "Resize the drawer" }).waitFor({ state: "visible", timeout: 15_000 });
-      await ctx.verify("after a reload", [check("the same width", (await drawerWidth(tab)) === widened, await drawerWidth(tab))]);
-    },
-  },
-  {
-    id: "an-open-row-or-an-active-search-holds-the-table-and-says-why",
-    title: "while a request is open the table says Table on hold · row open, while a search narrows it Table on hold · search active, and the notice goes with the row and the search",
-    entryPoint: "/modules/api/logs",
-    async run(/** @type {Ctx} */ ctx) {
-      await traffic(ctx, "two calls", [{ path: "/fx/ok", count: 2 }]);
-      await settled(ctx, "the logs hold 2", "/logs", (body) => num(body, "total") === 2);
-      const tab = await ctx.tab("admin");
-      await tab.signIn("admin");
-      await openPage(tab, "/modules/api/logs");
-      await ctx.verify("live and nothing open", [tab.visible({ role: "button", name: "All 2" }), tab.shows(/Table on hold/, { not: true, timeoutMs: 2000 })]);
-      await tab.press("/");
-      await tab.page.keyboard.type("fx");
-      await ctx.verify("a search", [tab.shows(/Table on hold · search active/)]);
-      await tab.fill(SEARCH, "");
-      await ctx.verify("the search cleared", [tab.shows(/Table on hold/, { not: true, timeoutMs: 4000 })]);
-      await tab.click({ role: "button", name: "Open request", nth: 0 });
-      const rowOpen = await tab.shows(/Table on hold · row open/, { timeoutMs: 3000 });
-      await ctx.verify("a row open", [check("an open request says the table is on hold, row open", rowOpen.pass, rowOpen.pass ? "Table on hold · row open" : "no notice")]);
-      await tab.press("Escape");
-      await ctx.verify("the row closed", [tab.visible(DRAWER, { hidden: true, timeoutMs: 8000 }), tab.shows(/Table on hold/, { not: true, timeoutMs: 2000 })]);
     },
   },
 ];

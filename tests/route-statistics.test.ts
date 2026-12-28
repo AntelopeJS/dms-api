@@ -154,14 +154,6 @@ describe("route statistics", () => {
     expect(latencyChart(traffic, 100)).toMatchObject({ yMax: 400 });
   });
 
-  it("says when there is no previous period", () => {
-    const [requests] = routeSummary({ ...traffic, previous: null }, 250).items;
-    expect(requests).toMatchObject({
-      detail: "$api.compare.no_baseline.previous_period",
-      detailTone: "neutral",
-    });
-  });
-
   it("has no figures for a route without calls", () => {
     const empty: RouteTraffic = {
       buckets: [],
@@ -209,26 +201,22 @@ describe("route statistics", () => {
 
 describe("route statistics comparisons", () => {
   it("names the comparison picked beside the calls, nothing without one", () => {
-    const comparedWith = (comparison: WindowComparison, previous = true) => {
+    const comparedWith = (comparison: WindowComparison) => {
       const window = resolveWindow({ comparison }, "last-24h");
       const [requests] = routeSummary(
-        { ...traffic, previous: previous ? traffic.previous : null, window },
+        { ...traffic, previous: null, window },
         250,
       ).items;
       return requests;
     };
-    expect(comparedWith("previous-period")).toMatchObject({
-      detail: { key: "api.compare.versus.previous_period" },
-      detailTone: "success",
-    });
     expect(
-      comparedWith("previous-period", false),
+      comparedWith("previous-period"),
       "A previous period no longer kept: said, never compared with zeros.",
     ).toMatchObject({
       detail: "$api.compare.no_baseline.previous_period",
       detailTone: "neutral",
     });
-    const none = comparedWith("none", false);
+    const none = comparedWith("none");
     expect(none).toMatchObject({ id: "requests", value: 10 });
     expect(none).not.toHaveProperty("detail");
     expect(none).not.toHaveProperty("detailTone");

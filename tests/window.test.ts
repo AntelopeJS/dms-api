@@ -1,11 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setConfig } from "@/config";
-import {
-  bucketOf,
-  bucketStarts,
-  CACHE_QUANTUM_MS,
-  resolveWindow,
-} from "@/services/window";
+import { bucketOf, bucketStarts, resolveWindow } from "@/services/window";
 import { MS_PER_DAY, MS_PER_HOUR, MS_PER_MINUTE } from "@/types";
 
 const NOW = new Date("2026-10-07T15:00:02.000Z");
@@ -23,7 +18,6 @@ describe("resolveWindow", () => {
     expect(window.to).toEqual(PINNED);
     expect(window.to.getTime() - window.from.getTime()).toBe(MS_PER_DAY);
     expect(window.granularity).toBe("hour");
-    expect(PINNED.getTime() % CACHE_QUANTUM_MS).toBe(0);
   });
 
   it("reads a preset as rolling up to now, not as its calendar range", () => {

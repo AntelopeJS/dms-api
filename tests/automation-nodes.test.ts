@@ -143,18 +143,16 @@ describe("the node declarations", () => {
 
   it("gives every trigger a cluster mode and a deliveryId output", () => {
     for (const trigger of API_TRIGGERS) {
-      expect(["singleton", "replicated"], trigger.id).toContain(
-        trigger.cluster,
-      );
       expect(
         trigger.outputSchema.properties?.deliveryId,
         trigger.id,
       ).toMatchObject({ type: "string" });
     }
-    const captured = API_TRIGGERS.find(
-      (trigger) => trigger.id === "api.request-captured",
-    );
-    expect(captured?.cluster).toBe("replicated");
+    expect(
+      API_TRIGGERS.filter(({ cluster }) => cluster === "replicated").map(
+        ({ id }) => id,
+      ),
+    ).toEqual(["api.request-captured"]);
   });
 
   it("closes every input and config schema", () => {
@@ -164,6 +162,29 @@ describe("the node declarations", () => {
     for (const trigger of API_TRIGGERS) {
       expect(trigger.configSchema.additionalProperties, trigger.id).toBe(false);
     }
+  });
+
+  it("declares the documented settings and output of the unhealthy route trigger", () => {
+    const unhealthy = API_TRIGGERS.find(
+      ({ id }) => id === "api.route-unhealthy",
+    );
+    expect(unhealthy?.configSchema.properties).toMatchObject({
+      intervalSeconds: { default: 60, minimum: 10 },
+      flags: {
+        items: { enum: ["broken", "slow", "warn"] },
+        default: ["broken", "slow"],
+      },
+    });
+    expect(Object.keys(unhealthy?.outputSchema.properties ?? {})).toEqual([
+      "deliveryId",
+      "routeKey",
+      "method",
+      "uri",
+      "flag",
+      "errorRate",
+      "averageLatencyMs",
+      "requestsLast24h",
+    ]);
   });
 
   it("bounds the health breakdown to the longest statistics retention", () => {
@@ -376,9 +397,14 @@ describe("the query of api.query-request-logs", () => {
     const logs = API_ACTIONS.find(
       (action) => action.id === "api.query-request-logs",
     );
-    expect(logs?.inputSchema.properties?.limit).toMatchObject({
-      maximum: 200,
-      default: 50,
+    expect(logs?.inputSchema.properties).toMatchObject({
+      limit: { maximum: 200, default: 50 },
+      statusClass: { enum: ["success", "client-error", "server-error"] },
+      routeId: { type: "string" },
+      uri: { type: "string" },
+      method: { type: "string" },
+      statusMin: { type: "integer" },
+      statusMax: { type: "integer" },
     });
     expect(requestLogFilters({}).limit).toBe(50);
   });

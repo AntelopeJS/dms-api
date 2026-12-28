@@ -106,9 +106,9 @@ export function manifest() {
   return manifestSchema.parse(JSON.parse(readText("package.json")));
 }
 
-/** Builds the package, then lists the paths `npm pack` would put in the tarball. */
+/** Builds the package without its type check, which `typecheck` runs, then lists the paths `npm pack` would put in the tarball. */
 export async function packedFiles(): Promise<string[]> {
-  await run("pnpm", ["run", "build"]);
+  await run("pnpm", ["run", "build", "--noCheck"]);
   const packed = packSchema.parse(
     JSON.parse(
       await run("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"]),

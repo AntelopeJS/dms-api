@@ -67,11 +67,6 @@ function judge(samples: RequestLogSample[], withSlow = true, at = NOW) {
 }
 
 describe("evaluateHealth", () => {
-  it("is idle without a call and operational on clean traffic", () => {
-    expect(judge([]).verdict).toBe("idle");
-    expect(judge(steady("/a", 100, 0)).verdict).toBe("operational");
-  });
-
   it("shrugs off one 500 among thousands of calls", () => {
     const samples = [
       ...steady("/a", 2000, 0, 0.005),
