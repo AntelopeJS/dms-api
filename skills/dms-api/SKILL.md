@@ -15,7 +15,7 @@ Monitors the project's own HTTP API: it captures each request of the routes in s
 - Debug a route: read its failed requests in `/modules/api/logs` (its drawer holds the error, stack, headers and bodies) or replay one in the route's Tester.
 - Alert on a broken route: an automation procedure on `api.route-unhealthy` (`flags`: `broken`, `slow`, `warn`; default `broken` + `slow`), its end on `api.route-recovered`, the API verdict on `api.health-changed`.
 - Synthetic check: `api.call-route` calls a registered route (anonymous, or a named profile of `automationCredentials`); its calls carry an Automation badge and stay out of the statistics.
-- The nodes hand on request summaries only: never IPs, headers, bodies or stacks (https://dms.antelopejs.com/docs/modules/api/extending#what-a-run-stores).
+- The nodes hand on request summaries only: never IPs, headers, captured bodies or stacks. The exception is `api.call-route`, which returns the response body when `includeBody` is on (https://dms.antelopejs.com/docs/modules/api/extending#what-a-run-stores).
 
 ## Config (`antelope.config.ts`; the API settings page overrides it at runtime)
 
