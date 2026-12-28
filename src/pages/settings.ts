@@ -3,6 +3,7 @@ import { TagsType } from "@antelopejs/interface-dms/base/data-types/field-types"
 import {
   Form,
   type FormFieldOrGroupSerialized,
+  type FormFieldSerialized,
   type FormPropsSerialized,
 } from "@antelopejs/interface-dms/base/form";
 import { FormPageLayout } from "@antelopejs/interface-dms/base/layouts";
@@ -17,7 +18,6 @@ import {
   getSettingsFormContext,
   SETTINGS_BOUNDS,
   SETTINGS_FIELDS,
-  type SettingsFormContext,
 } from "@/services/settings-form";
 import { configureCategory } from "./module";
 
@@ -221,7 +221,7 @@ const settingsForm = Form({
 
 function patchFields(
   fields: FormFieldOrGroupSerialized[],
-  patches: SettingsFormContext["patches"],
+  patches: Record<string, Partial<FormFieldSerialized>>,
 ): FormFieldOrGroupSerialized[] {
   return fields.map((field) => {
     const patch = Object.hasOwn(patches, field.id)
@@ -232,17 +232,23 @@ function patchFields(
 }
 
 /**
- * The module defaults depend on the module config, not on the page: they are
- * filled in for each request.
+ * The module defaults and the highest body limit depend on the module config,
+ * not on the page: they are filled in for each request.
  */
 function fillModuleDefaults(
   _permissions: Set<string>,
   options: FormPropsSerialized,
 ): FormPropsSerialized {
-  const context = getSettingsFormContext();
+  const { patches, maxBodyKb: max } = getSettingsFormContext();
   return {
     ...options,
-    fields: patchFields(options.fields, context.patches),
+    fields: patchFields(options.fields, {
+      ...patches,
+      [SETTINGS_FIELDS.maxBody]: {
+        ...patches[SETTINGS_FIELDS.maxBody],
+        component: apiInput("SettingNumberInput", { ...maxBodyInput, max }),
+      },
+    }),
   };
 }
 

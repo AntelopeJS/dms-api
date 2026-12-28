@@ -49,6 +49,8 @@ export interface SettingsFormContext {
     string,
     Pick<FormFieldSerialized, "defaultValue" | "offersDefault">
   >;
+  /** The module's own body limit, in KB: a setting above it is capped to it. */
+  maxBodyKb: number;
 }
 
 /**
@@ -97,6 +99,7 @@ export function getSettingsFormContext(): SettingsFormContext {
           { defaultValue: value, offersDefault: true },
         ]),
     ),
+    maxBodyKb: defaults[SETTINGS_FIELDS.maxBody],
   };
 }
 

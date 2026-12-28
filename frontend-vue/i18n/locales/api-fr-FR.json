@@ -850,7 +850,7 @@
       "capture": {
         "max_body": "Taille max. du corps (Ko)",
         "max_body_description": "Les corps plus gros sont stockés tronqués et signalés.",
-        "max_body_hint": "De 0 à 10 240 Ko. 0 désactive la capture des corps.",
+        "max_body_hint": "0 désactive la capture des corps. Le maximum est la limite fixée dans la configuration du module.",
         "headers": "En-têtes capturés",
         "headers_description": "Seuls ces en-têtes de requête sont stockés. Ajoutez-en un pour déboguer une intégration, par exemple une signature de webhook.",
         "headers_hint": "Noms d'en-têtes, stockés en minuscules. Les en-têtes qui ressemblent à des secrets (authorization, cookies, clés d'API) ne sont jamais stockés.",

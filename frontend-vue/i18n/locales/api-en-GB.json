@@ -850,7 +850,7 @@
       "capture": {
         "max_body": "Max body size (KB)",
         "max_body_description": "Larger request and response bodies are stored truncated and flagged.",
-        "max_body_hint": "0 to 10,240 KB. 0 turns body capture off.",
+        "max_body_hint": "0 turns body capture off. The maximum is the limit set in the module configuration.",
         "headers": "Captured headers",
         "headers_description": "Only these request headers are stored. Add one to debug an integration, for example a webhook signature.",
         "headers_hint": "Header names, stored in lower case. Secret-looking headers (authorization, cookies, API keys) are never stored.",
