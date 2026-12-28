@@ -231,7 +231,7 @@ export function inScopeRoutes(
 }
 
 async function hasAnyRequest(models: OverviewModels): Promise<boolean> {
-  const page = await models.logs.query({ limit: 1 });
+  const page = await models.logs.querySummary({ limit: 1 });
   return page.results.length > 0;
 }
 

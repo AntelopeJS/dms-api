@@ -89,7 +89,7 @@ function trafficOf(context: RequestContext): Promise<RouteTraffic> {
  * aside. By the route's method: a HEAD its GET handler served counts.
  */
 async function lastCallBefore(method: string, path: string) {
-  const { results } = await requestLogs.query({
+  const { results } = await requestLogs.querySummary({
     routeMethod: method,
     uri: normalizeRoutePath(path),
     apiTrafficOnly: true,
