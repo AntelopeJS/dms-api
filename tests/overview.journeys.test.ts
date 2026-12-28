@@ -22,6 +22,11 @@ function requestsOf(body: Json): number | undefined {
   return healthSchema.safeParse(body).data?.metrics.requests;
 }
 
+const attentionSchema = z.object({
+  items: z.array(z.object({ route: z.string(), known: z.boolean() })),
+});
+const chartSchema = z.object({ clientErrors: z.number() });
+
 function tenthsOf(rate: number): number {
   return Math.round(rate * 10) / 10;
 }
@@ -113,4 +118,40 @@ describe("overview", () => {
       .soft(await windowOf("previous-period"), "previous-period")
       .toEqual(["previous-period", false, true, 3]);
   });
+});
+
+test("requests-to-made-up-paths-count-and-the-busiest-path-is-listed", async ({
+  dms,
+}) => {
+  await dms.saveSettings({ scope: "all" });
+  await seedLogs(dms, {
+    daysAgo: 3,
+    count: 7,
+    uri: "/old.php",
+    isStray: true,
+    statusCode: 404,
+  });
+  await dms.traffic([
+    { path: "/fx/ok", count: 3 },
+    ...Array.from({ length: 150 }, (_, index) => ({
+      path: `/made-up/${index}`,
+      count: 1,
+    })),
+    { path: "/.env", count: 25 },
+  ]);
+  const chartOf = async (preset: string) => {
+    const answer = await dms.mon(`/logs/live?preset=${preset}`);
+    return chartSchema.parse(answer.body).clientErrors;
+  };
+  await dms.settled("/logs/live?preset=last-24h", (body) => {
+    const chart = chartSchema.safeParse(body);
+    return chart.data?.clientErrors === 175;
+  });
+  expect
+    .soft([await chartOf("last-24h"), await chartOf("last-30-days")])
+    .toEqual([175, 182]);
+  const attention = await dms.mon("/overview/attention");
+  expect
+    .soft(attentionSchema.parse(attention.body).items)
+    .toEqual([{ route: "GET /.env", known: false }]);
 });

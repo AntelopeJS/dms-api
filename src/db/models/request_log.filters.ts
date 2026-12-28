@@ -53,6 +53,8 @@ export interface RequestLogFilters {
    * as the statistics and the health do. The request table keeps them.
    */
   apiTrafficOnly?: boolean;
+  /** The requests no route answered only, or those a route answered only. */
+  isStray?: boolean;
   /** The requests of one user's Tester only: their `sourceUser`. */
   testerOf?: string;
   cursor?: string;
@@ -156,6 +158,10 @@ function* conditionsOf(filters: RequestLogFilters): Generator<LogCondition> {
     yield { field: "sourceUser", op: "eq", value: filters.testerOf };
   }
   if (routeId) yield { field: "routeId", op: "eq", value: routeId };
+  if (filters.isStray !== undefined) {
+    const op = filters.isStray ? "eq" : "ne";
+    yield { field: "routeId", op, value: null };
+  }
   if (uri) yield { field: "uri", op: "eq", value: normalizeRoutePath(uri) };
   if (method) yield { field: "method", op: "eq", value: method.toUpperCase() };
   if (methods) {

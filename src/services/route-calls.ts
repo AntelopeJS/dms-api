@@ -1,10 +1,13 @@
 import { isNumber } from "@/guards";
 import type { RequestLogSample } from "@/db/models/request_log.model";
-import { scopeRouteKey } from "./scope";
+import { countedKey, scopeRouteKey, STRAY_KEY } from "./scope";
 import { type SampleChunk, timeOf } from "./traffic-samples";
 import { bucketOf } from "./window";
 
-/** The requests of one route in a chunk, sorted by time. */
+/**
+ * The requests of one route in a chunk, sorted by time. Under
+ * {@link STRAY_KEY}, those of many paths: `method` and `uri` are the first's.
+ */
 export interface RouteCalls {
   key: string;
   method: string;
@@ -26,11 +29,13 @@ export function keptWith<Source extends object, Value extends object>(
   };
 }
 
-/** The requests of a chunk per route, by scope key. */
-export const callsByRoute = keptWith((chunk: SampleChunk) => {
+function groupCalls(
+  samples: SampleChunk,
+  keyOf: (sample: RequestLogSample) => string,
+): Map<string, RouteCalls> {
   const routes = new Map<string, RouteCalls>();
-  for (const sample of chunk) {
-    const key = scopeRouteKey(sample.method, sample.uri);
+  for (const sample of samples) {
+    const key = keyOf(sample);
     const route = routes.get(key);
     if (route) route.samples.push(sample);
     else {
@@ -39,7 +44,47 @@ export const callsByRoute = keptWith((chunk: SampleChunk) => {
     }
   }
   return routes;
-});
+}
+
+/** The requests of a chunk per route, by {@link countedKey}. */
+export const callsByRoute = keptWith((chunk: SampleChunk) =>
+  groupCalls(chunk, countedKey),
+);
+
+/** Stray paths told apart at once: the busiest. */
+const MAX_STRAY_PATHS = 100;
+
+/**
+ * The requests no route answered, told apart by path again for the
+ * {@link MAX_STRAY_PATHS} paths called the most over all of `strays`. The
+ * others, and the calls whose path was too long to keep, stay together under
+ * {@link STRAY_KEY}.
+ */
+export function busiestStrays(strays: readonly RouteCalls[]): RouteCalls[] {
+  const pathOf = ({ method, uri }: RequestLogSample) =>
+    scopeRouteKey(method, uri);
+  const calls = new Map<string, number>();
+  for (const { samples } of strays) {
+    for (const sample of samples) {
+      if (!sample.uri) continue;
+      const path = pathOf(sample);
+      calls.set(path, (calls.get(path) ?? 0) + 1);
+    }
+  }
+  const busiest = new Set(
+    [...calls]
+      .sort(([, a], [, b]) => b - a)
+      .slice(0, MAX_STRAY_PATHS)
+      .map(([path]) => path),
+  );
+  const keyOf = (sample: RequestLogSample) => {
+    const path = pathOf(sample);
+    return busiest.has(path) ? path : STRAY_KEY;
+  };
+  return strays.flatMap(({ samples }) => [
+    ...groupCalls(samples, keyOf).values(),
+  ]);
+}
 
 /** The duration of a logged call, or null when it was not measured. */
 export function durationOf(

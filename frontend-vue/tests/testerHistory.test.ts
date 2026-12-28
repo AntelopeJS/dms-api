@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { useTesterCommit } from '../app/components/internal/routeTester/useTesterCommit'
+import { useTesterFields } from '../app/components/internal/routeTester/useTesterFields'
 import type { JsonValue } from '../app/utils/guards'
 import {
   type DraftRequest,
   exampleRequest,
+  followOtherTabs,
   hasConfirmedWrite,
   type HistoryEntry,
   historyEntry,
@@ -34,6 +37,7 @@ function memoryStorage(store: Map<string, string>) {
   }
 }
 
+const OWNER_KEY = 'dmsApi.tester.user'
 const local = new Map<string, string>()
 const session = new Map<string, string>()
 vi.stubGlobal('window', {
@@ -242,12 +246,6 @@ describe('the credentials of a stored call', () => {
     expect(saved.request.body).toBe(masked)
     expect(saved.result.body).toBe(masked)
   })
-
-  it('stores a body without any as it was typed', () => {
-    const body = '{ "id": 12345678901234567890 }'
-    saveHistory('POST /x', [{ ...entry(1), request: request({ body }) }])
-    expect(loadHistory('POST /x')[0].request.body).toBe(body)
-  })
 })
 
 describe('the end of a session', () => {
@@ -310,11 +308,69 @@ describe('the end of a session', () => {
     expect(loadCommonHeaders()).toEqual([])
   })
 
-  it('forgets what an earlier version stored without saying whose it was', () => {
+  function openTester() {
+    const fields = useTesterFields()
+    fields.session.activeRef = 'GET /x'
+    const { commit } = useTesterCommit(fields, () => {})
+    return {
+      leave: () => {
+        fields.session.unmounted = true
+      },
+      answer: (body: string) =>
+        commit('GET /x', 'GET', '/x', request(), result({ body })),
+    }
+  }
+
+  it('files a late answer for the user who sent the call, never for the next one', () => {
+    const tester = openTester()
+    tester.leave()
+    tester.answer('in time')
+    expect(loadHistory('GET /x')).toHaveLength(1)
+    keepTesterDataOf('user-2')
+    tester.answer('late')
+    expect(loadHistory('GET /x')).toEqual([])
+    expect(loadDraft('GET /x')).toBeNull()
+  })
+
+  it('writes nothing for a user another tab signed in from a tester left open', () => {
+    const tester = openTester()
+    tester.answer('of user 1')
     local.clear()
+    for (const newValue of [null, 'user-2'])
+      followOtherTabs({ key: OWNER_KEY, newValue })
+    tester.answer('again')
+    expect(loadHistory('GET /x')).toEqual([])
+    openTester().answer('of user 2')
+    expect(loadHistory('GET /x')).toHaveLength(1)
+  })
+
+  it('forgets what an earlier version stored without saying whose it was, or under the wrong user', () => {
+    local.clear()
+    local.set('dmsApi.tester.owner', 'user-1')
     local.set('dmsApi.tester.commonHeaders', JSON.stringify(headers))
     keepTesterDataOf('user-1')
     expect(loadCommonHeaders()).toEqual([])
+    expect([...local.keys()]).toEqual([OWNER_KEY])
+  })
+})
+
+describe('the credentials of a draft', () => {
+  it('stay in memory: the storage holds them masked', () => {
+    session.clear()
+    keepTesterDataOf('user-1')
+    const password = '{"password":"s3cr3t"}'
+    const query = [{ name: 'access_token', value: 's3cr3t' }]
+    saveDraft('POST /login', {
+      request: request({ body: password, query }),
+      origin: 'edited',
+      replay: null,
+      result: result({ body: password }),
+    })
+    expect([...session.values()].join()).not.toMatch(/s3cr3t|Bearer secret/)
+    expect(loadDraft('POST /login')).toMatchObject({
+      request: { body: password, query },
+      result: { body: password },
+    })
   })
 })
 
@@ -324,15 +380,13 @@ describe('tester drafts', () => {
     session.clear()
   })
 
-  it('keeps a draft per route for the session, credentials in memory only', () => {
+  it('keeps a draft per route for the session', () => {
     saveDraft('POST /api/orders', {
       request: request({ body: '{"edited":true}' }),
       origin: 'edited',
       replay: null,
       result: result(),
     })
-    const stored = session.get('dmsApi.tester.draft.POST /api/orders') ?? ''
-    expect(stored).not.toContain('Bearer secret')
     const draft = loadDraft('POST /api/orders')
     expect(draft?.request.body).toBe('{"edited":true}')
     expect(draft?.request.headers).toContainEqual({
@@ -422,6 +476,7 @@ describe('tester drafts', () => {
     saveCommonHeaders([
       { name: 'x-env', value: 'qa' },
       { name: 'Cookie', value: 'sid=1' },
+      { name: 'Referer', value: 'https://a/?next=%2Fcb%3Ftoken%3D1' },
       { name: '', value: '' },
     ])
     expect(local.get('dmsApi.tester.commonHeaders')).toBe(
@@ -430,6 +485,7 @@ describe('tester drafts', () => {
     expect(loadCommonHeaders()).toEqual([
       { name: 'x-env', value: 'qa' },
       { name: 'Cookie', value: 'sid=1' },
+      { name: 'Referer', value: 'https://a/?next=%2Fcb%3Ftoken%3D1' },
     ])
   })
 

@@ -65,7 +65,7 @@ export async function seedLogs(ctx, label, batch) {
     statusCode: batch.statusCode ?? 200,
     responseTimeMs: batch.responseTimeMs ?? 5,
     error: batch.message ? { message: batch.message } : null,
-    routeId: null,
+    routeId: "seeded",
     routeMethod: null,
     source: null,
     requestId: null,

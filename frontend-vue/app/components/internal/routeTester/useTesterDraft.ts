@@ -105,7 +105,7 @@ export function useTesterDraft(
   function flushDraft() {
     clearTimeout(saveTimer)
     if (!unsaved) return
-    saveDraft(unsaved.ref, unsaved.draft)
+    if (session.owned()) saveDraft(unsaved.ref, unsaved.draft)
     unsaved = null
   }
 
@@ -116,9 +116,13 @@ export function useTesterDraft(
     saveTimer = setTimeout(flushDraft, DRAFT_SAVE_DELAY_MS)
   })
 
-  watch(commonHeaders, () => saveCommonHeaders(rows(commonHeaders)), {
-    deep: true,
-  })
+  watch(
+    commonHeaders,
+    () => {
+      if (session.owned()) saveCommonHeaders(rows(commonHeaders))
+    },
+    { deep: true },
+  )
 
   return {
     fill,

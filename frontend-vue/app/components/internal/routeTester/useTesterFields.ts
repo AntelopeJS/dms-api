@@ -4,6 +4,7 @@ import {
   type HistoryEntry,
   loadCommonHeaders,
   type ReplayInfo,
+  testerOwnership,
 } from '../../../utils/testerHistory'
 import type {
   BodyMode,
@@ -45,6 +46,7 @@ export function useTesterFields() {
     inFlight: null,
     preparing: false,
     unmounted: false,
+    owned: testerOwnership(),
   }
   const filledRef = ref<string | null>(null)
 

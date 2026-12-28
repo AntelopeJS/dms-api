@@ -94,6 +94,11 @@ export interface RequestLogSample {
   /** Method of the route the request reached (`routeMethod ?? method`). */
   method: string;
   uri: string;
+  /**
+   * No route answered the request: `uri` is the path its sender chose, empty
+   * past {@link LONGEST_STRAY_PATH} characters unless the answer was a 5xx.
+   */
+  isStray?: boolean;
   statusCode: number;
   /** Null when the duration was not measured (see `RequestLog`). */
   responseTimeMs: number | null;
@@ -106,11 +111,15 @@ export interface RequestLogSample {
  */
 export type CountSlices = { every: "minute" } | { every: "hour"; origin: Date };
 
-/** The calls of one route in one slice of time answered with one status code. */
+/**
+ * The calls of one route in one slice of time answered with one status code.
+ * Those no route answered are counted together, `method` and `uri` empty.
+ */
 export interface RequestLogStatusCount {
   /** Method of the route the request reached (`routeMethod ?? method`). */
   method: string;
   uri: string;
+  isStray?: boolean;
   /** Start of the slice, a minute by default, in milliseconds since the UNIX epoch. */
   minute: number;
   statusCode: number;
@@ -136,6 +145,8 @@ const DEFAULT_LIMIT = 50;
 const CURSOR_SEPARATOR = "|";
 
 const SAMPLES_PER_PAGE = 5000;
+/** Longest path kept with each request no route answered. */
+const LONGEST_STRAY_PATH = 256;
 const REWRITE_BATCH = 500;
 
 /** Requests sent in one append, and whether the store took them. */
@@ -174,6 +185,7 @@ const LIST_FIELDS = [
 
 const SAMPLE_FIELDS = [
   "timestamp",
+  "routeId",
   "routeMethod",
   "method",
   "uri",
@@ -221,6 +233,21 @@ function pageOf(filters: RequestLogFilters) {
     after: decodeCursor(filters.cursor),
     limit: Math.min(filters.limit ?? DEFAULT_LIMIT, REQUEST_LOG_MAX_LIMIT),
   };
+}
+
+/**
+ * The path a sample keeps. A sender picks the length of a path no route answers,
+ * and a sample stays in memory for a day: a long one is dropped, but where the
+ * journal names it, on a 5xx.
+ */
+function samplePathOf({
+  uri,
+  routeId,
+  statusCode,
+}: Pick<RequestLog, "uri" | "routeId" | "statusCode">): string {
+  const isDropped =
+    !routeId && statusCode < 500 && uri.length > LONGEST_STRAY_PATH;
+  return isDropped ? "" : uri;
 }
 
 /** The logged requests, read and written through the project's event store. */
@@ -375,7 +402,8 @@ export class RequestLogModel {
         samples.push({
           timestamp: event.timestamp,
           method: event.routeMethod ?? event.method,
-          uri: event.uri,
+          uri: samplePathOf(event),
+          isStray: !event.routeId,
           statusCode: event.statusCode,
           responseTimeMs: event.responseTimeMs ?? null,
           errorMessage: event.error?.message,
@@ -388,23 +416,33 @@ export class RequestLogModel {
   /**
    * The rows matching `filters`, counted by the store per route, slice of time
    * and status code: what a count over days reads instead of every row. The
-   * Tester's requests are left out, as in `samples`.
+   * requests no route answered make one count per slice and status code: the
+   * store returns no row per path. The Tester's requests are left out, as in
+   * `samples`.
    */
   async statusCounts(
     filters: RequestLogFilters,
     slices: CountSlices = { every: "minute" },
   ): Promise<RequestLogStatusCount[]> {
-    const groups = await this.events.aggregate({
-      ...matchOf({ ...filters, apiTrafficOnly: true }),
-      groupBy: {
-        routeMethod: "routeMethod",
-        method: "method",
-        uri: "uri",
-        minute: slices,
-        statusCode: "statusCode",
-      },
-      measures: { requests: "count" },
-    });
+    const traffic = { ...filters, apiTrafficOnly: true };
+    const [groups, strays] = await Promise.all([
+      this.events.aggregate({
+        ...matchOf({ ...traffic, isStray: false }),
+        groupBy: {
+          routeMethod: "routeMethod",
+          method: "method",
+          uri: "uri",
+          minute: slices,
+          statusCode: "statusCode",
+        },
+        measures: { requests: "count" },
+      }),
+      this.events.aggregate({
+        ...matchOf({ ...traffic, isStray: true }),
+        groupBy: { minute: slices, statusCode: "statusCode" },
+        measures: { requests: "count" },
+      }),
+    ]);
     const counts = new Map<string, RequestLogStatusCount>();
     for (const group of groups) {
       const method = group.routeMethod ?? group.method ?? "";
@@ -419,7 +457,17 @@ export class RequestLogModel {
         counts.set(key, { method, uri, minute, statusCode, requests });
       }
     }
-    return [...counts.values()];
+    return [
+      ...counts.values(),
+      ...strays.map(({ minute, statusCode, requests }) => ({
+        method: "",
+        uri: "",
+        isStray: true,
+        minute: minute.getTime(),
+        statusCode: statusCode ?? 0,
+        requests,
+      })),
+    ];
   }
 
   /**

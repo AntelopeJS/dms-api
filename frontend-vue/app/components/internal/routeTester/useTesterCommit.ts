@@ -13,10 +13,10 @@ import type { TesterState } from './useTesterState'
  * Files a finished call under the route that sent it: its history, and the
  * screen if it still shows that route, else its draft. A call cancelled from
  * the screen stays off the history; one abandoned by a route change is kept,
- * as the API may have received it.
+ * as the API may have received it. Nothing is stored once another user signed in.
  */
 export function useTesterCommit(
-  state: TesterState,
+  state: Pick<TesterState, 'history' | 'session'>,
   showResult: (value: TesterResult | null, fresh?: boolean) => void,
 ) {
   const { history, session } = state
@@ -29,6 +29,10 @@ export function useTesterCommit(
     outcome: TesterResult,
   ) {
     const shown = !session.unmounted && session.activeRef === ref
+    if (!session.owned()) {
+      if (shown) showResult(outcome, true)
+      return
+    }
     if (outcome.error !== 'aborted' || outcome.abandoned) {
       const entry = historyEntry(sentMethod, sentPath, snapshot, outcome)
       const known = shown ? history.value : []

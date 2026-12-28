@@ -14,12 +14,14 @@ import {
   percentOf,
 } from "./health-rules";
 import {
+  busiestStrays,
   callsByRoute,
   keptWith,
   type MinuteCalls,
   minutesOf,
   type RouteCalls,
 } from "./route-calls";
+import { STRAY_KEY } from "./scope";
 import {
   p95Latency,
   sumBuckets,
@@ -168,13 +170,16 @@ const errorsOf = keptWith((calls: RouteCalls) => {
 function groupByRoute(
   chunks: readonly SampleChunk[],
 ): Map<string, RouteCalls[]> {
+  const calls = chunks.flatMap((chunk) => [...callsByRoute(chunk).values()]);
+  const isStray = ({ key }: RouteCalls) => key === STRAY_KEY;
   const routes = new Map<string, RouteCalls[]>();
-  for (const chunk of chunks) {
-    for (const [key, calls] of callsByRoute(chunk)) {
-      const parts = routes.get(key);
-      if (parts) parts.push(calls);
-      else routes.set(key, [calls]);
-    }
+  for (const part of [
+    ...calls.filter((each) => !isStray(each)),
+    ...busiestStrays(calls.filter(isStray)),
+  ]) {
+    const parts = routes.get(part.key);
+    if (parts) parts.push(part);
+    else routes.set(part.key, [part]);
   }
   return routes;
 }
@@ -242,7 +247,9 @@ function routeStateOf(
  * `lookback`: whether it fails now or recovered lately (minute by minute,
  * on its 5xx), and over the whole lookback whether it is slow (p95) or
  * answers many 4xx. Without a single 5xx a route can be neither failing nor
- * recovered: it skips the minute-by-minute pass.
+ * recovered: it skips the minute-by-minute pass. The stray paths not told
+ * apart are one more entry, which counts in the totals but is no route to
+ * judge: never listed, and without its errors, which may differ by path.
  */
 export function evaluateRoutes(
   chunks: readonly SampleChunk[],
@@ -253,8 +260,9 @@ export function evaluateRoutes(
   for (const [key, parts] of groupByRoute(chunks)) {
     const summary = summarizeRoute(parts);
     const minutes = parts.map((calls) => minutesOf(calls, slowThresholdMs));
+    const isJudged = key !== STRAY_KEY;
     const health: HealthEvaluation =
-      summary.traffic.serverErrors > 0
+      isJudged && summary.traffic.serverErrors > 0
         ? evaluateHealth(minutes, lookback, false)
         : {
             verdict: "operational",
@@ -262,13 +270,12 @@ export function evaluateRoutes(
             durationMs: null,
             windows: null,
           };
-    const state = routeStateOf(
-      health.verdict,
-      summary.traffic,
-      countSlowCalls(minutes),
-    );
+    const state = isJudged
+      ? routeStateOf(health.verdict, summary.traffic, countSlowCalls(minutes))
+      : "healthy";
     routes.set(key, {
       ...summary,
+      ...(!isJudged && { errors: [] }),
       ...health,
       state,
       issue:

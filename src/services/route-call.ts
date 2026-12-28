@@ -59,6 +59,7 @@ const BODYLESS_METHODS = new Set(["GET", "HEAD"]);
 const ANY_METHOD = "ANY";
 const DOT_SEGMENTS = new Set([".", ".."]);
 const HEADER_NAME = /^[A-Za-z0-9!#$%&'*+.^_`|~-]+$/;
+const HEADER_VALUE = /^[\t\x20-\x7e\x80-\xff]*$/;
 
 function fail(message: string): never {
   throw new Error(message);
@@ -173,6 +174,13 @@ function credentialHeaders(name: string | null | undefined) {
   return headers;
 }
 
+/** Whether `url` carries a user name or a password, which `fetch` refuses by printing them. */
+function holdsCredentials(url: string): boolean {
+  if (!URL.canParse(url)) return false;
+  const { username, password } = new URL(url);
+  return Boolean(username || password);
+}
+
 /** Where the DMS says clients reach the API, null when unset. */
 export type OriginReader = () => Promise<string | null>;
 
@@ -182,6 +190,11 @@ async function baseUrl(origin: OriginReader): Promise<string> {
   if (!base) {
     fail(
       "No API origin to call: set automationCallBaseUrl in the dms-api configuration, or the DMS apiBaseUrl",
+    );
+  }
+  if (holdsCredentials(base)) {
+    fail(
+      "The API origin holds a user name or a password: remove them from the DMS apiBaseUrl",
     );
   }
   return base.replace(/\/+$/, "");
@@ -345,17 +358,34 @@ export async function sendRouteCall(
   }
 }
 
+/** Whether `fetch` can send `value`: the line breaks around it are dropped, one inside is refused. */
+function isHeaderValue(value: string): boolean {
+  return HEADER_VALUE.test(value.replace(/^[\t\n\r ]+|[\t\n\r ]+$/g, ""));
+}
+
 const credentialProfiles = z.record(
   z.string().min(1).max(100),
   z.object({
-    headers: z.record(z.string().regex(HEADER_NAME), z.string()),
+    headers: z.record(
+      z.string().regex(HEADER_NAME),
+      z
+        .string()
+        .refine(
+          isHeaderValue,
+          "holds a line break or a character a header cannot carry",
+        ),
+    ),
   }),
 );
 
 const baseUrlSchema = z
   .string()
   .url()
-  .refine((url) => /^https?:/i.test(url), "an http or https URL");
+  .refine((url) => /^https?:/i.test(url), "an http or https URL")
+  .refine(
+    (url) => !holdsCredentials(url),
+    "holds a user name or a password: send them with automationCredentials",
+  );
 
 const automationConfigSchema = z.object({
   automationCallBaseUrl: baseUrlSchema.optional(),
