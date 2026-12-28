@@ -85,8 +85,8 @@ function trafficOf(context: RequestContext): Promise<RouteTraffic> {
 }
 
 /**
- * The latest call of a route older than the health lookback, the Tester's
- * aside. By the route's method: a HEAD its GET handler served counts.
+ * The latest call stored for a route, whatever its age, the Tester's aside.
+ * By the route's method: a HEAD its GET handler served counts.
  */
 async function lastCallBefore(method: string, path: string) {
   const { results } = await requestLogs.querySummary({
@@ -132,6 +132,7 @@ export class RoutesController extends Controller("/api/monitoring/routes") {
   /**
    * Read by every block of the explorer around the selected route (the
    * header, the tabs, the layout): guarded by the explorer itself.
+   * `lastCallAt` is the last call within `healthWindow`, null without one.
    */
   @Get("detail")
   async getDetail(
@@ -151,8 +152,6 @@ export class RoutesController extends Controller("/api/monitoring/routes") {
     return {
       ...detail,
       ...state,
-      lastCallAt:
-        state.lastCallAt ?? (await lastCallBefore(detail.method, detail.path)),
       inScope: !keys || keys.has(scopeRouteKey(detail.method, detail.path)),
       /**
        * The console's own routes, and those the DMS console calls by itself,

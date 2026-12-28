@@ -1,14 +1,15 @@
 import { describe, expect } from "vitest";
 import { z } from "zod";
-import { test } from "./helpers/dms";
+import { type Dms, test } from "./helpers/dms";
 import { type Json, jsonSchema, resultsOf } from "./helpers/json";
-import { requestLogBytes, seedLogs } from "./helpers/seed";
+import { requestLogReads, seedLogs } from "./helpers/seed";
 
 const REF = "POST /fx/orders/:shop/lines";
 const URI = "/fx/orders/:shop/lines";
 const DETAIL = `/routes/detail?route=${encodeURIComponent(REF)}`;
 const TESTER_SETTLE_MS = 16_000;
 const BODY_BYTES = 60_000;
+const OLD_CALLS = 500;
 
 const contractSchema = z.object({
   contract: z.object({
@@ -32,7 +33,11 @@ const carriedSchema = z.object({
     z.object({ name: z.string(), in: z.string(), example: jsonSchema }),
   ),
 });
-const lastCallSchema = z.object({ lastCallAt: z.string() });
+const lastCallSchema = z.object({ lastCallAt: z.string().nullable() });
+const activitySchema = z.object({
+  calls: z.number(),
+  emptyState: z.object({ description: z.string().optional() }),
+});
 const firstRunSchema = z.object({ firstRun: z.boolean() });
 
 const sourceSchema = z.object({ source: z.string().nullable() });
@@ -213,6 +218,60 @@ describe("the recent calls a contract is read from", () => {
   });
 });
 
+/** What the Statistics tab says of a route without a call over the last 24 hours. */
+async function idleActivity(dms: Dms, ref: string) {
+  const route = encodeURIComponent(ref);
+  const answer = await dms.mon(
+    `/routes/statistics/activity?route=${route}&preset=last-24h`,
+  );
+  const { calls, emptyState } = activitySchema.parse(answer.body);
+  return { calls, description: emptyState.description };
+}
+
+describe("the last call of a route", () => {
+  test("the-detail-of-an-idle-route-reads-no-older-call-of-its-path", async ({
+    dms,
+  }) => {
+    const uri = "/fx/items/:id";
+    const lastCallOf = async (method: string) => {
+      const route = encodeURIComponent(`${method} ${uri}`);
+      const answer = await dms.mon(`/routes/detail?route=${route}`);
+      return lastCallSchema.parse(answer.body).lastCallAt;
+    };
+    await dms.signIn("admin");
+    await seedLogs(dms, { uri, daysAgo: 20, count: OLD_CALLS });
+    await seedLogs(dms, { uri, daysAgo: 20, count: 1, method: "PUT" });
+    await seedLogs(dms, { uri, minutesAgo: 60, count: 1 });
+    await dms.mon("/routes/list");
+
+    const reads = await requestLogReads(dms, async () => {
+      expect
+        .soft(await lastCallOf("DELETE"), "a route never called")
+        .toBeNull();
+    });
+    expect
+      .soft(reads.examined, "the stored calls of the GET on the same path")
+      .toBeLessThan(OLD_CALLS);
+    expect
+      .soft(await lastCallOf("PUT"), "a route last called 20 days ago")
+      .toBeNull();
+    const recent = Date.parse((await lastCallOf("GET")) ?? "");
+    expect
+      .soft(Date.now() - recent, "a route called an hour ago")
+      .toBeLessThan(2 * 3_600_000);
+    expect
+      .soft(
+        await idleActivity(dms, `PUT ${uri}`),
+        "the Statistics tab still knows the call of 20 days ago",
+      )
+      .toEqual({ calls: 0, description: undefined });
+    expect.soft(await idleActivity(dms, `DELETE ${uri}`)).toEqual({
+      calls: 0,
+      description: "$api.routes.statistics.idle_never",
+    });
+  });
+});
+
 describe("the bodies the console reads", () => {
   test("the-console-reads-no-body-it-does-not-show", async ({ dms }) => {
     const responseBody = JSON.stringify({ text: "x".repeat(BODY_BYTES) });
@@ -226,32 +285,29 @@ describe("the bodies the console reads", () => {
       uri: "/fx/missing",
       statusCode: 404,
     });
-    const detailOf = async (uri: string) => {
-      const route = encodeURIComponent(`GET ${uri}`);
-      const answer = await dms.mon(`/routes/detail?route=${route}`);
-      expect.soft(lastCallSchema.safeParse(answer.body).success).toBe(true);
-    };
 
+    const health = await requestLogReads(dms, async () => {
+      const answer = await dms.mon("/overview/health");
+      expect.soft(firstRunSchema.parse(answer.body).firstRun).toBe(false);
+    });
     expect
-      .soft(
-        await requestLogBytes(dms, async () => {
-          const answer = await dms.mon("/overview/health");
-          expect.soft(firstRunSchema.parse(answer.body).firstRun).toBe(false);
-        }),
-        "whether a request was ever logged",
-      )
+      .soft(health.bytes, "whether a request was ever logged")
       .toBeLessThan(BODY_BYTES);
+    const activity = await requestLogReads(dms, async () => {
+      expect
+        .soft(await idleActivity(dms, "GET /fx/who"))
+        .toEqual({ calls: 0, description: undefined });
+    });
     expect
-      .soft(
-        await requestLogBytes(dms, () => detailOf("/fx/who")),
-        "the date of a route's last call",
-      )
+      .soft(activity.bytes, "whether an idle route was ever called")
       .toBeLessThan(BODY_BYTES);
+    const refused = await requestLogReads(dms, async () => {
+      const route = encodeURIComponent("GET /fx/missing");
+      const answer = await dms.mon(`/routes/detail?route=${route}`);
+      expect.soft(contractSchema.parse(answer.body).contract.total).toBe(2);
+    });
     expect
-      .soft(
-        await requestLogBytes(dms, () => detailOf("/fx/missing")),
-        "the query names of a route's refused calls",
-      )
+      .soft(refused.bytes, "the query names of a route's refused calls")
       .toBeLessThan(BODY_BYTES);
   });
 });
