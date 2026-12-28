@@ -339,16 +339,10 @@ export function bucketOf(
   timestamp: number,
   granularity: WindowGranularity,
 ): number {
-  if (granularity === "minute") {
-    return Math.floor(timestamp / MS_PER_MINUTE) * MS_PER_MINUTE;
-  }
-  const date = new Date(timestamp);
-  if (granularity === "hour") {
-    date.setMinutes(0, 0, 0);
-  } else {
-    date.setHours(0, 0, 0, 0);
-  }
-  return date.getTime();
+  if (granularity === "day") return startOfDay(timestamp);
+  const minute = Math.floor(timestamp / MS_PER_MINUTE) * MS_PER_MINUTE;
+  if (granularity === "minute") return minute;
+  return minute - new Date(minute).getMinutes() * MS_PER_MINUTE;
 }
 
 /**

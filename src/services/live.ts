@@ -79,7 +79,7 @@ const LIVE_BUCKET_SIZES_MS = [
 
 /** The most bars a period is drawn with by default: 1H 60, 24H 96, 30D 120. */
 const TARGET_MAX_BARS = 120;
-/** The most bars a bar length asked for may draw. */
+/** The most bars a bar length asked for may draw: a longer period takes its own. */
 const MAX_BARS = 240;
 
 /** The range a histogram draws, `[from, to)` in ms, and whether it reaches now. */
@@ -89,7 +89,7 @@ export interface DrawnRange {
   live: boolean;
 }
 
-/** The bars that draw a range, before any cap: the start of the last one, and how many. */
+/** The bars that draw a range: the start of the last one, and how many. */
 interface DrawnBars {
   last: number;
   count: number;
@@ -200,8 +200,7 @@ async function drawBars(
   bucketMs: number,
   keys: ScopeKeys,
 ): Promise<TrafficBucket[]> {
-  const { last, count: barCount } = barsOver(drawn, bucketMs);
-  const count = Math.min(barCount, MAX_BARS);
+  const { last, count } = barsOver(drawn, bucketMs);
   const start = last - (count - 1) * bucketMs;
   const bars = Array.from({ length: count }, (_, index) =>
     emptyBucket(start + index * bucketMs),

@@ -529,7 +529,10 @@ async function dayTraffic(
     }
     if (tail) {
       const last = buckets.length - 1;
-      buckets[last] = dayUntil(buckets[last], tail.get(key), toMinute);
+      const minutes = tail
+        .get(key)
+        ?.filter(({ minute }) => minute >= fromMinute);
+      buckets[last] = dayUntil(buckets[last], minutes, toMinute);
     }
     routes.set(key, buckets);
   }
