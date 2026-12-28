@@ -95,7 +95,7 @@ export interface RouteDetail {
   inScope?: boolean
   /** False for a route the module leaves out of its logs (the console's own). */
   captured?: boolean
-  /** The last call captured for the route, whatever the period. */
+  /** The last call over `healthWindowMinutes`; null without any. */
   lastCallAt?: string | null
   pathParams: string[]
   parameters: DocumentedParameter[]

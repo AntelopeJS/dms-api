@@ -88,13 +88,16 @@ export async function seedLogs(dms: Dms, batch: LogBatch): Promise<void> {
   );
 }
 
-const profiledSchema = z.object({ responseLength: z.number() });
+const profiledSchema = z.object({
+  responseLength: z.number(),
+  docsExamined: z.number().default(0),
+});
 
-/** The bytes MongoDB answered to the reads of the request logs while `body` ran. */
-export async function requestLogBytes(
+/** The bytes MongoDB answered to the reads of the request logs while `body` ran, and the requests it examined for them. */
+export async function requestLogReads(
   dms: Dms,
   body: () => Promise<void>,
-): Promise<number> {
+): Promise<{ bytes: number; examined: number }> {
   return withDatabase(dms, async (db) => {
     const since = new Date();
     await db.command({ profile: 2 });
@@ -111,10 +114,11 @@ export async function requestLogBytes(
         ts: { $gte: since },
       })
       .toArray();
-    return z
-      .array(profiledSchema)
-      .parse(reads)
-      .reduce((total, read) => total + read.responseLength, 0);
+    const profiled = z.array(profiledSchema).parse(reads);
+    return {
+      bytes: profiled.reduce((total, read) => total + read.responseLength, 0),
+      examined: profiled.reduce((total, read) => total + read.docsExamined, 0),
+    };
   });
 }
 
