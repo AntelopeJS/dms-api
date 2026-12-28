@@ -1,8 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { GetMetadata } from "@antelopejs/interface-core";
 import type { ComponentInfoSerialized } from "@antelopejs/interface-dms/component";
 import { PageMetadata } from "@antelopejs/interface-dms/page";
 import { OverviewPage } from "@/pages/overview";
+import { RoutesPage } from "@/pages/routes";
+import { WINDOW_PRESETS } from "@/services/window";
+import { resolvePresetRange } from "../node_modules/@antelopejs/dms/frontend-vue/layers/dms-core/app/composables/period/presetResolvers";
+import { liveIntervalMs } from "../node_modules/@antelopejs/dms/frontend-vue/layers/dms-ui/app/build/composables/live/liveCadence";
 
 function child(
   parent: ComponentInfoSerialized,
@@ -91,7 +95,7 @@ describe("OverviewPage", () => {
       "One Direct / Pause choice for the module's pages, slower over a week.",
     ).toEqual({
       maxRate: 10,
-      slowRateAfter: { period: "7d", maxRate: 60 },
+      slowRateAfter: { period: "6d", maxRate: 60 },
       rememberKey: "api",
     });
     for (const [row, id] of [
@@ -109,5 +113,64 @@ describe("OverviewPage", () => {
       realtimeTopic: "api:monitor:requests",
       liveHold: { whileRowOpen: true },
     });
+  });
+});
+
+describe("the pace of a live page, as the DMS reads its live option", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  function secondsBetweenReads(
+    page: typeof OverviewPage | typeof RoutesPage,
+    range: { from: Date; to: Date } | null,
+  ): number {
+    const live = GetMetadata(page, PageMetadata).pageInfo?.live;
+    if (!live || !range) throw new Error("no live option or no range");
+    return (
+      liveIntervalMs(live, range.to.getTime() - range.from.getTime()) / 1000
+    );
+  }
+
+  const calendarDays = (first: string, last: string) => ({
+    from: new Date(`${first}T00:00:00.000`),
+    to: new Date(`${last}T23:59:59.999`),
+  });
+
+  it("reads once a minute over 7D and 30D only, whatever the clocks do that week (fails when the slow rate starts at 7 days or at 167 hours)", () => {
+    vi.stubEnv("TZ", "Europe/Paris");
+    const ordinaryWeek = "2026-12-28T10:00:00";
+    const clocksForward = "2026-03-31T10:00:00";
+    const clocksBack = "2026-10-27T10:00:00";
+    for (const now of [ordinaryWeek, clocksForward, clocksBack]) {
+      const at = new Date(now);
+      const paces = (page: typeof OverviewPage | typeof RoutesPage) =>
+        WINDOW_PRESETS.map((preset) =>
+          secondsBetweenReads(
+            page,
+            resolvePresetRange(preset, at, { from: at, to: at }),
+          ),
+        );
+      expect
+        .soft(paces(OverviewPage), `Overview, ${now}`)
+        .toEqual([10, 10, 60, 60]);
+      expect
+        .soft(paces(RoutesPage), `Routes, ${now}`)
+        .toEqual([15, 15, 60, 60]);
+    }
+  });
+
+  it("reads a range of seven calendar days once a minute, one of six at the page's pace (fails when the slow rate starts at 5 days)", () => {
+    vi.stubEnv("TZ", "UTC");
+    expect(
+      secondsBetweenReads(
+        OverviewPage,
+        calendarDays("2026-12-22", "2026-12-28"),
+      ),
+    ).toBe(60);
+    expect(
+      secondsBetweenReads(
+        OverviewPage,
+        calendarDays("2026-12-23", "2026-12-28"),
+      ),
+    ).toBe(10);
   });
 });

@@ -19,8 +19,10 @@ import {
  * The live mode of a monitoring page (its `live` option): each block read
  * again at most every `maxRate` seconds in Direct, and polled at that pace
  * while the realtime stream is down. `slowMaxRate` replaces it once the
- * page's period spans a week, where only the last bucket moves. The Direct
- * / Pause choice is one for the module's pages (`rememberKey`).
+ * page's period spans 6 days or more, where only the last bucket moves: the
+ * DMS's last 7 days span 7 days less 1 ms, and an hour less again when the
+ * clocks go forward in them. The Direct / Pause choice is one for the module's
+ * pages (`rememberKey`).
  */
 export function liveMode(
   maxRate: number,
@@ -29,7 +31,7 @@ export function liveMode(
   return {
     maxRate,
     ...(slowMaxRate && {
-      slowRateAfter: { period: "7d", maxRate: slowMaxRate },
+      slowRateAfter: { period: "6d", maxRate: slowMaxRate },
     }),
     rememberKey: "api",
   };
