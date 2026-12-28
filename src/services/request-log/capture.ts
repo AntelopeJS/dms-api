@@ -35,7 +35,7 @@ import {
   withoutMembersErasedSince,
 } from "./erasure";
 import { mapPathParams } from "./path-params";
-import { redactCards, redactSearchParams } from "./redaction";
+import { redactSearchParams, redactText } from "./redaction";
 import {
   type CapturedBody,
   captureBody,
@@ -304,11 +304,11 @@ export function describeThrown(err: RequestContext["error"]): RequestLogError {
   }
 }
 
-/** An error may quote what the request or the answer held: its card numbers go. */
-function withoutCards({ message, stack }: RequestLogError): RequestLogError {
+/** An error may quote what the request or the answer held: the secrets of its links and its card numbers go. */
+function withoutSecrets({ message, stack }: RequestLogError): RequestLogError {
   return {
-    message: redactCards(String(message)),
-    ...(isString(stack) && { stack: redactCards(stack) }),
+    message: redactText(String(message)),
+    ...(isString(stack) && { stack: redactText(stack) }),
   };
 }
 
@@ -357,7 +357,7 @@ function assembleLogRecord(input: LogInputs) {
     rawPath: stored.rawPath,
     statusCode: input.statusCode,
     responseTimeMs: input.responseTimeMs,
-    error: error && withoutCards(error),
+    error: error && withoutSecrets(error),
     routeId: route.matched?.id,
     routeMethod: route.routeMethod,
     source: input.mark?.source,
@@ -389,11 +389,12 @@ function assembleLogRecord(input: LogInputs) {
 
 /**
  * The route of a request as it is stored: the path parameters named like a
- * secret and the card numbers are redacted, in `rawPath` as in `pathParams`.
+ * secret, the secrets of the links and the card numbers are redacted, in
+ * `rawPath` as in `pathParams`.
  */
 function storedRoute({ matched, uri, rawPath }: RequestRoute) {
   if (!matched) {
-    const path = redactCards(rawPath);
+    const path = redactText(rawPath);
     return { uri: unmatchedUri(path), rawPath: path, pathParams: {} };
   }
   const pathParams: Record<string, string> = {};
@@ -403,7 +404,7 @@ function storedRoute({ matched, uri, rawPath }: RequestRoute) {
     pathParams[name] = stored;
     return stored;
   });
-  return { uri, rawPath: redactCards(path), pathParams };
+  return { uri, rawPath: redactText(path), pathParams };
 }
 
 /**

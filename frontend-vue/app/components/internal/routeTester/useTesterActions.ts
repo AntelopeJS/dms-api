@@ -51,7 +51,7 @@ export function useTesterActions(
     if (!ref) return
     const cleared = history.value
     history.value = []
-    saveHistory(ref, [])
+    if (session.owned()) saveHistory(ref, [])
     toast.add({
       title: t(
         'api.tester.history_cleared',
@@ -66,6 +66,7 @@ export function useTesterActions(
           color: 'neutral',
           variant: 'outline',
           onClick: () => {
+            if (!session.owned()) return
             const merged = [...loadHistory(ref), ...cleared].slice(
               0,
               HISTORY_MAX,

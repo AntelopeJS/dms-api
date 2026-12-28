@@ -36,6 +36,8 @@ export interface LogBatch {
   count: number;
   method?: string;
   uri?: string;
+  /** No route answered the requests. */
+  isStray?: boolean;
   statusCode?: number;
   message?: string;
   source?: string;
@@ -62,7 +64,7 @@ export async function seedLogs(dms: Dms, batch: LogBatch): Promise<void> {
     statusCode: batch.statusCode ?? 200,
     responseTimeMs: batch.responseTimeMs ?? 5,
     error: batch.message ? { message: batch.message } : null,
-    routeId: null,
+    routeId: batch.isStray ? null : "seeded",
     routeMethod: null,
     source: batch.source ?? null,
     requestId: null,

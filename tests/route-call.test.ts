@@ -360,4 +360,37 @@ describe("automationConfigErrors", () => {
     expect(errors[0]).toMatch(/^automationCallBaseUrl/);
     expect(errors[1]).toMatch(/^automationCredentials\.ops\.headers/);
   });
+
+  it("refuses a header value no call can send, without printing it, and takes the line break of a secret file", () => {
+    const errorsOf = (authorization: string) =>
+      automationConfigErrors({
+        automationCredentials: { ops: { headers: { authorization } } },
+      });
+    for (const value of ["Bearer s3cr3t\nx: y", "Bearer s3cr3t’"]) {
+      const errors = errorsOf(value);
+      expect(errors, value).toHaveLength(1);
+      expect(errors[0]).toMatch(/^automationCredentials\.ops\.headers/);
+      expect(errors[0]).not.toContain("s3cr3t");
+    }
+    expect(errorsOf("Bearer s3cr3t\r\n")).toEqual([]);
+  });
+
+  it("refuses an origin with a password at start, and the DMS's before a call, without printing it", async () => {
+    const withPassword = "https://ops:s3cr3t@api.example.com";
+    const errors = automationConfigErrors({
+      automationCallBaseUrl: withPassword,
+    });
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatch(/^automationCallBaseUrl/);
+    expect(errors[0]).not.toContain("s3cr3t");
+
+    origin = withPassword;
+    const failure = await prepareRouteCall(
+      { route: "POST /api/orders" },
+      "r",
+      readOrigin,
+    ).then(({ url }) => url, String);
+    expect(failure).toMatch(/apiBaseUrl/);
+    expect(failure).not.toContain("s3cr3t");
+  });
 });

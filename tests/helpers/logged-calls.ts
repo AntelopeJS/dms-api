@@ -45,10 +45,12 @@ export class FakeLogs {
     for (const row of this.within(filters)) {
       const at = row.timestamp.getTime();
       const minute = Math.floor((at - origin) / length) * length + origin;
-      const call = [row.method, row.uri, minute, row.statusCode].join(" ");
+      const { method, uri } = row.isStray ? { method: "", uri: "" } : row;
+      const call = [method, uri, minute, row.statusCode].join(" ");
       const group = groups.get(call) ?? {
-        method: row.method,
-        uri: row.uri,
+        method,
+        uri,
+        isStray: row.isStray,
         minute,
         statusCode: row.statusCode,
         requests: 0,

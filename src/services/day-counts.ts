@@ -6,7 +6,7 @@ import type {
 import { createMemo } from "@/memo";
 import { PAST_DAY_TTL_MS, pastDayTtl } from "./day-part";
 import type { MinuteCount } from "./route-calls";
-import { scopeRouteKey } from "./scope";
+import { countedKey } from "./scope";
 import { nextDay } from "./window";
 
 /** What the traffic reads of the logs to count past days: the database's counts. */
@@ -32,7 +32,7 @@ export function forgetDayCounts(): void {
 function countStatuses(rows: RequestLogStatusCount[]): DayCounts {
   const routes = new Map<string, Map<number, MinuteCount>>();
   for (const row of rows) {
-    const key = scopeRouteKey(row.method, row.uri);
+    const key = countedKey(row);
     const minutes = routes.get(key) ?? new Map<number, MinuteCount>();
     routes.set(key, minutes);
     const count = minutes.get(row.minute) ?? {

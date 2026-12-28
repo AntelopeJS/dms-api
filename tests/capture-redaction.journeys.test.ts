@@ -17,6 +17,9 @@ const DEFAULT_HEADERS = [
 const REDACTED_WORDS = [
   "password",
   "passwd",
+  "passphrase",
+  "passcode",
+  "passhash",
   "secret",
   "authorization",
   "cookie",
@@ -29,6 +32,8 @@ const REDACTED_WORDS = [
   "securitycode",
   "pincode",
   "token",
+  "pwd",
+  "userpass",
   "otp",
   "cvc",
   "cvv",
@@ -38,6 +43,7 @@ const REDACTED_WORDS = [
   "pan",
   "ssn",
   "card",
+  "pass",
 ];
 
 const JSON_HEADERS = {
@@ -290,7 +296,7 @@ describe("capture", () => {
     const stored = storedBody(sent.log, "requestBody");
 
     expect
-      .soft(words, "it is the 23 words the settings page shows")
+      .soft(words, "it is the 29 words the settings page shows")
       .toEqual(REDACTED_WORDS);
     for (const word of words)
       expect

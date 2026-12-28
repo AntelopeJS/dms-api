@@ -36,6 +36,21 @@ describe("isSensitiveKey", () => {
     "recovery_codes",
     "set-cookie",
     "authorization",
+    "pass",
+    "user_pass",
+    "dbPass",
+    "pwd",
+    "userpwd",
+    "newPwd2",
+    "passphrase",
+    "keyPassPhrase",
+    "pass1",
+    "user_pass_2",
+    "userpass",
+    "pass_hash",
+    "passcode",
+    "devicePassCode",
+    "card2",
   ])("redacts %s", (key) => {
     expect(isSensitiveKey(key)).toBe(true);
   });
@@ -53,6 +68,17 @@ describe("isSensitiveKey", () => {
     "card_last4",
     "shipping",
     "currency",
+    "passenger",
+    "compass",
+    "bypass",
+    "passport",
+    "passRate",
+    "pass_count",
+    "passCount",
+    "passengers",
+    "userPassengers",
+    "compass2",
+    "2ndPassRate",
   ])("keeps %s", (key) => {
     expect(isSensitiveKey(key)).toBe(false);
   });
@@ -157,6 +183,44 @@ describe("card numbers", () => {
       footprint: "carbon-12kg",
     });
     expect(redacted).toBe(4);
+  });
+});
+
+describe("card numbers at the start of a longer number", () => {
+  it("redacts a card number followed directly by more digits, with those digits", () => {
+    const { value, redacted } = redactValue([
+      "order 41111111111111119876",
+      "4242424242424242123 paid",
+      "4111 1111 1111 11111228",
+      "3782 822463 100051234",
+      "5105105105105100123 4242424242424242",
+      "62000000000000000001228",
+    ]);
+    expect(value).toEqual([
+      "order [REDACTED]",
+      "[REDACTED] paid",
+      "[REDACTED]",
+      "[REDACTED]",
+      "[REDACTED] [REDACTED]",
+      "[REDACTED]",
+    ]);
+    expect(redacted).toBe(7);
+    expect(
+      sanitizeBody(
+        parseBody('{"ref":41111111111111119876}'),
+        "application/json",
+      ),
+    ).toEqual({ text: '{"ref":"[REDACTED]"}', redacted: 1 });
+  });
+
+  it("keeps a longer number whose first digits only look like a card", () => {
+    const kept = [
+      "41111111111111129876",
+      "4222222222222000001",
+      "98764111111111111111",
+      "1786399200000 1786399200001",
+    ];
+    expect(redactValue(kept)).toEqual({ value: kept, redacted: 0 });
   });
 });
 

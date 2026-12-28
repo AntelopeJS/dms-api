@@ -11,6 +11,7 @@ import type { TesterContext } from '../../app/components/internal/routeTester/co
 import { useTesterExtras } from '../../app/components/internal/routeTester/useTesterExtras'
 import { useTesterFlow } from '../../app/components/internal/routeTester/useTesterFlow'
 import { useTesterState } from '../../app/components/internal/routeTester/useTesterState'
+import { keepTesterDataOf } from '../../app/utils/testerHistory'
 
 /** A signed source token, as the backend answers it. */
 export function sourceToken() {
@@ -94,6 +95,7 @@ export function testerBench() {
     sessionStorage: memoryStorage(),
     location: { origin: 'https://dms.example' },
   })
+  keepTesterDataOf('user-1')
   vi.stubGlobal(
     'fetch',
     (_url: string, init: { body: string; signal: AbortSignal }) =>

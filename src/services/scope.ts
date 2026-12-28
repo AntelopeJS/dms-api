@@ -27,6 +27,22 @@ export function scopeRouteKey(method: string, uri: string): string {
 }
 
 /**
+ * The key the calls no route answered share, whatever their path: anyone can
+ * ask for any number of made-up paths, so nothing is kept for each of them. No
+ * route has it, since the key of a route holds a colon.
+ */
+export const STRAY_KEY = "*";
+
+/** The key a logged call is counted under: its route's, or {@link STRAY_KEY}. */
+export function countedKey(call: {
+  method: string;
+  uri: string;
+  isStray?: boolean;
+}): string {
+  return call.isStray ? STRAY_KEY : scopeRouteKey(call.method, call.uri);
+}
+
+/**
  * Set of `METHOD:uri` keys visible under `scope`, resolved from the synced
  * routes table. Returns null for `all` — callers skip filtering entirely.
  *

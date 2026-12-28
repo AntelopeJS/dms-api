@@ -12,8 +12,8 @@ import { HTTP_STATUS_OK } from "@/types/constants";
 import { type BodyValue, NO_BODY, parseBody } from "./body";
 import {
   isSensitiveHeader,
-  redactHeaderValue,
   redactSearchParams,
+  redactText,
   sanitizeBody,
 } from "./redaction";
 
@@ -37,7 +37,7 @@ export function pickHeaders(
       dropped?.push(name.toLowerCase());
       continue;
     }
-    out[name.toLowerCase()] = redactHeaderValue(
+    out[name.toLowerCase()] = redactText(
       Array.isArray(value) ? value.join(", ") : value,
     );
   }

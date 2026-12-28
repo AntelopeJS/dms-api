@@ -5,12 +5,15 @@
  *
  * A name is split into lower-case words first. A word of the list is then
  * looked for `anywhere` in the joined words, as the `suffix` of one, as a
- * whole `word`, or as the `last` word.
+ * whole `word`, or as the `last` word, a number after it aside.
  */
 const NAME_RULES = {
   anywhere: [
     'password',
     'passwd',
+    'passphrase',
+    'passcode',
+    'passhash',
     'secret',
     'authorization',
     'cookie',
@@ -23,9 +26,9 @@ const NAME_RULES = {
     'securitycode',
     'pincode',
   ],
-  suffix: ['token', 'otp', 'cvc', 'cvv', 'cvn', 'iban'],
+  suffix: ['token', 'pwd', 'userpass', 'otp', 'cvc', 'cvv', 'cvn', 'iban'],
   word: ['pin', 'pan', 'ssn'],
-  last: ['card'],
+  last: ['card', 'pass'],
 }
 
 /** Whether a header, a parameter or a JSON key is named like a credential. */
@@ -43,6 +46,8 @@ export function isSecretName(name: string): boolean {
       words.some((word) => word.endsWith(rule)),
     ) ||
     NAME_RULES.word.some((rule) => words.includes(rule)) ||
-    NAME_RULES.last.includes(words.at(-1) ?? '')
+    NAME_RULES.last.includes(
+      words.filter((word) => !/^\d/.test(word)).at(-1) ?? '',
+    )
   )
 }

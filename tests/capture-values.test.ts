@@ -185,6 +185,18 @@ it("redacts the parameters of the links in the headers it keeps", async () => {
   });
 });
 
+it("reads the parameter names of a captured link as a server does, a malformed escape included", async () => {
+  const log = await storedFor("/cb", "/cb", {
+    referer: `https://app.example/cb?%70assword%=${SECRET}&%FFaccess_token=${SECRET}&100%=yes#%74oken%2=${SECRET}`,
+  });
+  expect(log).toMatchObject({
+    requestHeaders: {
+      referer:
+        "https://app.example/cb?%70assword%=[REDACTED]&%FFaccess_token=[REDACTED]&100%=yes#%74oken%2=[REDACTED]",
+    },
+  });
+});
+
 it("redacts the path parameters named like a secret, in the path too", async () => {
   const log = await storedFor("/reset/:token", `/reset//${SECRET}/`);
   expect(log).toMatchObject({
@@ -255,6 +267,32 @@ it("redacts a card number in the error an answer carries, as in its body", async
     responseBody: '{"error":"Card [REDACTED] was declined"}',
     error: { message: "Card [REDACTED] was declined" },
   });
+});
+
+it("redacts the secrets of the links in the error an answer carries, in its message and its stack", async () => {
+  const quoted = `fetch https://ops:${SECRET}@api.example/x?token=${SECRET}&page=2 failed`;
+  const redacted =
+    "fetch https://ops:[REDACTED]@api.example/x?token=[REDACTED]&page=2 failed";
+  const stored = serveEvents();
+  received("/pay", { error: new Error(quoted) })();
+  await drainCaptures();
+  expect(stored[0]).toMatchObject({ error: { message: redacted } });
+  expect(stored[0]).toHaveProperty(
+    ["error", "stack"],
+    expect.stringContaining(redacted),
+  );
+  expect(JSON.stringify(stored[0])).not.toContain(SECRET);
+  const answer = new HTTPResult(502, { error: quoted }, "application/json");
+  expect(await storedFor("/pay", "/pay", {}, answer)).toMatchObject({
+    responseBody: JSON.stringify({ error: redacted }),
+    error: { message: redacted },
+  });
+});
+
+it("redacts the secrets of an encoded link in a path no route answers", async () => {
+  expect(
+    await storedFor(undefined, `/go/%2Fcb%3Ftoken%3D${SECRET}`),
+  ).toMatchObject({ rawPath: "/go/%2Fcb%3Ftoken%3D[REDACTED]" });
 });
 
 it("stores the client address the DMS resolves, not the one the client claims", async () => {

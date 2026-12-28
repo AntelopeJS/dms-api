@@ -20,16 +20,21 @@ const MAX_REDACTION_DEPTH = 32;
  *  - `suffix`: as a word or the end of one (`accessToken`, `accesstoken`,
  *    `totp`);
  *  - `word`: as a whole word only (`userPin`, not `spin`);
- *  - `last`: as the key's last word (`creditCard`, not `cardBrand`).
+ *  - `last`: as the key's last word, a number after it aside (`creditCard`,
+ *    not `cardBrand`; `user_pass` and `pass2`, not `passRate`).
  *
  * Short words go by words: looked for anywhere, `otp` would hide `footprint`
- * and `isNotPaid`, and `pan` would hide `company`.
+ * and `isNotPaid`, `pan` would hide `company`, and `pass` would hide
+ * `passenger` and `compass`.
  */
 type KeyMatch = "anywhere" | "suffix" | "word" | "last";
 
 const KEY_RULES: ReadonlyArray<readonly [string, KeyMatch]> = [
   ["password", "anywhere"],
   ["passwd", "anywhere"],
+  ["passphrase", "anywhere"],
+  ["passcode", "anywhere"],
+  ["passhash", "anywhere"],
   ["secret", "anywhere"],
   ["authorization", "anywhere"],
   ["cookie", "anywhere"],
@@ -42,6 +47,8 @@ const KEY_RULES: ReadonlyArray<readonly [string, KeyMatch]> = [
   ["securitycode", "anywhere"],
   ["pincode", "anywhere"],
   ["token", "suffix"],
+  ["pwd", "suffix"],
+  ["userpass", "suffix"],
   ["otp", "suffix"],
   ["cvc", "suffix"],
   ["cvv", "suffix"],
@@ -51,6 +58,7 @@ const KEY_RULES: ReadonlyArray<readonly [string, KeyMatch]> = [
   ["pan", "word"],
   ["ssn", "word"],
   ["card", "last"],
+  ["pass", "last"],
 ];
 
 /**
@@ -86,7 +94,7 @@ export function isSensitiveKey(key: string): boolean {
       case "word":
         return words.includes(word);
       case "last":
-        return words.at(-1) === word;
+        return words.findLast((each) => !/^[0-9]/.test(each)) === word;
     }
   });
 }
@@ -148,19 +156,30 @@ export function passesLuhn(digits: string): boolean {
  * The issuer prefixes and lengths of the card networks: Visa, Mastercard,
  * American Express, Discover, JCB, UnionPay and Diners Club. A long numeric
  * id (an order number, a Snowflake id) passes the Luhn check one time in ten:
- * it must also be shaped like a card of a network to be redacted.
+ * it must also be shaped like a card of a network to be redacted. `usual`
+ * holds the lengths the network issues most, the only ones looked for at the
+ * start of a longer number: each length more would take one id in ten.
  */
-const CARD_NETWORKS: ReadonlyArray<{ prefix: RegExp; lengths: number[] }> = [
-  { prefix: /^4/, lengths: [13, 16, 19] },
+const CARD_NETWORKS: ReadonlyArray<{
+  prefix: RegExp;
+  lengths: number[];
+  usual: number[];
+}> = [
+  { prefix: /^4/, lengths: [13, 16, 19], usual: [16] },
   {
     prefix: /^(?:5[1-5]|222[1-9]|22[3-9][0-9]|2[3-6][0-9]{2}|27[01][0-9]|2720)/,
     lengths: [16],
+    usual: [16],
   },
-  { prefix: /^3[47]/, lengths: [15] },
-  { prefix: /^(?:6011|64[4-9]|65)/, lengths: [16, 17, 18, 19] },
-  { prefix: /^35(?:2[89]|[3-8][0-9])/, lengths: [16, 17, 18, 19] },
-  { prefix: /^62/, lengths: [16, 17, 18, 19] },
-  { prefix: /^3(?:0[0-5]|[689])/, lengths: [14, 15, 16, 17, 18, 19] },
+  { prefix: /^3[47]/, lengths: [15], usual: [15] },
+  { prefix: /^(?:6011|64[4-9]|65)/, lengths: [16, 17, 18, 19], usual: [16] },
+  { prefix: /^35(?:2[89]|[3-8][0-9])/, lengths: [16, 17, 18, 19], usual: [16] },
+  { prefix: /^62/, lengths: [16, 17, 18, 19], usual: [16, 19] },
+  {
+    prefix: /^3(?:0[0-5]|[689])/,
+    lengths: [14, 15, 16, 17, 18, 19],
+    usual: [14],
+  },
 ];
 
 /** Whether `digits` read as a payment card number: a network's, Luhn-valid. */
@@ -173,31 +192,78 @@ export function isCardNumber(digits: string): boolean {
   );
 }
 
+/** Whether a card number of a usual length starts `digits`, and ends past the first `after` of them. */
+function startsWithCard(digits: string, after: number): boolean {
+  return CARD_NETWORKS.some(
+    ({ prefix, usual }) =>
+      prefix.test(digits) &&
+      usual.some(
+        (length) =>
+          length > after &&
+          length <= digits.length &&
+          passesLuhn(digits.slice(0, length)),
+      ),
+  );
+}
+
 /**
  * How many of `parts`, digit groups and the separators between them in turn,
- * the longest card number starting at the group `start` spans. 0 without one.
+ * the longest card number starting at the group `start` spans, with the digits
+ * that follow it in its last group. 0 without one.
  */
 function cardSpan(parts: readonly string[], start: number): number {
   let digits = "";
   let span = 0;
   for (let at = start; at < parts.length; at += 2) {
+    const before = digits.length;
+    if (parts[at].length < CARD_MIN_GROUP || before >= CARD_MAX_DIGITS) break;
     digits += parts[at];
-    if (parts[at].length < CARD_MIN_GROUP) break;
-    if (digits.length > CARD_MAX_DIGITS) break;
-    if (isCardNumber(digits)) span = at - start + 1;
+    if (isCardNumber(digits) || startsWithCard(digits, before)) {
+      span = at - start + 1;
+    }
   }
   return span;
 }
 
-/** A `name=value` of the query or the fragment of a link. */
-const LINK_PARAMETER = /([?&#])([^?&#=\s]+)=([^&#\s"<>]+)/g;
+/**
+ * A `name=value` of the query or the fragment of a link, or the percent-encoded
+ * end of a word, its `https` included, which may be an encoded link.
+ */
+const LINK_PART =
+  /([?&#])([^?&#=\s]+)=([^&#\s"<>]+)|(?:https?)?%[^?&#=\s"<>]*/gi;
 
+/**
+ * The user name of an http link that has no password, where an access token
+ * goes: `https://token@`, `https://token:@`, `https://token:x-oauth-basic@`.
+ */
+const LINK_USER = /(https?:\/\/)[^\s/?#@:"<>&,']+(?::(?:x-oauth-basic)?)?@/gi;
+
+/** From the scheme of a link to its password: `://user:password@`. A port before a `&` is none. */
+const LINK_PASSWORD = /(:\/\/[^\s/?#@:"<>]*):(?![0-9]{1,5}&)[^\s/?#"<>]+@/g;
+
+/**
+ * What the value of a parameter is made of: a parameter of a link it holds, or
+ * text. The value is known to be whole, so a space does not end it.
+ */
+const VALUE_PART = /([?&#])([^?&#=]+)=([^&#]+)|[^?&#]+/g;
+
+/**
+ * How many times a value is decoded or entered to look for the links in it:
+ * four links, each in a parameter of the one before. A value that goes on past
+ * it is replaced whole, so a crafted one costs no more and hides nothing.
+ */
+const MAX_LINK_STEPS = 8;
+
+/** `text` percent-decoded as a server reads it: a malformed escape stays as it is, and so does a `+`. */
 function percentDecoded(text: string): string {
-  try {
-    return decodeURIComponent(text);
-  } catch {
-    return text;
-  }
+  if (!text.includes("%")) return text;
+  const escaped = text.replace(/[+&]/g, encodeURIComponent);
+  return new URLSearchParams(`text=${escaped}`).get("text") ?? text;
+}
+
+/** `text` percent-encoded, but for the {@link REDACTED} in it. */
+function percentEncoded(text: string): string {
+  return text.split(REDACTED).map(encodeURIComponent).join(REDACTED);
 }
 
 /** Counts what one redaction pass replaced. */
@@ -216,9 +282,23 @@ class Redactor {
     return sensitive;
   }
 
-  /** `text` with every card number in it replaced. */
-  text(text: string): string {
-    return text.replace(DIGIT_RUN, (run) => {
+  /** `text` with the credentials before the host of each link replaced. */
+  private userInfo(text: string): string {
+    if (!text.includes("@")) return text;
+    return text
+      .replace(LINK_USER, (_, scheme: string) => {
+        this.count++;
+        return `${scheme}${REDACTED}@`;
+      })
+      .replace(LINK_PASSWORD, (_, user: string) => {
+        this.count++;
+        return `${user}:${REDACTED}@`;
+      });
+  }
+
+  /** {@link userInfo}, with every card number in it replaced. */
+  private text(text: string): string {
+    return this.userInfo(text).replace(DIGIT_RUN, (run) => {
       if (isCardNumber(run.replace(/[ -]/g, ""))) {
         this.count++;
         return REDACTED;
@@ -239,12 +319,44 @@ class Redactor {
 
   /** {@link text}, with the parameters of the links in it redacted by name. */
   links(text: string): string {
+    if (!/[?&#%]/.test(text)) return this.text(text);
     return this.text(
-      text.replace(LINK_PARAMETER, (parameter, mark: string, name: string) => {
-        if (!this.isSensitive(percentDecoded(name))) return parameter;
-        this.count++;
-        return `${mark}${name}=${REDACTED}`;
-      }),
+      text.replace(
+        LINK_PART,
+        (part, mark?: string, name?: string, value?: string) =>
+          mark && name && value
+            ? `${mark}${name}=${this.parameter(name, value, 0)}`
+            : this.linksWithin(part),
+      ),
+    );
+  }
+
+  private parameter(name: string, value: string, steps: number): string {
+    if (!this.isSensitive(percentDecoded(name))) {
+      return this.linksWithin(value, steps);
+    }
+    this.count++;
+    return REDACTED;
+  }
+
+  /** The `value` of a parameter, encoded or not, with the links it holds redacted. */
+  private linksWithin(value: string, steps = 0): string {
+    if (!/[?&#%]/.test(value)) return value;
+    if (steps === MAX_LINK_STEPS) {
+      this.count++;
+      return REDACTED;
+    }
+    return value.replace(
+      VALUE_PART,
+      (part, mark?: string, name?: string, inner?: string) => {
+        if (mark && name && inner) {
+          return `${mark}${name}=${this.parameter(name, inner, steps + 1)}`;
+        }
+        const decoded = percentDecoded(part);
+        if (decoded === part) return part;
+        const kept = this.text(this.linksWithin(decoded, steps + 1));
+        return kept === decoded ? part : percentEncoded(kept);
+      },
     );
   }
 
@@ -259,7 +371,7 @@ class Redactor {
     if (Array.isArray(value)) {
       return value.map((item) => this.value(item, depth + 1));
     }
-    if (isString(value)) return this.text(value);
+    if (isString(value)) return this.links(value);
     if (isNumber(value) && Number.isSafeInteger(value)) {
       const redacted = this.text(String(value));
       return redacted === REDACTED ? redacted : value;
@@ -277,7 +389,8 @@ class Redactor {
   params(params: URLSearchParams): URLSearchParams {
     return new URLSearchParams(
       [...params].map(([key, value]) => {
-        if (!this.isSensitive(key)) return [key, this.text(value)];
+        if (!this.isSensitive(key))
+          return [key, this.text(this.linksWithin(value))];
         this.count++;
         return [key, REDACTED];
       }),
@@ -299,7 +412,7 @@ function redactWith<T>(redact: (redactor: Redactor) => T): Redacted<T> {
 
 /**
  * Copies structured data without retaining values under credential keys, nor
- * card numbers under any key.
+ * card numbers and the secrets of links under any key.
  */
 export function redactValue(value: JsonValue): Redacted<JsonValue> {
   return redactWith((redactor) => redactor.value(value));
@@ -312,14 +425,9 @@ export function redactSearchParams(
   return redactWith((redactor) => redactor.params(params));
 }
 
-/** A header's value without the secrets of the links in it, nor card numbers. */
-export function redactHeaderValue(value: string): string {
-  return redactWith((redactor) => redactor.links(value)).value;
-}
-
-/** `text` without the card numbers in it. */
-export function redactCards(text: string): string {
-  return redactWith((redactor) => redactor.text(text)).value;
+/** A header, a path or an error without the secrets of the links in it, nor card numbers. */
+export function redactText(text: string): string {
+  return redactWith((redactor) => redactor.links(text)).value;
 }
 
 /** A body as stored, or why it is not. */

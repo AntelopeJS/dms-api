@@ -226,7 +226,10 @@ export function clientErrorShare(bucket: TrafficBucket): number {
   return bucket.requests > 0 ? bucket.clientErrors / bucket.requests : 0;
 }
 
-/** Per-route traffic over a window, every route bucketed on the same starts. */
+/**
+ * Per-route traffic over a window, every route bucketed on the same starts. The
+ * calls no route answered are one more entry, under `STRAY_KEY`.
+ */
 export interface WindowTraffic {
   starts: number[];
   routes: Map<string, TrafficBucket[]>;
@@ -269,7 +272,10 @@ interface MinuteTraffic {
   bucket: TrafficBucket;
 }
 
-/** A past day of logs, per route and per minute. */
+/**
+ * A past day of logs, per route and per minute. The calls no route answered are
+ * left out, as the rollups it trims leave them out.
+ */
 type DayProfile = Map<string, MinuteTraffic[]>;
 
 const dayProfiles = aggregateMemo<DayProfile | null>();
@@ -301,6 +307,7 @@ function dayProfile(
       const chunks = await scanSamples(model, range);
       const profile: DayProfile = new Map();
       for (const sample of chunks.flat()) {
+        if (sample.isStray) continue;
         const key = scopeRouteKey(sample.method, sample.uri);
         const minute = bucketOf(timeOf(sample), "minute");
         const minutes = profile.get(key) ?? [];

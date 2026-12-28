@@ -110,7 +110,7 @@ export function useTesterCapture(state: TesterState) {
     const patch: Partial<TesterResult> = { captured: capturedSummary(log) }
     if (value.error === 'proxy_failed') patch.error = 'response_too_large'
     result.value = { ...value, ...patch }
-    if (!session.activeRef) return
+    if (!session.activeRef || !session.owned()) return
     const calls = withStoredCalls(session.activeRef, history.value)
     history.value = patchResult(calls, id, patch)
     saveHistory(session.activeRef, history.value)

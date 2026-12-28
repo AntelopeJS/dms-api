@@ -8,7 +8,7 @@ import {
   issueOf,
   routesNeedingAttention,
 } from "@/services/route-health";
-import { addSample, emptyBucket } from "@/services/traffic";
+import { addSample, emptyBucket, sumBuckets } from "@/services/traffic";
 import { MS_PER_DAY, MS_PER_MINUTE } from "@/types";
 
 const NOW = new Date("2026-10-07T12:00:00.000Z");
@@ -233,6 +233,55 @@ describe("evaluateRoutes and routesNeedingAttention", () => {
     expect(
       routesNeedingAttention(routes.values()).map((route) => route.uri),
     ).toEqual(["/hook", "/old", "/slow", "/client"]);
+  });
+});
+
+/** One call to each of `count` made-up paths, over the last 20 hours. */
+function madeUpPaths(count: number): RequestLogSample[] {
+  return Array.from({ length: count }, (_, index) => ({
+    ...sample(`/made-up/${index}`, 404, ago((index * 1200) / count), null),
+    isStray: true,
+  }));
+}
+
+/** `samples` as the traffic reads them, one chunk per hour. */
+function byHour(samples: RequestLogSample[]): RequestLogSample[][] {
+  return Object.values(
+    Object.groupBy(byTime(samples), ({ timestamp }) =>
+      timestamp.toISOString().slice(0, 13),
+    ),
+  ).filter((chunk) => chunk !== undefined);
+}
+
+describe("the paths no route answers", () => {
+  it("are kept apart for the busiest only, whatever their number", () => {
+    const rows = [
+      ...madeUpPaths(3_000),
+      ...steady("/.env", 30, 0, 20, { statusCode: 404 }).map((row) => ({
+        ...row,
+        isStray: true,
+      })),
+      ...steady("/orders", 30, 0),
+    ];
+    const routes = evaluateRoutes(byHour(rows), LOOKBACK, SLOW_MS);
+    expect(routes.size).toBeLessThan(110);
+    expect(
+      routesNeedingAttention(routes.values()).map(({ uri, traffic }) => [
+        uri,
+        traffic.requests,
+      ]),
+      "30 calls over 10 hours stand out of 3,000 paths called once each.",
+    ).toEqual([["/.env", 30]]);
+    const total = sumBuckets([...routes.values()].map((each) => each.traffic));
+    expect([total.requests, total.clientErrors]).toEqual([3_060, 3_030]);
+  });
+
+  it("are each judged as a route is while they are few", () => {
+    const rows = madeUpPaths(5);
+    const routes = evaluateRoutes(byHour(rows), LOOKBACK, SLOW_MS);
+    expect([...routes.keys()].sort()).toEqual(
+      rows.map(({ uri }) => `GET:${uri}`),
+    );
   });
 });
 

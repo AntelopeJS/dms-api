@@ -446,11 +446,16 @@ function shellWord(parts: Part[]): string {
     .join('')
 }
 
+/** What curl reads as several URLs: `[1-3]`, `{a,b}`. */
+const GLOB = /[[\]{}]/
+
 /** The request as a `curl` command, one option per line. */
 export function toCurl(request: SnippetRequest): string {
   const prepared = prepare(request)
   const method = prepared.method === 'HEAD' ? '-I' : `-X ${prepared.method}`
   const lines = [`curl ${method} ${shellWord(prepared.url)}`]
+  if (prepared.url.slice(1).some((part) => isLiteral(part) && GLOB.test(part)))
+    lines.push('  --globoff')
   if (prepared.compressed) lines.push('  --compressed')
   for (const [name, value] of prepared.headers) {
     const empty = value.every((part) => isLiteral(part) && !part.trim())

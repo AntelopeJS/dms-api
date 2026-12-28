@@ -23,6 +23,8 @@ export interface TesterSession {
   inFlight: { controller: AbortController; ref: string } | null
   preparing: boolean
   unmounted: boolean
+  /** Whether the user who opened the tester is still the one signed in. */
+  owned: () => boolean
 }
 
 /** The props of `RouteTester`. */

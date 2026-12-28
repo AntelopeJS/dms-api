@@ -64,6 +64,8 @@ interface Sent {
   body?: Promise<Buffer>;
   /** The route the API selected for the request. */
   matchedRoute?: RegisteredRouteHandler;
+  /** What its handler threw. */
+  error?: Error;
 }
 
 /**
@@ -74,9 +76,9 @@ interface Sent {
  */
 export function received(
   path: string,
-  { headers = {}, body, matchedRoute }: Sent = {},
+  { headers = {}, body, matchedRoute, error }: Sent = {},
 ): (response?: HTTPResult) => void {
-  const context = { ...exchange(path, 200), body, matchedRoute };
+  const context = { ...exchange(path, 200), body, matchedRoute, error };
   Object.assign(context.rawRequest.headers, headers);
   const capture = new RequestLogCapture();
   capture.start(context);

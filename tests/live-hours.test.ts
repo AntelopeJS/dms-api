@@ -61,10 +61,13 @@ describe("the counts asked of the store", () => {
     await requestLogs.statusCounts({}, { every: "hour", origin });
     expect(
       asked.map(({ groups }) => groups.find((group) => "everyMs" in group)),
-    ).toEqual([
-      { as: "minute", everyMs: MS_PER_MINUTE, origin: new Date(0) },
-      { as: "minute", everyMs: MS_PER_HOUR, origin },
-    ]);
+      "The routes' calls, then those no route answered.",
+    ).toEqual(
+      [
+        { as: "minute", everyMs: MS_PER_MINUTE, origin: new Date(0) },
+        { as: "minute", everyMs: MS_PER_HOUR, origin },
+      ].flatMap((slices) => [slices, slices]),
+    );
   });
 });
 
