@@ -6,7 +6,10 @@
     "noEmit": true,
     "rootDir": "..",
     "paths": {
-      "@/*": ["../src/*"]
+      "@/*": ["../src/*"],
+      "#dms-core/app/types/live": [
+        "../node_modules/@antelopejs/interface-dms/dist/page"
+      ]
     }
   },
   "include": ["./**/*.ts", "../src/**/*.ts"]
