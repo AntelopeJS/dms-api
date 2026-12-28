@@ -1,5 +1,54 @@
 # Changelog
 
+## v0.16.0
+
+[compare changes](https://github.com/AntelopeJS/dms-api/compare/v0.15.0...v0.16.0)
+
+### 🚀 Enhancements
+
+- Move to dms 0.34, with the corrections of the review ([#298](https://github.com/AntelopeJS/dms-api/pull/298))
+
+### 🔥 Performance
+
+- **routes:** Read only the columns a contract uses ([#285](https://github.com/AntelopeJS/dms-api/pull/285))
+- **logs:** Count whole past days by the hour in the histogram ([#286](https://github.com/AntelopeJS/dms-api/pull/286))
+- **routes:** Stop reading an idle route's older calls in its detail ([#295](https://github.com/AntelopeJS/dms-api/pull/295))
+- **logs:** Keep the settled part of a request table's total for 5 minutes ([#284](https://github.com/AntelopeJS/dms-api/pull/284))
+- **request-log:** Count the repeats of a failure in an outage ([#287](https://github.com/AntelopeJS/dms-api/pull/287))
+- **routes:** Read only the new calls of an open route ([#288](https://github.com/AntelopeJS/dms-api/pull/288))
+- **monitoring:** Read the 7D pages once a minute ([#289](https://github.com/AntelopeJS/dms-api/pull/289))
+
+### 🩹 Fixes
+
+- Correct the defects a review of the console found ([#278](https://github.com/AntelopeJS/dms-api/pull/278))
+- Correct what the logs and the routes table store ([#282](https://github.com/AntelopeJS/dms-api/pull/282))
+- **statistics:** Count each window's own requests ([#291](https://github.com/AntelopeJS/dms-api/pull/291))
+- **tester:** Keep integers past 2^53 in snippets and in the history ([#290](https://github.com/AntelopeJS/dms-api/pull/290))
+- **settings:** Take no body limit above the one of the module ([#293](https://github.com/AntelopeJS/dms-api/pull/293))
+- **overview:** Link each figure to the requests it counts ([#296](https://github.com/AntelopeJS/dms-api/pull/296))
+- Log a streamed response as streamed and survive odd names and versions ([#292](https://github.com/AntelopeJS/dms-api/pull/292))
+
+### ✅ Tests
+
+- **e2e:** Make the Tester checks fail on a wrong page, and fix the docs ([#294](https://github.com/AntelopeJS/dms-api/pull/294))
+
+### 🤖 CI
+
+- **journeys:** Run the journeys in three shards without unread restarts ([#279](https://github.com/AntelopeJS/dms-api/pull/279))
+- **e2e:** Run the smoke journeys in two shards and every journey in six ([#280](https://github.com/AntelopeJS/dms-api/pull/280))
+- Drop the ubuntu job, whose gate verdict already is ([#281](https://github.com/AntelopeJS/dms-api/pull/281))
+
+#### ⚠️ Breaking Changes
+
+- Move to dms 0.34, with the corrections of the review ([#298](https://github.com/AntelopeJS/dms-api/pull/298))
+
+  - **Update this module together with `@antelopejs/dms` 0.34**,
+  `@antelopejs/interface-dms` 0.24 and `@antelopejs/core` 1.27.2.
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.15.0
 
 [compare changes](https://github.com/AntelopeJS/dms-api/compare/v0.14.0...v0.15.0)
