@@ -16,7 +16,7 @@ const LIVE = liveMode(5);
 
 /**
  * The page's filters, read from its URL by the request table: a link sets
- * them (`?route=`, `?path=`, `?error=`, `?slow=`, an incident's
+ * them (`?route=`, `?path=`, `?statusMax=`, `?error=`, `?slow=`, an incident's
  * `?since=` / `?until=`), the filters bar changes them (`?method=`,
  * `?slow=`). The period is the toolbar's selector's (`periodScope`): its
  * "All time" is every request kept, and an incident's range narrows it
@@ -29,6 +29,7 @@ const LIVE = liveMode(5);
 const LOGS_QUERY_FILTERS: QueryParamFilters = {
   route: { field: "route", mode: "is" },
   path: { field: "path", mode: "is" },
+  statusMax: { field: "statusMax", mode: "is" },
   error: { field: "error", mode: "is" },
   slow: { field: "slow", mode: "is" },
   method: { field: "method", mode: "is" },

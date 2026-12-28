@@ -35,6 +35,12 @@ export const PERIOD_SCOPE = "api";
 /** The URL key the page's period is kept under. */
 export const PERIOD_QUERY_KEY = `${PERIOD_SCOPE}.period`;
 
+/** The URL keys of a custom range, which the selector opens on before a preset. */
+export const RANGE_QUERY_KEYS = {
+  from: `${PERIOD_SCOPE}.from`,
+  to: `${PERIOD_SCOPE}.to`,
+};
+
 const PRESET_SPAN_MS: Record<WindowPreset, number> = {
   "last-hour": MS_PER_HOUR,
   "last-24h": MS_PER_DAY,

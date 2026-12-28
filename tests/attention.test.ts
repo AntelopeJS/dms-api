@@ -148,4 +148,25 @@ describe("getAttention", () => {
     const all = await getAttention(modelsOf(rows), null, 8, NOW);
     expect(all.items.map(({ known }) => known)).toEqual([true, false]);
   });
+
+  it("does not date a route slow now, or answering 4xx, from an incident that is over", async () => {
+    const burst = (uri: string) =>
+      Array.from({ length: 30 }, (_, index) => call(600 + index, 500, uri));
+    const rows = [
+      ...burst("/slow"),
+      ...burst("/refused"),
+      ...Array.from({ length: 60 }, (_, index) => ({
+        ...call(index, 200, "/slow"),
+        responseTimeMs: 60_000,
+      })),
+      ...Array.from({ length: 60 }, (_, index) => call(index, 404, "/refused")),
+    ];
+    const { items } = await getAttention(modelsOf(rows), null, 8, NOW);
+    expect(
+      items.map(({ state, date, incident }) => ({ state, date, incident })),
+    ).toEqual([
+      { state: "slow", date: undefined, incident: null },
+      { state: "client-errors", date: undefined, incident: null },
+    ]);
+  });
 });

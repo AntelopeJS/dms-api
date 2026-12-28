@@ -1,7 +1,7 @@
 import type { ComposedText } from "@antelopejs/interface-dms/base/types/composed-text";
 import { shownComparison, versusText, withVersus } from "./comparison";
 import { count, milliseconds, percent, text } from "./composed-text";
-import { logsLink, routeLink, routeRef } from "./links";
+import { logsLink, type LogsLinkOptions, routeLink, routeRef } from "./links";
 import {
   roundPercent,
   scopedWindowTraffic,
@@ -29,6 +29,8 @@ interface StatusClassRow {
   id: StatusClass;
   icon: string;
   count: (bucket: TrafficBucket) => number;
+  /** What the logs list for it: the statuses `count` counts. */
+  logs: Pick<LogsLinkOptions, "tab" | "statusMax">;
 }
 
 const STATUS_CLASS_ROWS: StatusClassRow[] = [
@@ -37,16 +39,19 @@ const STATUS_CLASS_ROWS: StatusClassRow[] = [
     icon: "i-ph-check-circle",
     count: (bucket) =>
       bucket.requests - bucket.clientErrors - bucket.serverErrors,
+    logs: { statusMax: 399 },
   },
   {
     id: "4xx",
     icon: "i-ph-warning",
     count: (bucket) => bucket.clientErrors,
+    logs: { tab: "4xx" },
   },
   {
     id: "5xx",
     icon: "i-ph-x-circle",
     count: (bucket) => bucket.serverErrors,
+    logs: { tab: "5xx" },
   },
 ];
 
@@ -92,7 +97,7 @@ export async function getStatusClasses(
         value: calls,
         share: roundPercent(calls / total.requests),
         icon: row.icon,
-        to: logsLink({ tab: row.id, period: window.preset, from: "overview" }),
+        to: logsLink({ ...row.logs, period: window, from: "overview" }),
       };
     }),
     total: total.requests,
@@ -195,7 +200,7 @@ export async function getSlowestRoutes(
         p95Ms: p95 === null ? null : Math.round(p95),
         maxMs: Math.round(total.maxLatency),
         requests: total.requests,
-        to: routeLink(ref, undefined, window.preset),
+        to: routeLink(ref, undefined, window),
       };
     });
   return { items, window: describeWindow(window) };

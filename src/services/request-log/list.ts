@@ -28,10 +28,10 @@ import {
  * The list query a `TableView.fromSource` table sends its route: `offset` /
  * `limit`, `sortKey` / `sortDirection`, `search` and one
  * `filter_<column>=<mode>:<value>` per filtered column (the page's URL
- * filters `?method=`, `?slow=`, `?route=`, `?path=`, `?error=`,
- * `?requestId=` and an incident's `?since=` / `?until=` reach it that way, in the list and in the
- * tab counts alike). The page's period comes as the charts get it, from its
- * `periodScope`: `preset`, `from`, `to`. `requestId=` finds the request a
+ * filters `?method=`, `?slow=`, `?route=`, `?path=`, `?statusMax=`,
+ * `?error=`, `?requestId=` and an incident's `?since=` / `?until=` reach it
+ * that way, in the list and in the tab counts alike). The page's period comes
+ * as the charts get it, from its `periodScope`: `preset`, `from`, `to`. `requestId=` finds the request a
  * sender knows and `liveHeldAt` (ISO) bounds a held table to the rows it
  * froze.
  */
@@ -150,6 +150,18 @@ function periodRange(query: SourceQuery, now: Date): Partial<TimeRange> {
   };
 }
 
+/** The statuses a table's tab and a link's `?statusMax=` keep. */
+function statusFilters(query: SourceQuery): RequestLogFilters {
+  const filters: RequestLogFilters = {};
+  const statusClass = STATUS_CLASS_OF_TAB.get(
+    filterValue(query.filter_statusClass) ?? "",
+  );
+  if (statusClass) filters.statusClass = statusClass;
+  const statusMax = positiveInt(filterValue(query.filter_statusMax));
+  if (statusMax !== undefined) filters.statusMax = statusMax;
+  return filters;
+}
+
 /**
  * The log filters a source list query names. The route filter names the
  * route's method, not the request's: a HEAD served by the GET handler stays
@@ -161,11 +173,7 @@ export function filtersFromQuery(
   query: SourceQuery,
   now: Date = new Date(),
 ): RequestLogFilters {
-  const filters: RequestLogFilters = {};
-  const statusClass = STATUS_CLASS_OF_TAB.get(
-    filterValue(query.filter_statusClass) ?? "",
-  );
-  if (statusClass) filters.statusClass = statusClass;
+  const filters = statusFilters(query);
   const methods = filterValues(query.filter_method);
   if (methods.length === 1) filters.method = methods[0];
   else if (methods.length > 1) filters.methods = methods;

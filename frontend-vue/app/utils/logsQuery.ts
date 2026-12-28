@@ -13,6 +13,9 @@ export type LogsPeriod = Pick<PeriodState, 'preset' | 'range'> | null
 /** The selector's URL key: `<selector id>.period` (`PERIOD_SCOPE`). */
 const PERIOD_KEY = 'api.period'
 
+/** The selector's URL keys of a custom range, which win over the preset. */
+const RANGE_KEYS = { from: 'api.from', to: 'api.to' }
+
 /** The selector's own custom range: no preset the band can name. */
 const CUSTOM_RANGE = 'custom'
 
@@ -31,7 +34,13 @@ export const LOG_METHODS = [
 ] as const
 
 /** Filters only a link sets: the bar shows them as chips, each removable. */
-export const LINK_FILTER_KEYS = ['route', 'path', 'error', 'requestId'] as const
+export const LINK_FILTER_KEYS = [
+  'route',
+  'path',
+  'statusMax',
+  'error',
+  'requestId',
+] as const
 export type LinkFilterKey = (typeof LINK_FILTER_KEYS)[number]
 
 /** Pages a link to the request logs may name as its origin (`?from=`). */
@@ -49,10 +58,10 @@ interface IncidentRange {
 
 /**
  * The filters of the request logs, as the URL holds them: `?method=`,
- * `?slow=`, `?route=`, `?path=`, `?error=`, `?requestId=` and an incident's
- * `?since=` and `?until=` are the request table's arrival filters, which keep
- * a reload, Back and a shared link on one filter state. `?from=` names the
- * page a link came from.
+ * `?slow=`, `?route=`, `?path=`, `?statusMax=`, `?error=`, `?requestId=` and
+ * an incident's `?since=` and `?until=` are the request table's arrival
+ * filters, which keep a reload, Back and a shared link on one filter state.
+ * `?from=` names the page a link came from.
  */
 export interface LogsFilters {
   method?: string
@@ -60,6 +69,8 @@ export interface LogsFilters {
   route?: string
   /** A path exactly as requested: one resource of a route. */
   path?: string
+  /** The highest status listed: 399 leaves the 4xx and the 5xx out. */
+  statusMax?: string
   error?: string
   requestId?: string
   incident?: IncidentRange
@@ -74,6 +85,7 @@ export interface LogsFiltersPatch {
   slow?: boolean
   route?: null
   path?: null
+  statusMax?: null
   error?: null
   requestId?: null
   /** Removes the incident's range. */
@@ -84,6 +96,7 @@ export interface LogsFiltersPatch {
 export const NO_LINK_FILTERS: LogsFiltersPatch = {
   route: null,
   path: null,
+  statusMax: null,
   error: null,
   requestId: null,
   incident: null,
@@ -107,6 +120,10 @@ function date(value: string | undefined): Date | undefined {
   return Number.isNaN(parsed.getTime()) ? undefined : parsed
 }
 
+function status(value: string | undefined): string | undefined {
+  return value && /^\d{3}$/.test(value) ? value : undefined
+}
+
 /** `?since=` / `?until=`, each when it reads as a date, as the table does. */
 function readIncident(query: Query): IncidentRange | undefined {
   const from = date(single(query.since))
@@ -121,6 +138,7 @@ export function readLogsFilters(query: Query): LogsFilters {
     slow: single(query.slow) === 'true',
     route: single(query.route),
     path: single(query.path),
+    statusMax: status(single(query.statusMax)),
     error: single(query.error),
     requestId: single(query.requestId),
     incident: readIncident(query),
@@ -142,11 +160,17 @@ export function windowPreset(period: LogsPeriod): string | undefined {
 
 /**
  * The period a link to the request logs carries, for their selector to open
- * on: the preset the period follows, if any.
+ * on: the preset the period follows, or its custom range.
  */
-export function linkedPeriod(period: LogsPeriod): LogsQuery {
+export function linkedPeriod(period: LogsPeriod) {
+  const query = new Map<string, string>()
   const preset = windowPreset(period)
-  return preset ? { [PERIOD_KEY]: preset } : {}
+  if (preset) query.set(PERIOD_KEY, preset)
+  if (period?.preset === CUSTOM_RANGE && period.range) {
+    query.set(RANGE_KEYS.from, period.range.from.toISOString())
+    query.set(RANGE_KEYS.to, period.range.to.toISOString())
+  }
+  return Object.fromEntries(query)
 }
 
 /**
@@ -184,11 +208,16 @@ export function withLogsFilters(query: Query, patch: LogsFiltersPatch) {
     if (value) next.set(key, value)
     else next.delete(key)
   }
-  if (patch.allTime) set(PERIOD_KEY, ALL_TIME)
+  if (patch.allTime) {
+    set(PERIOD_KEY, ALL_TIME)
+    set(RANGE_KEYS.from, null)
+    set(RANGE_KEYS.to, null)
+  }
   if ('method' in patch) set('method', patch.method)
   if ('slow' in patch) set('slow', patch.slow ? 'true' : null)
   if ('route' in patch) set('route', null)
   if ('path' in patch) set('path', null)
+  if ('statusMax' in patch) set('statusMax', null)
   if ('error' in patch) set('error', null)
   if ('requestId' in patch) set('requestId', null)
   if ('incident' in patch) {

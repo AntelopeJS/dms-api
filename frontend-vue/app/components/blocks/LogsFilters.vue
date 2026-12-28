@@ -73,6 +73,7 @@ interface Chip {
 function linkRemoval(key: LinkFilterKey): LogsFiltersPatch {
   if (key === 'route') return { route: null }
   if (key === 'path') return { path: null }
+  if (key === 'statusMax') return { statusMax: null }
   if (key === 'requestId') return { requestId: null }
   return { error: null }
 }

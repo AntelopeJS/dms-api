@@ -1,5 +1,12 @@
 import { normalizeRoutePath } from "@/db/tables/routes_statistics.table";
-import { PERIOD_QUERY_KEY, type TimeRange, type WindowPreset } from "./window";
+import {
+  isWindowPreset,
+  PERIOD_QUERY_KEY,
+  RANGE_QUERY_KEYS,
+  type TimeRange,
+  type TimeWindow,
+  type WindowPreset,
+} from "./window";
 
 const MODULE_BASE = "/modules/api";
 
@@ -18,12 +25,17 @@ const ALL_TIME = "all";
 /** The page a link to the logs leaves from, which the logs page names. */
 type LinkOrigin = "overview" | "routes";
 
+/** The period a link opens on: a preset, or the window of a figure. */
+type LinkPeriod = WindowPreset | Pick<TimeWindow, "preset" | "from" | "to">;
+
 export interface LogsLinkOptions {
   /** `METHOD /path` of a route. */
   route?: string;
   /** A path exactly as requested (`/api/orders/42`). */
   path?: string;
   tab?: StatusTab;
+  /** The highest status listed: 399 for the calls that did not fail. */
+  statusMax?: number;
   /** An error message the requests must carry. */
   error?: string;
   /** The `x-request-id` the request was sent with. */
@@ -32,10 +44,11 @@ export interface LogsLinkOptions {
   /**
    * The period the figure that links here was computed over, so the logs
    * open on the same requests: the page's `PeriodSelector` reads it from
-   * `?api.period=last-24h`. Without one, a link that names a range or a
-   * request ID opens on "All time", and any other on the user's last choice.
+   * `?api.period=last-24h`, or a custom range from `?api.from=` and
+   * `?api.to=`. Without one, a link that names a range or a request ID opens
+   * on "All time", and any other on the user's last choice.
    */
-  period?: WindowPreset | null;
+  period?: LinkPeriod | null;
   /**
    * A range the requests must fall in, `[from, to)`: an incident's requests,
    * not the whole window's. A linked filter (`?since=` / `?until=`, ISO
@@ -50,6 +63,17 @@ export interface LogsLinkOptions {
 function withQuery(path: string, query: Record<string, string>): string {
   const search = new URLSearchParams(query).toString();
   return search ? `${path}?${search}` : path;
+}
+
+function setPeriod(query: Record<string, string>, period: LinkPeriod): void {
+  if (isWindowPreset(period)) {
+    query[PERIOD_QUERY_KEY] = period;
+  } else if (period.preset) {
+    query[PERIOD_QUERY_KEY] = period.preset;
+  } else {
+    query[RANGE_QUERY_KEYS.from] = period.from.toISOString();
+    query[RANGE_QUERY_KEYS.to] = period.to.toISOString();
+  }
 }
 
 /**
@@ -91,6 +115,7 @@ export function logsLink(options: LogsLinkOptions = {}): string {
   const filters = {
     route: options.route,
     path: options.path,
+    statusMax: options.statusMax?.toString(),
     error: options.error,
     requestId: options.requestId,
     since: options.range?.from?.toISOString(),
@@ -102,10 +127,10 @@ export function logsLink(options: LogsLinkOptions = {}): string {
   }
   const narrows = Object.keys(query).length > 0;
   if (options.slow) query.slow = "true";
-  const period =
-    options.period ??
-    (options.range || options.requestId ? ALL_TIME : undefined);
-  if (period) query[PERIOD_QUERY_KEY] = period;
+  if (options.period) setPeriod(query, options.period);
+  else if (options.range || options.requestId) {
+    query[PERIOD_QUERY_KEY] = ALL_TIME;
+  }
   if (options.from) query.from = options.from;
   const tab = options.tab ?? (narrows ? ALL_TAB : undefined);
   if (tab) query[`${LOGS_TABLE_KEY}.tab`] = tab;
@@ -120,12 +145,13 @@ export function serverErrorsLink(): string {
 export function routeLink(
   route: string,
   tab?: string,
-  period?: WindowPreset | null,
+  period?: LinkPeriod | null,
 ): string {
-  const query = new URLSearchParams({ route });
-  if (tab) query.set("tab", tab);
-  if (period) query.set(PERIOD_QUERY_KEY, period);
-  return `${MODULE_BASE}/routes?${query}`;
+  const query: Record<string, string> = {};
+  query.route = route;
+  if (tab) query.tab = tab;
+  if (period) setPeriod(query, period);
+  return withQuery(`${MODULE_BASE}/routes`, query);
 }
 
 /**

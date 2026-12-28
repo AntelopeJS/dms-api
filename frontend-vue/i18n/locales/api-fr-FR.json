@@ -302,6 +302,7 @@
         "route_unknown": "Route inconnue : {value}",
         "route_unknown_hint": "Le lien ne nomme aucune route (MÉTHODE /chemin) : aucune requête n'y correspond.",
         "path": "Chemin = {value}",
+        "statusMax": "Statut ≤ {value}",
         "error": "Erreur contient « {value} »",
         "requestId": "ID de requête = {value}",
         "incident": "Incident {since} → {until}",
