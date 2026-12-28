@@ -1,6 +1,6 @@
-import { Logging } from "@antelopejs/interface-core/logging";
 import { PublishMessage } from "@antelopejs/interface-dms/realtime";
 import { LIVE_REQUESTS_EVENT, LIVE_REQUESTS_TOPIC } from "@/types";
+import { FailureLog } from "./background";
 
 /**
  * The live feed of the console: what the capture logged, told to the pages
@@ -27,6 +27,10 @@ export interface LiveEntry {
   tester: boolean;
 }
 
+export const feedFailures = new FailureLog(
+  "[dms-api] live feed publish failed:",
+);
+
 /** Tells the live pages about a request the capture just logged. */
 export function recordLiveRequest(entry: LiveEntry): void {
   void PublishMessage(LIVE_REQUESTS_TOPIC, LIVE_REQUESTS_EVENT, {
@@ -36,7 +40,5 @@ export function recordLiveRequest(entry: LiveEntry): void {
       statusCode: entry.statusCode,
       tester: entry.tester,
     },
-  }).catch((err: unknown) => {
-    Logging.Error("[dms-api] live feed publish failed:", err);
-  });
+  }).catch((err: unknown) => feedFailures.add(err));
 }
