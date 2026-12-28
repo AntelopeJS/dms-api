@@ -1,11 +1,7 @@
-import type { RequestLogModel, RouteStatisticsModel } from "@/db";
-import type {
-  RequestLogSample,
-  RequestLogStatusCount,
-} from "@/db/models/request_log.model";
-import { createMemo } from "@/memo";
+import type { RouteStatisticsModel } from "@/db";
+import type { RequestLogSample } from "@/db/models/request_log.model";
 import { getConfig } from "@/config";
-import type { DayStatistics, RouteStatistics } from "@/types";
+import { type DayStatistics, MS_PER_HOUR, type RouteStatistics } from "@/types";
 import { aggregateMemo } from "./aggregate-cache";
 import {
   callsByRoute,
@@ -15,12 +11,8 @@ import {
   minutesOf,
   type RouteCalls,
 } from "./route-calls";
-import {
-  logHorizon,
-  PAST_DAY_TTL_MS,
-  pastDayTtl,
-  withoutPart,
-} from "./day-part";
+import { type CountSource, dayCounts } from "./day-counts";
+import { logHorizon, pastDayTtl, withoutPart } from "./day-part";
 import { scopeRouteKey } from "./scope";
 import {
   emptyHistogram,
@@ -49,6 +41,7 @@ import {
   type WindowGranularity,
 } from "./window";
 
+export { type CountSource, forgetDayCounts } from "./day-counts";
 export {
   forgetRecentScan,
   loadErrorSamples,
@@ -57,8 +50,6 @@ export {
   type ScopeKeys,
 } from "./traffic-samples";
 
-/** What the traffic reads of the logs to count past days: the database's counts. */
-export type CountSource = Pick<RequestLogModel, "statusCounts">;
 /** What the traffic reads of the day rollups: all of them. */
 export type RollupSource = Pick<RouteStatisticsModel, "getAll">;
 /** The two stores a window's traffic is read from. */
@@ -348,76 +339,26 @@ export async function loggedMinutes(
   return minutes;
 }
 
-/** A past day of logs, per route and per minute, counts only. */
-type DayCounts = Map<string, MinuteCount[]>;
-
-/**
- * The counted past days, kept apart from the aggregate cache: a 30-day
- * histogram holds 30 of them, which would push every other aggregate out.
- * Bounded by the longest log retention the histogram reads.
- */
-const MAX_COUNTED_DAYS = 400;
-const countedDays = createMemo<DayCounts>(MAX_COUNTED_DAYS, PAST_DAY_TTL_MS);
-
-/** Forget the counted days: for tests, with the aggregate cache. */
-export function forgetDayCounts(): void {
-  countedDays.clear();
-}
-
-/** Fold the calls the database counted per status code into their minute. */
-function countStatuses(rows: RequestLogStatusCount[]): DayCounts {
-  const routes = new Map<string, Map<number, MinuteCount>>();
-  for (const row of rows) {
-    const key = scopeRouteKey(row.method, row.uri);
-    const minutes = routes.get(key) ?? new Map<number, MinuteCount>();
-    routes.set(key, minutes);
-    const count = minutes.get(row.minute) ?? {
-      minute: row.minute,
-      requests: 0,
-      clientErrors: 0,
-      serverErrors: 0,
-    };
-    minutes.set(row.minute, count);
-    count.requests += row.requests;
-    if (row.statusCode >= 500) count.serverErrors += row.requests;
-    else if (row.statusCode >= 400) count.clientErrors += row.requests;
-  }
-  return new Map(
-    [...routes].map(([key, minutes]) => [key, [...minutes.values()]]),
-  );
+/** The bars a histogram draws: the start of the first, and the length of each. */
+export interface BarGrid {
+  start: number;
+  bucketMs: number;
 }
 
 /**
- * The calls per route and per minute of the past day starting at
- * `dayStart`, counted by the database: read once, then kept for hours, since
- * a past day no longer changes. A day the retention already cut holds what
- * is left of it.
+ * The calls of the routes in scope over `range`, to sum into `bars`: one entry
+ * per route and per slice of time that saw any, each slice inside one bar.
+ * Past days come from their counts, read once each: by the hour under bars of
+ * an hour or more, by the minute under shorter ones and on a day a bound of
+ * the range cuts inside a bar. Today comes by the minute from the logs of the
+ * last day, which every live block already shares. A day read by the hour is
+ * returned whole: its calls before `range` also come before the first bar.
  */
-function dayCounts(model: CountSource, dayStart: number): Promise<DayCounts> {
-  return countedDays.cached(
-    `${dayStart}`,
-    async () =>
-      countStatuses(
-        await model.statusCounts({
-          since: new Date(dayStart),
-          until: new Date(nextDay(dayStart)),
-        }),
-      ),
-    pastDayTtl(dayStart),
-  );
-}
-
-/**
- * The calls per minute of the routes in scope over `range`, one entry per
- * route and per minute that saw any: what a histogram of days or weeks is
- * summed from, rather than every request of the window. Past days come
- * from their counts, read once each; today from the logs of the last day,
- * which every live block already shares.
- */
-export async function minuteCounts(
+export async function barCounts(
   model: SampleSource & CountSource,
   range: TimeRange,
   keys: ScopeKeys,
+  bars: BarGrid,
 ): Promise<MinuteCount[]> {
   if (keys && keys.size === 0) return [];
   const from = range.from.getTime();
@@ -429,16 +370,29 @@ export async function minuteCounts(
       counts.push(entry);
     }
   };
-  const days: number[] = [];
-  for (let day = startOfDay(from); day < Math.min(to, today);) {
-    days.push(day);
-    day = nextDay(day);
+  const origin = new Date(bars.start % MS_PER_HOUR);
+  const days: { start: number; hourly: boolean }[] = [];
+  for (let start = startOfDay(from); start < Math.min(to, today);) {
+    const end = nextDay(start);
+    const isCut = end > to || (start < from && bars.start < from);
+    days.push({ start, hourly: bars.bucketMs >= MS_PER_HOUR && !isCut });
+    start = end;
   }
-  const past = await Promise.all(days.map((day) => dayCounts(model, day)));
-  for (const routes of past) {
-    for (const [key, minutes] of routes) {
+  const past = await Promise.all(
+    days.map(({ start, hourly }) =>
+      dayCounts(
+        model,
+        start,
+        hourly ? { every: "hour", origin } : { every: "minute" },
+      ),
+    ),
+  );
+  for (const [index, routes] of past.entries()) {
+    const { hourly } = days[index];
+    for (const [key, entries] of routes) {
       if (keys && !keys.has(key)) continue;
-      minutes.forEach(keep);
+      if (hourly) counts.push(...entries);
+      else entries.forEach(keep);
     }
   }
   if (to > today) {

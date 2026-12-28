@@ -49,7 +49,10 @@ export function durationOf(
   return isNumber(ms) && Number.isFinite(ms) ? ms : null;
 }
 
-/** The calls of one route in one minute, by outcome. */
+/**
+ * The calls of one route in one minute, by outcome; in one hour, `minute` being
+ * its start, for a past day counted by the hour.
+ */
 export interface MinuteCount {
   minute: number;
   requests: number;
