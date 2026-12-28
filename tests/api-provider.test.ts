@@ -69,6 +69,12 @@ it("says nothing about a later release, its previews, or another provider", asyn
   expect(await errorsWith("@acme/http", "1.0.0")).toEqual([]);
 });
 
+it("does not judge a version it cannot read, nor stop the start on it", async () => {
+  for (const version of ["workspace", "1.9", ""]) {
+    expect(await errorsWith("@antelopejs/api", version)).toEqual([]);
+  }
+});
+
 it("has its tables ready before it looks for the provider: another module's start may read them", () => {
   ImplementInterface(
     { ListModules },

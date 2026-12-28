@@ -26,11 +26,19 @@ import { assert } from "@antelopejs/interface-api-util";
 import { AuthUser, IfAuthUser } from "@antelopejs/interface-dms/auth";
 `;
 
+/** The names SWC gives the decorator helpers of TypeScript. */
+function asSwcBuild(code: string): string {
+  return code.replaceAll(/\b__(decorate|param|metadata)\b/g, "_ts_$1");
+}
+
 /**
  * Compiles the controllers of `source` as a module's build does, loads them,
  * and returns the inspection of each route they register, by handler name.
  */
-function inspectControllers(source: string): Map<string, RouteInspection> {
+function inspectControllers(
+  source: string,
+  build: (code: string) => string = (code) => code,
+): Map<string, RouteInspection> {
   const directory = mkdtempSync(join(tmpdir(), "controllers-"));
   const file = join(directory, "controllers.js");
   const known = new Set(getRegisteredRouteHandlers().map(({ id }) => id));
@@ -46,7 +54,7 @@ function inspectControllers(source: string): Map<string, RouteInspection> {
         emitDecoratorMetadata: true,
       },
     });
-    writeFileSync(file, outputText);
+    writeFileSync(file, build(outputText));
     createRequire(file)(file);
     return new Map(
       added().flatMap(({ id }) => {
@@ -129,6 +137,23 @@ export class Money$ extends Controller("/money") {
   @Get() convert(@Parameter("currency", "query") currency: string) {}
 }`);
     expect(routes.get("convert")?.parameters[0]?.name).toBe("currency");
+  });
+});
+
+describe("a build whose decorators cannot be read", () => {
+  it("still lists a handler or a property named like a member of every object", () => {
+    const routes = inspectControllers(
+      `
+export class Labels extends Controller("/labels") {
+  @Parameter("locale", "query") declare valueOf: () => string;
+  @Get() toString() { return "labels"; }
+}`,
+      asSwcBuild,
+    );
+    expect(routes.get("toString")).toMatchObject({
+      location: "/labels/toString",
+      properties: [{ key: "valueOf" }],
+    });
   });
 });
 

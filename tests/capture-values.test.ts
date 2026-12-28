@@ -75,6 +75,21 @@ it("stores no header a credential profile sends, but those of the default list",
   expect(JSON.stringify(log)).not.toContain(SECRET);
 });
 
+it("says a streamed response was streamed, not empty, and invents no length", async () => {
+  setConfig({ requestLogCaptureHeaders: ["content-type", "content-length"] });
+  const response = new HTTPResult();
+  response.getWriteStream("text/event-stream").end("data: 1\n\n");
+  expect(await storedFor("/feed", "/feed", {}, response)).toMatchObject({
+    responseHeaders: { "content-type": "text/event-stream" },
+    responseBodyOmitted: "streamed",
+  });
+  const empty = await storedFor("/none", "/none", {}, new HTTPResult());
+  expect(empty).toMatchObject({
+    responseHeaders: { "content-type": "text/plain", "content-length": "0" },
+    responseBodyOmitted: "empty",
+  });
+});
+
 it("refuses to capture a header a credential profile sends, in the settings", () => {
   setConfig(PROFILE);
   expect(

@@ -180,13 +180,23 @@ function inspectParameter(
     : info;
 }
 
+/** The entry `record` itself holds: a handler may be named `toString`. */
+function ownEntry<T>(
+  record: Record<string, T> | undefined,
+  key: string,
+): T | undefined {
+  return record && Object.hasOwn(record, key) ? record[key] : undefined;
+}
+
 function inspectProperties(
   properties: Record<string, ComputedParameter>,
   decorators: ControllerDecorators | undefined,
 ): PropertyInfo[] {
   return Object.entries(properties).map(([key, param]) => {
     const probed = probeProperty(param);
-    const guard = decorators?.propertyDecorators[key]?.find(isAuthDecorator);
+    const guard = ownEntry(decorators?.propertyDecorators, key)?.find(
+      isAuthDecorator,
+    );
     return {
       key,
       decorator: guard ?? probed.decorator,
@@ -366,7 +376,7 @@ function inspectHandler(id: string, handler: RouteHandler): RouteInspection {
   const isHandler = handler.mode === "handler";
   const callbackName = handler.callback.name || "anonymous";
   const decorators = isHandler ? controllerDecorators(handler) : undefined;
-  const decorated = decorators?.methods[callbackName] ?? [];
+  const decorated = ownEntry(decorators?.methods, callbackName) ?? [];
   const parameters = handler.parameters.map((param, index) =>
     inspectParameter(
       param,
