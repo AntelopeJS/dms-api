@@ -38,6 +38,10 @@ export interface LogBatch {
   uri?: string;
   statusCode?: number;
   message?: string;
+  source?: string;
+  /** `null` stores no query. */
+  query?: Record<string, string | string[]> | null;
+  requestHeaders?: Record<string, string>;
   requestBody?: string;
   responseBody?: string;
   responseTimeMs?: number;
@@ -60,13 +64,13 @@ export async function seedLogs(dms: Dms, batch: LogBatch): Promise<void> {
     error: batch.message ? { message: batch.message } : null,
     routeId: null,
     routeMethod: null,
-    source: null,
+    source: batch.source ?? null,
     requestId: null,
     ip: "::1",
     userAgent: "seed",
     pathParams: {},
-    query: {},
-    requestHeaders: {},
+    query: batch.query === undefined ? {} : batch.query,
+    requestHeaders: batch.requestHeaders ?? {},
     requestBody: batch.requestBody ?? null,
     requestBodyTruncated: false,
     requestBodyOmitted: batch.requestBody === undefined ? "empty" : null,
@@ -82,6 +86,36 @@ export async function seedLogs(dms: Dms, batch: LogBatch): Promise<void> {
   await withDatabase(dms, (db) =>
     db.collection<{ _id: string }>("dms-api__request_log").insertMany(rows),
   );
+}
+
+const profiledSchema = z.object({ responseLength: z.number() });
+
+/** The bytes MongoDB answered to the reads of the request logs while `body` ran. */
+export async function requestLogBytes(
+  dms: Dms,
+  body: () => Promise<void>,
+): Promise<number> {
+  return withDatabase(dms, async (db) => {
+    const since = new Date();
+    await db.command({ profile: 2 });
+    try {
+      await body();
+    } finally {
+      await db.command({ profile: 0 });
+    }
+    const reads = await db
+      .collection("system.profile")
+      .find({
+        ns: `${dms.backend.database}.dms-api__request_log`,
+        responseLength: { $exists: true },
+        ts: { $gte: since },
+      })
+      .toArray();
+    return z
+      .array(profiledSchema)
+      .parse(reads)
+      .reduce((total, read) => total + read.responseLength, 0);
+  });
 }
 
 /** A day of statistics of a route, `daysAgo` days back, `zoneHours` ahead of UTC when the backend does not run in the zone of the tests. */

@@ -86,6 +86,23 @@ const CONTRACT_SAMPLE = 200;
 const RESPONSE_EXAMPLE_CHARS = 16_384;
 const STATUS_MESSAGES = 10;
 
+/** What a contract reads of a recent request. */
+const LATEST_FIELDS = ["timestamp", "query"] as const;
+/** What a contract reads of a successful request. */
+const SUCCESSFUL_FIELDS = [
+  "timestamp",
+  "statusCode",
+  "pathParams",
+  "query",
+  "requestHeaders",
+  "requestBody",
+  "responseBody",
+  "responseBodyTruncated",
+] as const;
+
+type LatestRequest = Pick<RequestLog, (typeof LATEST_FIELDS)[number]>;
+type SuccessfulRequest = Pick<RequestLog, (typeof SUCCESSFUL_FIELDS)[number]>;
+
 /** A JSON object, as a parsed body holds it. */
 type JsonObject = { [key: string]: JsonValue };
 
@@ -147,14 +164,6 @@ function isRecord(value: JsonValue | undefined): value is JsonObject {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/**
- * Traffic the Tester or an automation procedure sent: kept in the logs but
- * not read as what clients do (contract: the log carries a `source`).
- */
-function fromMarkedSource(entry: RequestLog | RequestLogSample): boolean {
-  return "source" in entry && Boolean(entry.source);
-}
-
 /** The statuses of a window of samples, each with all its messages. */
 function observedStatuses(
   samples: Array<
@@ -199,7 +208,9 @@ function observedStatuses(
     .sort((a, b) => a.status - b.status);
 }
 
-function exampleResponse(log: RequestLog | undefined): ObservedResponse | null {
+function exampleResponse(
+  log: SuccessfulRequest | undefined,
+): ObservedResponse | null {
   if (!log?.responseBody) return null;
   const json = parseJson(log.responseBody);
   const text =
@@ -216,7 +227,7 @@ function exampleResponse(log: RequestLog | undefined): ObservedResponse | null {
 }
 
 function responseFieldsOf(
-  logs: RequestLog[],
+  logs: SuccessfulRequest[],
 ): Pick<ObservedContract, "responseKind" | "responseFields"> {
   const bodies = logs.map((log) => parseJson(log.responseBody));
   const lists = bodies.filter(Array.isArray);
@@ -247,7 +258,7 @@ function latencyOf(
   return p50 === null || p95 === null ? null : { p50, p95 };
 }
 
-function newestFirst(a: RequestLog, b: RequestLog): number {
+function newestFirst(a: LatestRequest, b: LatestRequest): number {
   return +new Date(b.timestamp) - +new Date(a.timestamp);
 }
 
@@ -256,9 +267,9 @@ export interface ContractTraffic {
   /** Every request of the window, reduced to status, time and message. */
   samples: RequestLogSample[];
   /** The most recent successful requests, newest first. */
-  successful: RequestLog[];
+  successful: SuccessfulRequest[];
   /** The most recent requests, whatever their status, newest first. */
-  latest: RequestLog[];
+  latest: LatestRequest[];
 }
 
 /**
@@ -280,20 +291,17 @@ export async function loadContractTraffic(
     uri: normalizeRoutePath(path),
     apiTrafficOnly: true,
   };
-  const recent = (statusClass?: "success") =>
-    model
-      .query({ ...filters, statusClass, limit: CONTRACT_SAMPLE })
-      .then(({ results }) =>
-        results.filter((log) => !fromMarkedSource(log)).sort(newestFirst),
-      );
+  const page = { ...filters, limit: CONTRACT_SAMPLE };
   const [samples, successful, latest] = await Promise.all([
-    model
-      .samples(filters)
-      .then((rows) => rows.filter((row) => !fromMarkedSource(row))),
-    recent("success"),
-    recent(),
+    model.samples(filters),
+    model.query({ ...page, statusClass: "success" }, SUCCESSFUL_FIELDS),
+    model.query(page, LATEST_FIELDS),
   ]);
-  return { samples, successful, latest };
+  return {
+    samples,
+    successful: successful.results.sort(newestFirst),
+    latest: latest.results.sort(newestFirst),
+  };
 }
 
 /**

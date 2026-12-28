@@ -2,12 +2,13 @@ import { describe, expect } from "vitest";
 import { z } from "zod";
 import { test } from "./helpers/dms";
 import { type Json, jsonSchema, resultsOf } from "./helpers/json";
-import { seedLogs } from "./helpers/seed";
+import { requestLogBytes, seedLogs } from "./helpers/seed";
 
 const REF = "POST /fx/orders/:shop/lines";
 const URI = "/fx/orders/:shop/lines";
 const DETAIL = `/routes/detail?route=${encodeURIComponent(REF)}`;
 const TESTER_SETTLE_MS = 16_000;
+const BODY_BYTES = 60_000;
 
 const contractSchema = z.object({
   contract: z.object({
@@ -18,6 +19,21 @@ const contractSchema = z.object({
     exampleBody: jsonSchema.optional(),
   }),
 });
+
+const carriedSchema = z.object({
+  contract: z.object({
+    total: z.number(),
+    queryParams: jsonSchema,
+    examplePath: jsonSchema,
+    exampleQuery: jsonSchema,
+    exampleResponse: z.object({ status: z.number(), truncated: z.boolean() }),
+  }),
+  parameters: z.array(
+    z.object({ name: z.string(), in: z.string(), example: jsonSchema }),
+  ),
+});
+const lastCallSchema = z.object({ lastCallAt: z.string() });
+const firstRunSchema = z.object({ firstRun: z.boolean() });
 
 const sourceSchema = z.object({ source: z.string().nullable() });
 const tokenSchema = z.object({ value: z.string() });
@@ -107,5 +123,135 @@ describe("routes", () => {
     expect
       .soft(later.query, "the Tester's query parameter is not documented")
       .toEqual(["limit"]);
+  });
+});
+
+describe("the recent calls a contract is read from", () => {
+  test("the-contract-shows-what-each-recent-call-carried", async ({ dms }) => {
+    const call = { method: "POST", uri: URI, count: 1 };
+    await seedLogs(dms, {
+      ...call,
+      daysAgo: 3,
+      statusCode: 201,
+      query: null,
+      requestHeaders: { "x-tenant": "acme" },
+    });
+    await seedLogs(dms, {
+      ...call,
+      daysAgo: 2,
+      statusCode: 422,
+      query: { refused: "1" },
+    });
+    await seedLogs(dms, {
+      ...call,
+      daysAgo: 2,
+      statusCode: 302,
+      query: { redirected: "1" },
+    });
+    await seedLogs(dms, {
+      ...call,
+      daysAgo: 1,
+      statusCode: 201,
+      source: "automation",
+      query: { automated: "1" },
+    });
+    await dms.raw({
+      method: "POST",
+      path: "/fx/orders/shop1/lines?filter.name=ann&tag=a&tag=b",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ sku: "A1", quantity: 2 }),
+    });
+    const detail = await dms.settled(
+      DETAIL,
+      (body) => carriedSchema.safeParse(body).data?.contract.total === 4,
+    );
+
+    const { contract, parameters } = carriedSchema.parse(detail.body);
+    expect
+      .soft(
+        contract.queryParams,
+        "the names of refused and redirected calls too, a dotted one whole",
+      )
+      .toEqual(["filter.name", "redirected", "refused", "tag"]);
+    expect.soft(contract.examplePath).toEqual({ shop: "shop1" });
+    expect
+      .soft(contract.exampleQuery)
+      .toEqual({ "filter.name": "ann", tag: ["a", "b"] });
+    expect
+      .soft(contract.exampleResponse)
+      .toEqual({ status: 201, truncated: false });
+    expect
+      .soft(
+        parameters.find((parameter) => parameter.in === "header"),
+        "the declared header's value comes from the older call that had it",
+      )
+      .toMatchObject({ name: "x-tenant", example: "acme" });
+  });
+
+  test("the-contract-names-no-parameter-older-than-the-200-latest-calls", async ({
+    dms,
+  }) => {
+    const call = { method: "POST", uri: URI };
+    await seedLogs(dms, {
+      ...call,
+      daysAgo: 3,
+      count: 1,
+      statusCode: 422,
+      query: { older: "1" },
+    });
+    await seedLogs(dms, {
+      ...call,
+      daysAgo: 2,
+      count: 1,
+      statusCode: 422,
+      query: { recent: "1" },
+    });
+    await seedLogs(dms, { ...call, daysAgo: 1, count: 199, statusCode: 201 });
+    const { contract } = contractSchema.parse((await dms.mon(DETAIL)).body);
+    expect.soft(contract.total).toBe(201);
+    expect.soft(contract.queryParams).toEqual(["recent"]);
+  });
+});
+
+describe("the bodies the console reads", () => {
+  test("the-console-reads-no-body-it-does-not-show", async ({ dms }) => {
+    const responseBody = JSON.stringify({ text: "x".repeat(BODY_BYTES) });
+    const call = { count: 2, responseBody };
+    await dms.signIn("admin");
+    await seedLogs(dms, { ...call, minutesAgo: 0, source: "tester" });
+    await seedLogs(dms, { ...call, daysAgo: 20, uri: "/fx/who" });
+    await seedLogs(dms, {
+      ...call,
+      daysAgo: 2,
+      uri: "/fx/missing",
+      statusCode: 404,
+    });
+    const detailOf = async (uri: string) => {
+      const route = encodeURIComponent(`GET ${uri}`);
+      const answer = await dms.mon(`/routes/detail?route=${route}`);
+      expect.soft(lastCallSchema.safeParse(answer.body).success).toBe(true);
+    };
+
+    expect
+      .soft(
+        await requestLogBytes(dms, async () => {
+          const answer = await dms.mon("/overview/health");
+          expect.soft(firstRunSchema.parse(answer.body).firstRun).toBe(false);
+        }),
+        "whether a request was ever logged",
+      )
+      .toBeLessThan(BODY_BYTES);
+    expect
+      .soft(
+        await requestLogBytes(dms, () => detailOf("/fx/who")),
+        "the date of a route's last call",
+      )
+      .toBeLessThan(BODY_BYTES);
+    expect
+      .soft(
+        await requestLogBytes(dms, () => detailOf("/fx/missing")),
+        "the query names of a route's refused calls",
+      )
+      .toBeLessThan(BODY_BYTES);
   });
 });

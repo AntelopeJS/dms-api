@@ -1,4 +1,7 @@
-import { GetEventStream } from "@antelopejs/interface-event-store";
+import {
+  GetEventStream,
+  type PickedEvent,
+} from "@antelopejs/interface-event-store";
 import { isString } from "../../guards";
 import { REQUEST_LOG_LIST_MAX_ROWS } from "../../types/constants";
 import {
@@ -16,8 +19,9 @@ export { type RequestLogFilters } from "./request_log.filters";
 export { pathEncoded, requestIdPrefix } from "./request_log.search";
 export { type RequestLogStatusClass } from "./request_log.status";
 
-export interface RequestLogPage {
-  results: RequestLog[];
+/** One page of requests, each holding `Field` and its `_id` alone. */
+export interface RequestLogPage<Field extends keyof RequestLog> {
+  results: PickedEvent<RequestLog, Field>[];
   nextCursor: string | null;
 }
 
@@ -261,8 +265,15 @@ export class RequestLogModel {
     return events[0];
   }
 
-  async query(filters: RequestLogFilters): Promise<RequestLogPage> {
-    const { events, next } = await this.events.read(pageOf(filters));
+  /** One page of the requests matching `filters`, newest first, reading `fields` alone. */
+  async query<const Field extends keyof RequestLog>(
+    filters: RequestLogFilters,
+    fields: readonly Field[],
+  ): Promise<RequestLogPage<Field>> {
+    const { events, next } = await this.events.read({
+      ...pageOf(filters),
+      fields,
+    });
     return { results: events, nextCursor: cursorText(next) };
   }
 
