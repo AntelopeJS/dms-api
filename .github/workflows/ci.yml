@@ -124,7 +124,7 @@ jobs:
       - run: pnpm test:journeys --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
   # The journeys of e2e/ as a Playwright suite: the @smoke ones in two shards
-  # on a pull request, every journey in six shards in the merge queue, the
+  # on a pull request, every journey in eight shards in the merge queue, the
   # nightly run, a manual run and a pull request labelled ci:full, nothing on
   # a draft. e2e/test-weights.json, the seconds of each journey, balances the
   # shards. `pnpm e2e:build` builds the module and the playground, then the
@@ -137,7 +137,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(needs.select.outputs.e2e == 'all' && '[1, 2, 3, 4, 5, 6]' || '[1, 2]') }}
+        shard: ${{ fromJSON(needs.select.outputs.e2e == 'all' && '[1, 2, 3, 4, 5, 6, 7, 8]' || '[1, 2]') }}
     env:
       E2E: ${{ needs.select.outputs.e2e }}
       DMS_E2E_PREBUILT: "1"

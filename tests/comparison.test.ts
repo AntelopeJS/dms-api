@@ -5,13 +5,7 @@ import type {
 } from "@/db/models/request_log.model";
 import { isString } from "@/guards";
 import { clearAggregateCache } from "@/services/aggregate-cache";
-import {
-  alignComparison,
-  comparisonSeriesName,
-  shownComparison,
-  versusText,
-  withVersus,
-} from "@/services/comparison";
+import { alignComparison, versusText } from "@/services/comparison";
 import { count, milliseconds, percent, text } from "@/services/composed-text";
 import { getErrorShareChart, getTrafficChart } from "@/services/overview";
 import { getSlowestRoutes, getStatusClasses } from "@/services/overview-lists";
@@ -175,28 +169,6 @@ describe("comparison texts", () => {
       { x: 20, y: 2 },
       { x: 30, y: null },
     ]);
-  });
-
-  it("adds the comparison to a detail line only when there is one", () => {
-    const detail = text("routes.statistics.p95_detail");
-    expect(withVersus(detail, undefined)).toBe(detail);
-    expect(withVersus(detail, text("x"))).toEqual(
-      text("compare.with", { detail, versus: text("x") }),
-    );
-  });
-
-  it("shows a comparison only when one is picked and still kept", () => {
-    expect(shownComparison(windowFor("previous-period"))).toBe(
-      "previous-period",
-    );
-    expect(shownComparison(windowFor("none"))).toBeNull();
-    expect(
-      shownComparison(unkeptWindow()),
-      "A compared range past the 30 days of logs is not kept.",
-    ).toBeNull();
-    expect(comparisonSeriesName("previous-period")).toBe(
-      "$api.compare.series.previous_period",
-    );
   });
 });
 

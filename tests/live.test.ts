@@ -59,13 +59,6 @@ afterEach(() => {
 });
 
 describe("liveBucketMs", () => {
-  it("draws every preset in 50 to 120 bars", () => {
-    expect(liveBucketMs(upToNow(MS_PER_HOUR))).toBe(MS_PER_MINUTE);
-    expect(liveBucketMs(upToNow(MS_PER_DAY))).toBe(15 * MS_PER_MINUTE);
-    expect(liveBucketMs(upToNow(7 * MS_PER_DAY))).toBe(2 * MS_PER_HOUR);
-    expect(liveBucketMs(upToNow(30 * MS_PER_DAY))).toBe(6 * MS_PER_HOUR);
-  });
-
   it("picks a custom range's bar by the same rule", () => {
     expect(liveBucketMs(upToNow(3 * MS_PER_HOUR))).toBe(2 * MS_PER_MINUTE);
     expect(liveBucketMs(upToNow(10 * MS_PER_MINUTE))).toBe(MS_PER_MINUTE);

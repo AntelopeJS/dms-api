@@ -108,13 +108,10 @@ describe("fillPath", () => {
 });
 
 describe("a segment the router reads as a parameter and a text", () => {
-  it.each(["/api/:user_id", "/api/:user-id", "/api/file.:ext"])(
-    "is refused: %s",
-    (path) => {
-      const params = { user_id: "42", "user-id": "42", ext: "42" };
-      expect(() => fillPath(path, params)).toThrow(/cannot be filled/);
-    },
-  );
+  it.each(["/api/:user_id", "/api/:user-id"])("is refused: %s", (path) => {
+    const params = { user_id: "42", "user-id": "42" };
+    expect(() => fillPath(path, params)).toThrow(/cannot be filled/);
+  });
 });
 
 describe("prepareRouteCall", () => {

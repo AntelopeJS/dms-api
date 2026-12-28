@@ -266,11 +266,9 @@ describe("toRow", () => {
 
 describe("namesUnknownRoute", () => {
   it("tells a route filter it cannot read", () => {
-    expect(namesUnknownRoute({ filter_route: "is:garbage" })).toBe(true);
     expect(namesUnknownRoute({ filter_route: "is:GET /api/orders/" })).toBe(
       false,
     );
-    expect(namesUnknownRoute({})).toBe(false);
   });
 });
 

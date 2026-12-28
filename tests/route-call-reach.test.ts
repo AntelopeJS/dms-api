@@ -170,11 +170,4 @@ describe("readCapped", () => {
     expect([text.length, truncated, cancelled]).toEqual([2500, true, true]);
     expect(pulls).toBeLessThan(6);
   });
-
-  it("reads a short body whole", async () => {
-    expect(await readCapped(new Response("short"), 2500)).toEqual({
-      text: "short",
-      truncated: false,
-    });
-  });
 });

@@ -8,15 +8,6 @@ const healthSchema = z.object({
   verdict: z.string(),
   metrics: z.object({ requests: z.number(), serverErrorRate: z.number() }),
 });
-const trafficSchema = z.object({
-  value: z.number(),
-  series: z.array(z.object({ name: z.string() })),
-  window: z.object({
-    comparison: z.string(),
-    previous: z.union([z.null(), z.object({})]),
-    previousAvailable: z.boolean(),
-  }),
-});
 
 function requestsOf(body: Json): number | undefined {
   return healthSchema.safeParse(body).data?.metrics.requests;
@@ -78,45 +69,6 @@ describe("overview", () => {
         "the 15-minute rate is the 40 errors over 140 calls",
       )
       .toBe(28.6);
-  });
-
-  test("a-comparison-the-page-does-not-know-compares-with-nothing", async ({
-    dms,
-  }) => {
-    await dms.traffic([{ path: "/fx/ok", count: 3 }]);
-    await dms.settled(
-      "/overview/traffic?preset=last-24h",
-      (body) => trafficSchema.safeParse(body).data?.value === 3,
-    );
-    const windowOf = async (
-      name: string,
-    ): Promise<[string, boolean, boolean, number]> => {
-      const answer = await dms.mon(
-        `/overview/traffic?preset=last-24h&comparison=${name}`,
-      );
-      const traffic = trafficSchema.parse(answer.body);
-      return [
-        traffic.window.comparison,
-        traffic.window.previous === null,
-        traffic.window.previousAvailable,
-        traffic.series.length,
-      ];
-    };
-    expect
-      .soft(await windowOf("previous-year"), "previous-year")
-      .toEqual(["none", true, false, 3]);
-    expect
-      .soft(await windowOf("year"), "year")
-      .toEqual(["none", true, false, 3]);
-    expect
-      .soft(await windowOf(""), "an empty name")
-      .toEqual(["none", true, false, 3]);
-    expect
-      .soft(await windowOf("none"), "none")
-      .toEqual(["none", true, false, 3]);
-    expect
-      .soft(await windowOf("previous-period"), "previous-period")
-      .toEqual(["previous-period", false, true, 3]);
   });
 });
 

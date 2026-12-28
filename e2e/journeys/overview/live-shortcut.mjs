@@ -60,6 +60,7 @@ export const liveShortcut = [
       await tab.signIn("admin");
       await openIdleOverview(ctx, tab);
       await traffic(ctx, "just before the pause", [{ path: "/fx/boom", count: 1 }]);
+      await ctx.verify("the page read its blocks for it", [tab.shows(/Updated \d s ago/, { timeoutMs: 9000 })]);
       await tab.press("l");
       await sleep(TOLD_AGAIN_MS);
       await ctx.verify("the request read before the pause is not new", [

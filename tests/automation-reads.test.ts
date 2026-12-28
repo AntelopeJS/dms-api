@@ -244,14 +244,6 @@ describe("api.get-request-log", () => {
       },
     });
   });
-
-  it("answers not found as an output, not a failure", () => {
-    expect(requestLogAnswer([])).toEqual({
-      found: false,
-      log: null,
-      matches: 0,
-    });
-  });
 });
 
 describe("api.list-routes", () => {

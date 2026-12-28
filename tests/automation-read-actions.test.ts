@@ -411,21 +411,17 @@ describe("api.get-route-detail", () => {
   });
 
   it("hands on declared parameters without any example value", async () => {
+    registerRoutes(routeHandler("get", "/items/:id"));
     const facts = await getRouteFacts(
       {
         logs: { list: () => Promise.resolve({ results: [], total: 0 }) },
         routes: { getByRoute: () => Promise.resolve(undefined) },
       },
-      "GET /api/open",
+      "GET /items/:id",
     );
-    for (const parameter of facts?.parameters ?? []) {
-      expect(Object.keys(parameter).sort()).toEqual([
-        "in",
-        "name",
-        "required",
-        "type",
-      ]);
-    }
+    expect(facts?.parameters).toEqual([
+      { name: "id", in: "path", type: "string", required: true },
+    ]);
   });
 });
 

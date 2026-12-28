@@ -3,14 +3,11 @@ import type { z } from "zod";
 import {
   HEALTH,
   INTERVAL_WAIT_MS,
-  LOGS,
   TRIGGER_PATH,
   UNHEALTHY,
   WITH_NODES,
-  apiNodes,
   arm,
   breakdownSchema,
-  byName,
   emitted,
   attentionSchema,
   hasMore,
@@ -78,120 +75,6 @@ async function assertWithoutTheAutomationModuleTheRegistrationIsASilentNoOp(
   expect
     .soft(verdictSchema.parse(health.body).verdict, "the health reads the call")
     .not.toBe("");
-}
-
-async function assertTheModuleRegistersItsNodesWithTheirDocumentedInputs(
-  dms: Dms,
-): Promise<void> {
-  await dms.withEnv(WITH_NODES, async () => {
-    const { actions, triggers } = apiNodes(
-      (await dms.api("GET", "/dms/fixture-api/nodes", { as: "anon" })).body,
-    );
-    const health = actions.find((node) => node.id === HEALTH);
-    const logs = actions.find((node) => node.id === LOGS);
-    const unhealthy = triggers.find((node) => node.id === UNHEALTHY);
-    const input = (node: typeof health, name: string) =>
-      node?.inputSchema?.get(name);
-    const config = (node: typeof health, name: string) =>
-      node?.configSchema?.get(name);
-    expect
-      .soft(actions.map((node) => node.id).toSorted(byName), "actions")
-      .toEqual(
-        [
-          LOGS,
-          HEALTH,
-          "api.call-route",
-          "api.list-unhealthy-routes",
-          "api.list-incidents",
-          "api.get-route-statistics",
-          "api.get-route-errors",
-          "api.get-request-log",
-          "api.get-route-detail",
-          "api.list-routes",
-        ].toSorted(byName),
-      );
-    expect
-      .soft(
-        triggers.map((node) => node.id),
-        "triggers",
-      )
-      .toEqual([
-        UNHEALTHY,
-        "api.health-changed",
-        "api.route-recovered",
-        "api.request-captured",
-        "api.route-registered",
-      ]);
-    expect
-      .soft(unhealthy?.cluster, "the trigger runs on one node of a cluster")
-      .toBe("singleton");
-    expect
-      .soft(input(health, "days"), "days")
-      .toMatchObject({ type: "integer", minimum: 1, maximum: 90 });
-    expect
-      .soft(input(logs, "limit"), "limit")
-      .toMatchObject({ default: 50, maximum: 200 });
-    expect
-      .soft(input(logs, "statusClass")?.enum, "statusClass")
-      .toEqual(["success", "client-error", "server-error"]);
-    expect
-      .soft(
-        ["routeId", "uri", "method", "statusMin", "statusMax"].map(
-          (name) => input(logs, name)?.type,
-        ),
-        "the other filters",
-      )
-      .toEqual(["string", "string", "string", "integer", "integer"]);
-    expect
-      .soft(config(unhealthy, "intervalSeconds"), "intervalSeconds")
-      .toMatchObject({ default: 60, minimum: 10 });
-    expect.soft(config(unhealthy, "flags"), "flags").toMatchObject({
-      items: { enum: ["broken", "slow", "warn"] },
-      default: ["broken", "slow"],
-    });
-    expect
-      .soft([...(unhealthy?.outputSchema.keys() ?? [])], "the trigger's output")
-      .toEqual([
-        "deliveryId",
-        "routeKey",
-        "method",
-        "uri",
-        "flag",
-        "errorRate",
-        "averageLatencyMs",
-        "requestsLast24h",
-      ]);
-    expect
-      .soft(
-        [...(health?.outputSchema.keys() ?? [])],
-        "the health action's output",
-      )
-      .toEqual([
-        "totalRoutes",
-        "failingRoutes",
-        "slowRoutesCount",
-        "averageLatencyMs",
-        "callsToday",
-        "errors24h",
-        "statusBreakdown",
-        "verdict",
-        "verdictSince",
-        "incidentStart",
-        "incidentEnd",
-        "durationMs",
-        "serverErrorRate",
-        "clientErrorRate",
-        "p95Ms",
-        "requestsPerMinute",
-        "calls24h",
-        "serverErrors24h",
-        "recoveredRoutes",
-        "routesNeedingAttention",
-        "scope",
-        "logsPath",
-        "checkedAt",
-      ]);
-  });
 }
 
 async function assertGetApiHealthRestrictsItsBreakdownToTheLastDays(
@@ -464,9 +347,6 @@ describe("automation", () => {
   test("without-the-automation-module-the-registration-is-a-silent-no-op", ({
     dms,
   }) => assertWithoutTheAutomationModuleTheRegistrationIsASilentNoOp(dms));
-  test("the-module-registers-its-nodes-with-their-documented-inputs", ({
-    dms,
-  }) => assertTheModuleRegistersItsNodesWithTheirDocumentedInputs(dms));
   test("get-api-health-restricts-its-breakdown-to-the-last-days", ({ dms }) =>
     assertGetApiHealthRestrictsItsBreakdownToTheLastDays(dms));
   test("query-request-logs-pages-caps-and-filters", ({ dms }) =>

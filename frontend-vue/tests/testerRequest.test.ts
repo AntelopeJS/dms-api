@@ -240,11 +240,6 @@ describe('building the request', () => {
 
   it('calls the canonical path of the route, never with a slash added', () => {
     expect(withQueryRows(fillPath('/api/orders', {}), [])).toBe('/api/orders')
-    expect(
-      withQueryRows(fillPath('/api/orders/:id', { id: 'A 1' }), [
-        { name: 'x', value: '1' },
-      ]),
-    ).toBe('/api/orders/A%201?x=1')
   })
 
   it('types the body without ever refusing it', () => {

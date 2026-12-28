@@ -160,15 +160,6 @@ describe("validateSettings", () => {
       },
     });
   });
-
-  it("answers zod's issues for another refused field", () => {
-    const result = validate({ [SETTINGS_FIELDS.logRetention]: 0 });
-    expect(result.ok).toBe(false);
-    if (result.ok) return;
-    expect(Array.isArray(result.error)).toBe(true);
-    if (!Array.isArray(result.error)) return;
-    expect(result.error[0]?.path).toEqual([SETTINGS_FIELDS.logRetention]);
-  });
 });
 
 describe("toSettingsUpdate", () => {

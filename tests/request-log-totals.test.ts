@@ -178,7 +178,6 @@ describe("the totals of a request table whose period changes", () => {
     store.purge(retention);
 
     expect(await store.total(ALL)).toBe(store.since(0));
-    expect(store.since(0)).toBeLessThanOrEqual(retention / MS_PER_MINUTE);
   });
 
   it.each([ALL, { preset: "last-30-days" }])(

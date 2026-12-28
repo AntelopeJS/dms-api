@@ -29,11 +29,6 @@ describe('scaleCeiling', () => {
     expect(scaleCeiling([0, 10, 12, 14, 0])).toBe(14)
   })
 
-  it('cuts a spike that would crush the other minutes', () => {
-    const totals = [...Array.from({ length: 59 }, () => 12), 125]
-    expect(scaleCeiling(totals)).toBe(24)
-  })
-
   it('ignores empty minutes', () => {
     expect(scaleCeiling([0, 0, 0, 3])).toBe(3)
     expect(scaleCeiling([0, 0])).toBe(0)

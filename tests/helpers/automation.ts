@@ -1,50 +1,12 @@
 import { z } from "zod";
 import type { Dms } from "./dms";
-import type { Json } from "./json";
 
 export const WITH_NODES = { VERIFY_API_AUTOMATION: "1" };
 export const HEALTH = "api.get-api-health";
-export const LOGS = "api.query-request-logs";
+const LOGS = "api.query-request-logs";
 export const UNHEALTHY = "api.route-unhealthy";
 export const TRIGGER_PATH = "/dms/fixture-api/nodes/trigger";
 export const INTERVAL_WAIT_MS = 12_000;
-
-const propertySchema = z.object({
-  type: z.union([z.string(), z.array(z.string())]).optional(),
-  minimum: z.number().optional(),
-  maximum: z.number().optional(),
-  default: z.unknown().optional(),
-  enum: z.array(z.unknown()).optional(),
-  items: z.object({ enum: z.array(z.unknown()).optional() }).optional(),
-});
-const propertiesSchema = z
-  .object({
-    properties: z
-      .record(z.string(), propertySchema)
-      .transform((record) => new Map(Object.entries(record))),
-  })
-  .transform((schema) => schema.properties);
-const nodeSchema = z.object({
-  id: z.string(),
-  cluster: z.string().nullish(),
-  inputSchema: propertiesSchema.optional(),
-  configSchema: propertiesSchema.optional(),
-  outputSchema: propertiesSchema,
-});
-const listedSchema = z.object({
-  actions: z.array(z.object({ id: z.string() }).passthrough()),
-  triggers: z.array(z.object({ id: z.string() }).passthrough()),
-});
-
-/** The nodes of this module (ids under `api.`) that the playground's provider holds, with their schemas parsed. */
-export function apiNodes(body: Json) {
-  const listed = listedSchema.parse(body);
-  const own = (node: { id: string }) => node.id.startsWith("api.");
-  return {
-    actions: listed.actions.filter(own).map((node) => nodeSchema.parse(node)),
-    triggers: listed.triggers.filter(own).map((node) => nodeSchema.parse(node)),
-  };
-}
 
 export const breakdownSchema = z.object({
   total: z.number(),
@@ -92,7 +54,7 @@ export const attentionSchema = z.object({
 export const verdictSchema = z.object({ verdict: z.string() });
 export const lifetimeSchema = z.object({ statisticsLifetimeDays: z.number() });
 
-export function byName(left: string, right: string): number {
+function byName(left: string, right: string): number {
   return left.localeCompare(right);
 }
 

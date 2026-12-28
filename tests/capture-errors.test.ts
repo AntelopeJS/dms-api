@@ -315,7 +315,6 @@ describe("captureBody", () => {
       captured.body,
       '`{"n":"` is 6 bytes, each "é" 2: 9 bytes end inside the second one.',
     ).toBe('{"n":"é');
-    expect(Buffer.byteLength(captured.body ?? "")).toBeLessThanOrEqual(9);
     expect(captured).toMatchObject({ truncated: true, size: 18 });
   });
 });

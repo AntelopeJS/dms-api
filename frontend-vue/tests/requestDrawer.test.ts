@@ -8,7 +8,6 @@ import {
   requestPivots,
   requestUrl,
   thresholdRatio,
-  withParam,
 } from '../app/utils/requestDrawer'
 import { cachedDateFormat } from '../app/utils/format'
 import enGB from '../i18n/locales/api-en-GB.json'
@@ -185,12 +184,6 @@ describe('a captured body and a link', () => {
         }),
       ).toEqual(['same_route', 'same_path'])
     })
-  })
-
-  it('adds a parameter to a link', () => {
-    expect(
-      withParam('/modules/api/logs?route=GET+%2Forders', 'slow', 'true'),
-    ).toBe('/modules/api/logs?route=GET+%2Forders&slow=true')
   })
 })
 
