@@ -16,8 +16,29 @@ async function tester(ctx, ref) {
   const tab = await ctx.tab("admin");
   await tab.signIn("admin");
   await openPage(tab, `/modules/api/routes?route=${encodeURIComponent(ref)}&tab=tester`);
-  await tab.visible({ role: "button", name: "Send" });
+  await requireTester(ctx, tab);
   return tab;
+}
+
+/**
+ * Ends the journey unless the tab shows a Tester: a page without one holds no History either.
+ *
+ * @param {Ctx} ctx The journey
+ * @param {Tab} tab The tab
+ */
+async function requireTester(ctx, tab) {
+  await ctx.verify("the Tester is open", [tab.visible({ role: "button", name: "Send" })], { critical: true });
+}
+
+/**
+ * The type of body the Tester sends, as its menu shows it.
+ *
+ * @param {Tab} tab The tab
+ * @returns {Promise<string>} The type
+ */
+async function bodyType(tab) {
+  const shown = await tab.locator({ role: "combobox", name: "Body type" }).first().innerText({ timeout: 15_000 });
+  return shown.trim();
 }
 
 /**
@@ -96,7 +117,7 @@ export const journeys = guarded([
       await second.goto(`/modules/api/routes?route=${encodeURIComponent("GET /fx/whoami")}&tab=tester`);
       await ctx.verify("a second tab of the same browser", [second.count({ role: "button", name: /^GET 200 \/fx\/whoami/ }, 25)]);
       await tab.goto(`/modules/api/routes?route=${encodeURIComponent("GET /fx/ok")}&tab=tester`);
-      await tab.visible({ role: "button", name: "Send" });
+      await requireTester(ctx, tab);
       await ctx.verify("another route has its own History", [tab.count({ role: "button", name: /^GET 200 \/fx\/whoami/ }, 0)]);
       const logs = await settled(ctx, "the Tester's calls are stored", "/logs?limit=100", (body) => list(body, "results").filter((row) => text(row, "source") === "tester").length === 28);
       await ctx.verify("the logs", [same("every Send is one stored Tester call", list(logs.body, "results").filter((row) => text(row, "source") === "tester").length, 28)]);
@@ -148,7 +169,7 @@ export const journeys = guarded([
       await ctx.verify("both reach the route", [tab.shows(/"extra": "for-all"/), tab.shows(/"typed": true/)]);
       await tab.reload();
       await tab.click({ role: "tab", name: "Tester" });
-      await tab.visible({ role: "button", name: "Send" });
+      await requireTester(ctx, tab);
       await tab.click({ role: "button", name: "Send" });
       await ctx.verify("after a reload", [tab.shows(/"extra": "for-all"/), tab.shows(/"typed": false/), tab.shows(/"authorization": "absent"/)]);
       const other = await ctx.tab("admin", "other route");
@@ -187,7 +208,7 @@ export const journeys = guarded([
       await ctx.verify("signed out", [same("the browser keeps nothing of the Tester", await stored(), [])]);
       await tab.signIn("admin");
       await openPage(tab, `/modules/api/routes?route=${encodeURIComponent("GET /fx/whoami")}&tab=tester`);
-      await tab.visible({ role: "button", name: "Send" });
+      await requireTester(ctx, tab);
       await ctx.verify("signed in again", [tab.count({ role: "button", name: /^GET 200 \/fx\/whoami/ }, 0), tab.count({ role: "textbox", name: "Name" }, 0)]);
     },
   },
@@ -210,8 +231,8 @@ export const journeys = guarded([
         tab.shows(/Not restored: [^\n]*Authorization, Cookie and X-Api-Key are never captured\./),
         tab.shows(/"password": "\[REDACTED\]"/),
         tab.shows(/\?limit=5/),
-        same("the body is JSON", await tab.value({ role: "combobox", name: "Body type" }).catch(() => "JSON"), "JSON"),
       ]);
+      await ctx.verify("the type of its body", [same("the body is JSON", await bodyType(tab), "JSON")]);
       await tab.click({ role: "tab", name: "Headers" });
       const fields = await tab.page.locator("input").evaluateAll((inputs) => inputs.map((input) => (input instanceof HTMLInputElement ? input.value : "")));
       await ctx.verify("headers", [
@@ -221,7 +242,8 @@ export const journeys = guarded([
       await openPage(tab, "/modules/api/logs");
       await tab.click({ role: "button", name: "Open request", nth: 0 });
       await tab.click({ role: "link", name: "Replay in tester" });
-      await ctx.verify("a body cut at capture", [tab.shows(/Replayed from [0-9a-f-]{8}/), tab.shows(/Text/), tab.shows(/"sku":"B2"/)]);
+      await ctx.verify("a body cut at capture", [tab.shows(/Replayed from [0-9a-f-]{8}/), tab.shows(/"sku":"B2"/)]);
+      await ctx.verify("the type of a cut body", [same("the body is text", await bodyType(tab), "Text")]);
       void small;
       void big;
     },
