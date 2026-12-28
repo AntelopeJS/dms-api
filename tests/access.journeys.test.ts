@@ -66,7 +66,7 @@ const BLOCK_OF = new Map([
   ],
   [
     "GET /logs/routes",
-    "modules.api.explore.routes.explorer.tabs.statistics.recent.requests.table",
+    "modules.api.explore.routes.explorer.tabs.statistics.grid.recent.requests.table",
   ],
   ["GET /logs/tester", "modules.api.explore.routes.explorer.tabs.tester"],
   ["GET /logs/live", "modules.api.monitor.logs.live"],
@@ -81,7 +81,7 @@ const BLOCK_OF = new Map([
   ],
   [
     "GET /logs/routes/missing",
-    "modules.api.explore.routes.explorer.tabs.statistics.recent.requests.table",
+    "modules.api.explore.routes.explorer.tabs.statistics.grid.recent.requests.table",
   ],
   ["GET /routes/list", "modules.api.explore.routes.explorer.tree"],
   ["GET /routes/detail", "modules.api.explore.routes.explorer"],

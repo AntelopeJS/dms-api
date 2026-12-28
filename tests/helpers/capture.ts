@@ -46,6 +46,19 @@ export function answered(path: string, status: number): void {
   new RequestLogCapture().capture(exchange(path, status));
 }
 
+/** The copy of `response` the API hands its monitors: the stream is not on it. */
+function monitorCopy(response: HTTPResult): HTTPResult {
+  const copy = new HTTPResult(
+    response.getStatus(),
+    response.getBody(),
+    response.getContentType(),
+  );
+  for (const [name, value] of Object.entries(response.getHeaders())) {
+    copy.addHeader(name, value);
+  }
+  return copy;
+}
+
 interface Sent {
   headers?: IncomingHttpHeaders;
   body?: Promise<Buffer>;
@@ -56,7 +69,7 @@ interface Sent {
 /**
  * Has the capture time a GET a route handler received, sent with `headers`.
  * The function returned has it log the answer, 200 by default, handing it a
- * copy of the context as the API does. Its body is only read once `body`
+ * copy of the context and of its response as the API does. Its body is only read once `body`
  * settles.
  */
 export function received(
@@ -67,8 +80,10 @@ export function received(
   Object.assign(context.rawRequest.headers, headers);
   const capture = new RequestLogCapture();
   capture.start(context);
-  return (response = context.response) =>
-    capture.capture({ ...context, response });
+  return (response = context.response) => {
+    context.response = response;
+    capture.capture({ ...context, response: monitorCopy(response) });
+  };
 }
 
 /** {@link received}, answered at once. */

@@ -119,6 +119,12 @@ describe('a captured body and a link', () => {
     }
   })
 
+  it('says a response was streamed', () => {
+    expect(bodyOmission('streamed')).toBe('streamed')
+    for (const { api } of [enGB, frFR])
+      expect(api.request.body_omitted).toHaveProperty('streamed')
+  })
+
   it('tells a request id from what a link may hold', () => {
     expect(isRequestId('0359c490-1b2c-4d5e-8f90-123456789abc')).toBe(true)
     expect(isRequestId('<script>/../settings')).toBe(false)
