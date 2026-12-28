@@ -1,4 +1,4 @@
-import type { JsonValue } from './guards'
+import { longInteger } from './format'
 import { parseRouteRef } from './http'
 import { isSecretName } from './secretNames'
 import { fillPath, REDACTED } from './snippets'
@@ -60,10 +60,13 @@ export function maskRecord(
 export function maskJson(text: string): string {
   let masks = 0
   try {
-    const masked: unknown = JSON.parse(text, (key, value: JsonValue) => {
-      if (!isSecretName(key)) return value
-      masks += 1
-      return REDACTED
+    const masked = JSON.parse(text, (key, value, context) => {
+      if (isSecretName(key)) {
+        masks += 1
+        return REDACTED
+      }
+      const digits = longInteger(value, context)
+      return digits === undefined ? value : JSON.rawJSON(digits)
     })
     const indent = text.includes('\n') ? 2 : undefined
     return masks ? JSON.stringify(masked, null, indent) : text
