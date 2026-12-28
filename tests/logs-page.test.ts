@@ -50,6 +50,7 @@ describe("LogsPage", () => {
       "route",
       "since",
       "slow",
+      "statusMax",
       "until",
     ]);
     expect(JSON.stringify(options)).toContain('"periodScope":"api"');

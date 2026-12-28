@@ -132,7 +132,7 @@ export async function routeTopErrors(
           route: ref,
           error: group.message ?? undefined,
           tab: isServer ? "5xx" : "4xx",
-          period: window.preset,
+          period: window,
           from: "routes",
         }),
         status: group.status,

@@ -302,6 +302,7 @@
         "route_unknown": "Unknown route: {value}",
         "route_unknown_hint": "The link names no route (METHOD /path): no request matches it.",
         "path": "Path is {value}",
+        "statusMax": "Status up to {value}",
         "error": "Error contains “{value}”",
         "requestId": "Request ID is {value}",
         "incident": "Incident {since} → {until}",

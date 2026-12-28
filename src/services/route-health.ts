@@ -322,11 +322,15 @@ function needsAttention(
 /**
  * Routes that need a look, worst first: failing (down before degraded, then
  * by how many 5xx), recovered (the latest first), slow (by p95), then those
- * answering many 4xx.
+ * answering many 4xx. The last two come without an incident: one is a run of
+ * 5xx, over by now, and says nothing of why they are listed.
  */
 export function routesNeedingAttention(health: Iterable<RouteHealthState>) {
   return [...health]
     .filter(needsAttention)
+    .map((route) =>
+      route.verdict === "operational" ? { ...route, incident: null } : route,
+    )
     .sort(
       (a, b) =>
         STATE_RANK[a.state] - STATE_RANK[b.state] || impact(b) - impact(a),
