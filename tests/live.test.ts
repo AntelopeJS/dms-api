@@ -1,10 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setConfig } from "@/config";
-import type {
-  RequestLogFilters,
-  RequestLogSample,
-  RequestLogStatusCount,
-} from "@/db/models/request_log.model";
+import type { RequestLogSample } from "@/db/models/request_log.model";
 import { clearAggregateCache } from "@/services/aggregate-cache";
 import {
   barOf,
@@ -15,52 +11,7 @@ import {
 } from "@/services/live";
 import { forgetDayCounts, forgetRecentScan } from "@/services/traffic";
 import { MS_PER_DAY, MS_PER_HOUR, MS_PER_MINUTE } from "@/types";
-
-/**
- * The logs table, in memory: the rows `samples` reads and over which ranges,
- * and the calls `statusCounts` counts the way the database groups them.
- */
-class FakeLogs {
-  ranges: [number, number][] = [];
-  constructor(readonly rows: RequestLogSample[]) {}
-
-  private within(filters: RequestLogFilters): RequestLogSample[] {
-    return this.rows.filter(
-      (row) =>
-        (!filters.since || row.timestamp >= filters.since) &&
-        (!filters.until || row.timestamp < filters.until),
-    );
-  }
-
-  async samples(filters: RequestLogFilters): Promise<RequestLogSample[]> {
-    this.ranges.push([
-      filters.since?.getTime() ?? 0,
-      filters.until?.getTime() ?? 0,
-    ]);
-    return this.within(filters);
-  }
-
-  async statusCounts(
-    filters: RequestLogFilters,
-  ): Promise<RequestLogStatusCount[]> {
-    const groups = new Map<string, RequestLogStatusCount>();
-    for (const row of this.within(filters)) {
-      const minute =
-        Math.floor(row.timestamp.getTime() / MS_PER_MINUTE) * MS_PER_MINUTE;
-      const call = [row.method, row.uri, minute, row.statusCode].join(" ");
-      const group = groups.get(call) ?? {
-        method: row.method,
-        uri: row.uri,
-        minute,
-        statusCode: row.statusCode,
-        requests: 0,
-      };
-      group.requests += 1;
-      groups.set(call, group);
-    }
-    return [...groups.values()];
-  }
-}
+import { barsFromRows, FakeLogs, mixedHistory } from "./helpers/logged-calls";
 
 const NOW = new Date("2026-10-07T15:00:02.000Z");
 
@@ -283,90 +234,6 @@ describe("getLiveTraffic", () => {
   });
 });
 
-/**
- * Calls over the last nine days on two routes, `/a` also logged as `/a/`:
- * every status class, several calls of one route and status in the same
- * minute, calls on the first and the last millisecond of a minute and around
- * local midnight.
- */
-function mixedHistory(): RequestLogSample[] {
-  const statuses = [200, 201, 302, 399, 400, 404, 499, 500, 503];
-  const routes: [string, string][] = [
-    ["GET", "/a"],
-    ["GET", "/a/"],
-    ["POST", "/b"],
-  ];
-  const rows: RequestLogSample[] = [];
-  const add = (at: number) => {
-    const [method, uri] = routes[rows.length % routes.length];
-    rows.push({
-      timestamp: new Date(at),
-      method,
-      uri,
-      statusCode: statuses[rows.length % statuses.length],
-      responseTimeMs: 10,
-    });
-  };
-  const end = NOW.getTime();
-  for (let at = end - 9 * MS_PER_DAY; at < end; at += 47 * MS_PER_MINUTE) {
-    const minute = Math.floor(at / MS_PER_MINUTE) * MS_PER_MINUTE;
-    add(minute);
-    add(minute + 59_999);
-    for (let tie = 0; tie < 3; tie += 1) add(at + 13_500);
-  }
-  for (let day = 1; day <= 8; day += 1) {
-    const midnight = new Date(NOW);
-    midnight.setDate(midnight.getDate() - day);
-    midnight.setHours(0, 0, 0, 0);
-    add(midnight.getTime() - 1);
-    add(midnight.getTime());
-  }
-  return rows;
-}
-
-/**
- * The bars as read from every row: a call counts in the bar of its minute
- * when that minute starts at or after the minute of `from` and before `to`,
- * and a call of today when it falls inside the range.
- */
-function barsFromRows(
-  rows: RequestLogSample[],
-  traffic: Awaited<ReturnType<typeof getLiveTraffic>>,
-  keys: Set<string> | null,
-) {
-  const from = new Date(traffic.from).getTime();
-  const to = new Date(traffic.to).getTime();
-  const today = new Date(NOW).setHours(0, 0, 0, 0);
-  const counted = rows.filter((row) => {
-    const at = row.timestamp.getTime();
-    const minute = Math.floor(at / MS_PER_MINUTE) * MS_PER_MINUTE;
-    const key = `${row.method}:${row.uri.replace(/\/+$/, "")}`;
-    return (
-      (!keys || keys.has(key)) &&
-      minute >= Math.floor(from / MS_PER_MINUTE) * MS_PER_MINUTE &&
-      minute < to &&
-      (at < today || (at >= Math.max(from, today) && at < to))
-    );
-  });
-  return traffic.buckets.map(({ start }) => {
-    const inBar = counted.filter((row) => {
-      const at = row.timestamp.getTime();
-      const minute = Math.floor(at / MS_PER_MINUTE) * MS_PER_MINUTE;
-      return minute >= start && minute < start + traffic.bucketMs;
-    });
-    const serverErrors = inBar.filter((row) => row.statusCode >= 500).length;
-    const clientErrors = inBar.filter(
-      (row) => row.statusCode >= 400 && row.statusCode < 500,
-    ).length;
-    return {
-      start,
-      success: inBar.length - clientErrors - serverErrors,
-      clientErrors,
-      serverErrors,
-    };
-  });
-}
-
 describe("a window longer than a day", () => {
   it("counts its past days in the database, reading none of their rows", async () => {
     const logs = new FakeLogs(history(40));
@@ -398,7 +265,7 @@ describe("a window longer than a day", () => {
       null,
     ],
   ])("draws %s as every row counted one by one", async (_, query, scope) => {
-    const rows = mixedHistory();
+    const rows = mixedHistory(NOW, 9);
     const keys = scope ? new Set(scope) : null;
     const traffic = await getLiveTraffic(new FakeLogs(rows), keys, query, NOW);
     const bars = barsFromRows(rows, traffic, keys);

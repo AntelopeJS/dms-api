@@ -100,12 +100,18 @@ export interface RequestLogSample {
   errorMessage?: string;
 }
 
-/** The calls of one route in one minute answered with one status code. */
+/**
+ * The slices of time calls are counted in: minutes, or hours that start at
+ * `origin` and every hour before and after it.
+ */
+export type CountSlices = { every: "minute" } | { every: "hour"; origin: Date };
+
+/** The calls of one route in one slice of time answered with one status code. */
 export interface RequestLogStatusCount {
   /** Method of the route the request reached (`routeMethod ?? method`). */
   method: string;
   uri: string;
-  /** Start of the minute, in milliseconds since the UNIX epoch. */
+  /** Start of the slice, a minute by default, in milliseconds since the UNIX epoch. */
   minute: number;
   statusCode: number;
   requests: number;
@@ -380,12 +386,13 @@ export class RequestLogModel {
   }
 
   /**
-   * The rows matching `filters`, counted by the store per route, minute and
-   * status code: what a count over days reads instead of every row. The
+   * The rows matching `filters`, counted by the store per route, slice of time
+   * and status code: what a count over days reads instead of every row. The
    * Tester's requests are left out, as in `samples`.
    */
   async statusCounts(
     filters: RequestLogFilters,
+    slices: CountSlices = { every: "minute" },
   ): Promise<RequestLogStatusCount[]> {
     const groups = await this.events.aggregate({
       ...matchOf({ ...filters, apiTrafficOnly: true }),
@@ -393,7 +400,7 @@ export class RequestLogModel {
         routeMethod: "routeMethod",
         method: "method",
         uri: "uri",
-        minute: { every: "minute" },
+        minute: slices,
         statusCode: "statusCode",
       },
       measures: { requests: "count" },

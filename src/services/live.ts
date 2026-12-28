@@ -2,10 +2,10 @@ import { MS_PER_DAY, MS_PER_HOUR, MS_PER_MINUTE } from "@/types";
 import { getMaxLogDays } from "./period";
 import { aggregateMemo } from "./aggregate-cache";
 import {
+  barCounts,
   type CountSource,
   emptyBucket,
   loggedMinutes,
-  minuteCounts,
   RECENT_SPAN_MS,
   type SampleSource,
   type ScopeKeys,
@@ -208,15 +208,15 @@ async function drawBars(
   );
   const range = { from: new Date(drawn.from), to: new Date(drawn.to) };
   const isRecent = drawn.to - drawn.from <= RECENT_SPAN_MS;
-  const minutes = await (isRecent
+  const counts = await (isRecent
     ? loggedMinutes(model, range, keys)
-    : minuteCounts(model, range, keys));
-  for (const minute of minutes) {
-    const bar = bars[Math.floor((minute.minute - start) / bucketMs)];
+    : barCounts(model, range, keys, { start, bucketMs }));
+  for (const count of counts) {
+    const bar = bars[Math.floor((count.minute - start) / bucketMs)];
     if (!bar) continue;
-    bar.requests += minute.requests;
-    bar.clientErrors += minute.clientErrors;
-    bar.serverErrors += minute.serverErrors;
+    bar.requests += count.requests;
+    bar.clientErrors += count.clientErrors;
+    bar.serverErrors += count.serverErrors;
   }
   return bars;
 }
