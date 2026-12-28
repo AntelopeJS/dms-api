@@ -415,6 +415,7 @@
         "malformed": "Non stocké : le JSON était invalide, ses secrets ne pouvaient pas être masqués sans risque.",
         "empty": "Le corps était vide.",
         "not_read": "Non stocké : la requête a reçu sa réponse avant qu'un handler lise son corps (route inconnue, refus d'un guard).",
+        "streamed": "Non stocké : la réponse a été envoyée en flux.",
         "pseudonymised": "Effacé : la requête mentionnait un membre supprimé."
       },
       "body_settings": "Capture des corps dans Réglages API",

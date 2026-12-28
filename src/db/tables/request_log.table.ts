@@ -34,6 +34,7 @@ export type RequestLogError = {
  *  - `empty`: there was no body;
  *  - `not-read`: a body was sent, but the request was answered before any
  *    handler read it (unknown route, rejected by a guard);
+ *  - `streamed`: the response was written as a stream, which is not read;
  *  - `pseudonymised`: it mentioned a member who was deleted, and was erased.
  */
 export type RequestLogBodyOmission =
@@ -43,6 +44,7 @@ export type RequestLogBodyOmission =
   | "malformed"
   | "empty"
   | "not-read"
+  | "streamed"
   | "pseudonymised";
 
 /**

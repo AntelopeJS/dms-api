@@ -67,6 +67,11 @@ export {
 interface CaptureContext extends RequestContext {
   __dmsApiCaptureStart?: bigint;
   __dmsApiErasureMark?: ErasureMark;
+  /**
+   * The context the handlers share. A monitor gets a copy, whose response is
+   * a copy too and never says that it was a stream.
+   */
+  __dmsApiHandled?: RequestContext;
 }
 
 /**
@@ -94,6 +99,7 @@ export class RequestLogCapture extends Controller("/") {
   start(@Context() context: CaptureContext) {
     context.__dmsApiCaptureStart = process.hrtime.bigint();
     context.__dmsApiErasureMark = markErasures();
+    context.__dmsApiHandled = context;
   }
 
   @Monitor("any", "/", HandlerPriority.LOWEST)
@@ -209,7 +215,8 @@ async function captureRequest(
 
 /**
  * The response's headers as it will send them: the ones set on it, plus the
- * content type and length the server adds when writing it.
+ * content type and length the server adds when writing it (no length for a
+ * stream, which has no `body` to measure).
  */
 function sentHeaders(
   response: HTTPResult,
@@ -228,15 +235,16 @@ function sentHeaders(
 }
 
 function captureResponse(
-  response: HTTPResult,
+  { response, __dmsApiHandled: handled }: CaptureContext,
   config: DmsApiConfig,
   droppedHeaders: string[],
 ): BodyCapture {
+  const streamed = handled?.response.isStream() === true;
   const body = extractBody(response);
   const headers = sentHeaders(
     response,
     extractContentType(response),
-    body.kind === "text" ? body.raw : undefined,
+    body.kind === "text" && !streamed ? body.raw : undefined,
   );
   return {
     headers: pickHeaders(
@@ -244,11 +252,13 @@ function captureResponse(
       config.requestLogCaptureHeaders,
       droppedHeaders,
     ),
-    body: captureBody(
-      body,
-      headers["content-type"],
-      config.requestLogMaxBodySize,
-    ),
+    body: streamed
+      ? omittedBody("streamed")
+      : captureBody(
+          body,
+          headers["content-type"],
+          config.requestLogMaxBodySize,
+        ),
   };
 }
 
@@ -455,7 +465,7 @@ async function persistLog(context: CaptureContext): Promise<void> {
     captureRequest(context, config, droppedHeaders),
     getClientIp(context),
   ]);
-  const response = captureResponse(context.response, config, droppedHeaders);
+  const response = captureResponse(context, config, droppedHeaders);
   const log = withoutMembersErasedSince(
     context.__dmsApiErasureMark,
     assembleLogRecord({

@@ -137,6 +137,7 @@ const BODY_OMISSIONS = [
   'malformed',
   'empty',
   'not-read',
+  'streamed',
   'pseudonymised',
 ] as const
 export type BodyOmission = (typeof BODY_OMISSIONS)[number]

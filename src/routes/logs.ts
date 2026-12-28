@@ -75,6 +75,7 @@ const overviewTable = OverviewPage.dashboard.targetChild(
 const routesTable = RoutesPage.explorer.targetChild(
   "tabs",
   "statistics",
+  "grid",
   "recent",
   "requests",
   "table",
