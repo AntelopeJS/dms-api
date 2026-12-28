@@ -16,6 +16,7 @@ import { parseExactJson } from "./exact-json";
 import type { RouteInspection } from "./introspection";
 import { pathParamNames } from "./request-log/path-params";
 import { exactQuantile } from "./statistics-utils";
+import { scanRoute } from "./traffic-samples";
 
 /** A field seen in the logged bodies of a route. */
 interface InferredField {
@@ -284,16 +285,16 @@ export async function loadContractTraffic(
   now: Date = new Date(),
 ): Promise<ContractTraffic> {
   const since = new Date(now.getTime() - CONTRACT_WINDOW_DAYS * MS_PER_DAY);
-  const filters = {
-    routeMethod: method,
+  const route = { routeMethod: method, uri: normalizeRoutePath(path) };
+  const page = {
+    ...route,
     since,
     until: now,
-    uri: normalizeRoutePath(path),
     apiTrafficOnly: true,
+    limit: CONTRACT_SAMPLE,
   };
-  const page = { ...filters, limit: CONTRACT_SAMPLE };
   const [samples, successful, latest] = await Promise.all([
-    model.samples(filters),
+    scanRoute(model, { from: since, to: now }, route),
     model.query({ ...page, statusClass: "success" }, SUCCESSFUL_FIELDS),
     model.query(page, LATEST_FIELDS),
   ]);

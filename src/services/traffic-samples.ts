@@ -1,3 +1,4 @@
+import { getConfig } from "@/config";
 import type { RequestLogModel } from "@/db";
 import type {
   RequestLogFilters,
@@ -154,14 +155,15 @@ interface RollingScan {
  * rolling range when it holds its start: its clock moves every few seconds
  * and a page in live mode asks again as often, so rather than reading the
  * whole range again, the previous one is kept, its start trimmed, and only
- * its last {@link LATE_LOG_MS}, where late rows may have appeared since, and
- * what came after are read.
+ * its last `lateMs`, where late rows may have appeared since, and what came
+ * after are read.
  */
 async function extendScan(
   previous: RollingScan | undefined,
   model: SampleSource,
   range: TimeRange,
   filters: RequestLogFilters = {},
+  lateMs = LATE_LOG_MS,
 ): Promise<SampleChunk[]> {
   const from = range.from.getTime();
   if (
@@ -169,11 +171,11 @@ async function extendScan(
     previous.model !== model ||
     previous.from > from ||
     previous.to > range.to.getTime() ||
-    previous.to - LATE_LOG_MS <= from
+    previous.to - lateMs <= from
   ) {
     return scanSamples(model, range, filters);
   }
-  const tail = previous.to - LATE_LOG_MS;
+  const tail = previous.to - lateMs;
   const fresh = await scanSamples(
     model,
     { from: new Date(tail), to: range.to },
@@ -182,14 +184,19 @@ async function extendScan(
   return joinAtSharedHour(chunksBetween(previous.chunks, from, tail), fresh);
 }
 
-/** Keeps `scan` under `key` unless a later one of the same range is there. */
+/**
+ * Keeps `scan` under `key`, as the last one kept, unless a later one of the
+ * same range is there.
+ */
 function keepScan(
   scans: Map<string, RollingScan>,
   key: string,
   scan: RollingScan,
 ): void {
   const kept = scans.get(key);
-  if (!kept || kept.to <= scan.to) scans.set(key, scan);
+  if (kept && kept.to > scan.to) return;
+  scans.delete(key);
+  scans.set(key, scan);
 }
 
 /** The rolling ranges last scanned: the last two days, and the errors' windows. */
@@ -212,6 +219,69 @@ async function scanRolling(
   return chunks;
 }
 
+/**
+ * How late a request of a route may be stored and still be counted by the next
+ * scan of it. After an outage of the database, it comes once the appends before
+ * it and its own first try have timed out.
+ */
+const ROUTE_LATE_MS = 5 * MS_PER_MINUTE;
+
+/** Bound on the requests kept for all the routes, under 300 bytes each. */
+const MAX_ROUTE_SAMPLES = 200_000;
+
+/** How long a route nobody reads is kept: past the slowest live refresh, a minute. */
+const ROUTE_IDLE_MS = 2 * MS_PER_MINUTE;
+
+/** The routes last scanned, the last one read at the end. */
+let routeScans = new Map<string, RollingScan>();
+
+function keepRouteScan(
+  scans: Map<string, RollingScan>,
+  key: string,
+  scan: RollingScan,
+): void {
+  keepScan(scans, key, scan);
+  let kept = 0;
+  for (const [each, { chunks }] of [...scans].reverse()) {
+    const size = chunks.reduce((total, chunk) => total + chunk.length, 0);
+    if (kept + size > MAX_ROUTE_SAMPLES) scans.delete(each);
+    else kept += size;
+  }
+  const { to } = scan;
+  setTimeout(() => {
+    if (routeScans.get(key)?.to === to) routeScans.delete(key);
+  }, ROUTE_IDLE_MS).unref();
+}
+
+/**
+ * The API requests of one route in `range`, which ends now, oldest first. A
+ * page left open on a route asks again every few seconds, so its last scan is
+ * extended, and kept until nobody has read the route for
+ * {@link ROUTE_IDLE_MS}. A log retention shorter than the range removes
+ * requests from inside it: the whole range is then read every time.
+ */
+export async function scanRoute(
+  model: SampleSource,
+  range: TimeRange,
+  route: { routeMethod: string; uri: string },
+): Promise<RequestLogSample[]> {
+  const scans = routeScans;
+  const key = scopeRouteKey(route.routeMethod, route.uri);
+  const from = range.from.getTime();
+  const to = range.to.getTime();
+  const isKept = getConfig().requestLogRetention >= to - from;
+  if (!isKept) scans.delete(key);
+  const chunks = await extendScan(
+    scans.get(key),
+    model,
+    range,
+    route,
+    ROUTE_LATE_MS,
+  );
+  if (isKept) keepRouteScan(scans, key, { model, from, to, chunks });
+  return chunks.flat();
+}
+
 function isDayBefore(range: TimeRange, recent: TimeRange): boolean {
   const from = range.from.getTime();
   const to = range.to.getTime();
@@ -228,6 +298,7 @@ function isDayBefore(range: TimeRange, recent: TimeRange): boolean {
  */
 export function forgetRecentScan(): void {
   rollingScans = new Map();
+  routeScans = new Map();
 }
 
 /**

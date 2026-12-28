@@ -377,6 +377,45 @@ it("names a deleted member in no example of a route opened just before the erasu
   unregisterRoutes();
 });
 
+it("names a deleted member in no message of a route read while the erasure ran, then refreshed", async () => {
+  vi.spyOn(RouteModel.prototype, "getByRoute").mockResolvedValue(undefined);
+  registerRoutes(routeHandler("post", "/api/members/:id"));
+  serveEvents([]);
+  await requestLogs.append(failed(30));
+  const { promise: slowness, resolve: endReads } =
+    Promise.withResolvers<void>();
+  const samples = requestLogs.samples.bind(requestLogs);
+  const slowReads = vi
+    .spyOn(requestLogs, "samples")
+    .mockImplementation(async (filters) => {
+      const rows = await samples(filters);
+      await slowness;
+      return rows;
+    });
+  const models = {
+    logs: requestLogs,
+    stats: routeStatistics,
+    routes: GetModel(RouteModel),
+  };
+  const messages = async () => {
+    const detail = await getRouteDetail(models, "POST /api/members/:id");
+    return JSON.stringify(detail?.contract.statuses);
+  };
+  const underway = messages();
+  await vi.advanceTimersByTimeAsync(1_000);
+
+  await onUserDeleted(MEMBER);
+  endReads();
+  expect(await underway).toContain(MEMBER.userId);
+
+  for (let refresh = 0; refresh < 4; refresh += 1) {
+    expect(await messages()).not.toContain(MEMBER.userId);
+    await vi.advanceTimersByTimeAsync(20_000);
+  }
+  slowReads.mockRestore();
+  unregisterRoutes();
+});
+
 /** Loses every message between instances. */
 function loseMessages(): void {
   ImplementInterface(

@@ -14,6 +14,7 @@ import { isPageLayoutPath } from "./request-log/capture";
 import { pathParamNames } from "./request-log/path-params";
 import {
   contractOf,
+  type ContractTraffic,
   type DocumentedParameter,
   documentParameters,
   loadContractTraffic,
@@ -349,13 +350,18 @@ export interface RouteDetail {
   apiOrigin: string | null;
 }
 
+/** A route's contract, with the successful calls its examples come from. */
+interface RecentContract {
+  contract: ObservedContract;
+  successful: ContractTraffic["successful"];
+}
+
 /**
- * The traffic contracts of the routes opened lately. Every block around the
- * selected route reads its detail, and reading a busy route's week of logs
- * is what costs.
+ * The contracts of the routes opened lately. Every block around the selected
+ * route reads its detail, and reading a busy route's week of logs is what
+ * costs. The week itself is not held here: see `scanRoute`.
  */
-const contracts =
-  aggregateMemo<Awaited<ReturnType<typeof loadContractTraffic>>>(16);
+const contracts = aggregateMemo<RecentContract>(16);
 
 /** The route a `METHOD /path` reference names, with its contract. */
 export async function getRouteDetail(
@@ -368,13 +374,18 @@ export async function getRouteDetail(
   if (!inspection) return undefined;
   const method = inspection.method.toUpperCase();
   const path = normalizeRoutePath(inspection.location);
-  const [stored, observed] = await Promise.all([
+  const [stored, { contract, successful }] = await Promise.all([
     models.routes.getByRoute(method, inspection.location),
-    contracts.cached(`${method} ${path}`, () =>
-      loadContractTraffic(models.logs, method, inspection.location, now),
-    ),
+    contracts.cached(`${method} ${path}`, async () => {
+      const traffic = await loadContractTraffic(
+        models.logs,
+        method,
+        inspection.location,
+        now,
+      );
+      return { contract: contractOf(traffic), successful: traffic.successful };
+    }),
   ]);
-  const contract = contractOf(observed);
   const auth = authOf(inspection, contract.statuses);
   return {
     ref: routeRef(method, path),
@@ -391,7 +402,7 @@ export async function getRouteDetail(
     pathParams: pathParamNames(inspection.location),
     parameters: documentParameters(
       inspection,
-      observed.successful,
+      successful,
       contract.queryParams,
     ),
     pipeline: pipelineOf(inspection),
