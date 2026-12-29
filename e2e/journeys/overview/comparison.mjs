@@ -1,6 +1,6 @@
 import { seedLogs } from "../../seed.mjs";
-import { check, isText, list, mon, num, pick, same, saveSettings, settled, text, traffic, openPage } from "../../api.mjs";
-import { named } from "./shared.mjs";
+import { adminTab, check, isText, list, mon, num, pick, same, saveSettings, settled, text, traffic, openPage } from "../../api.mjs";
+import { named } from "../routes/shared.mjs";
 
 /** @typedef {import("../../api.mjs").Ctx} Ctx */
 
@@ -53,8 +53,7 @@ export const comparison = [
         same("the 20 calls with one client error read 5%", num(list(itemsRoute, "meta")[0], "params", "rate", "value"), 0.05),
         same("the last hour holds the 83 calls, the last 24 hours the 20 seeded ones too", [num(hour.body, "value"), num(day.body, "value")], [83, 103]),
       ]);
-      const tab = await ctx.tab("admin");
-      await tab.signIn("admin");
+      const tab = await adminTab(ctx);
       await openPage(tab, "/modules/api/overview?api.period=last-hour");
       await ctx.verify("the last hour", [
         tab.shows(/Needs attention\s+2/i),
@@ -90,8 +89,7 @@ export const comparison = [
         same("kept 30 days: the 30D period has none", kept30[0], false),
         same("kept 30 days: the 7D period still has one", week30[0], true),
       ]);
-      const tab = await ctx.tab("admin");
-      await tab.signIn("admin");
+      const tab = await adminTab(ctx);
       await openPage(tab, `/modules/api/routes?${named("GET /fx/ok")}&api.period=last-30-days&api.compare=previous-period`);
       await ctx.verify("Routes at 30 days", [tab.shows(/REQUESTS\s+3\s+No previous period/)]);
       await openPage(tab, `/modules/api/routes?${named("GET /fx/ok")}&api.period=last-7-days&api.compare=previous-period`);
@@ -118,8 +116,7 @@ export const comparison = [
         check("it has held for about 3 minutes", (num(health.body, "durationMs") ?? 0) > 150_000 && (num(health.body, "durationMs") ?? 0) < 240_000, num(health.body, "durationMs")),
         check("the incident started about 3 minutes ago", Math.abs(checked - started - 180_000) < 60_000, [text(health.body, "incidentStart"), text(health.body, "checkedAt")]),
       ]);
-      const tab = await ctx.tab("admin");
-      await tab.signIn("admin");
+      const tab = await adminTab(ctx);
       await openPage(tab, "/modules/api/overview");
       await ctx.verify("the hero", [
         tab.shows(/API health · live\s+Down/i),
@@ -152,8 +149,7 @@ export const comparison = [
       await seedLogs(ctx, "2 slow calls now", { minutesAgo: 20, count: 2, uri: "/fx/slow", responseTimeMs: 100 });
       await seedLogs(ctx, "2 client errors now", { minutesAgo: 20, count: 2, uri: "/fx/missing", statusCode: 404, message: "seeded", responseTimeMs: 5 });
       await settled(ctx, "traffic", "/overview/traffic?preset=last-24h&comparison=previous-period", (body) => num(body, "value") === 14);
-      const tab = await ctx.tab("admin");
-      await tab.signIn("admin");
+      const tab = await adminTab(ctx);
       await openPage(tab, "/modules/api/overview");
       await ctx.verify("Traffic and Error share", [
         tab.shows(/TRAFFIC & ERRORS\s+14\s+\+16\.7%\s+vs 12/i),
@@ -183,8 +179,7 @@ export const comparison = [
       await ctx.verify("the ranking", [
         same("by average latency", list(slowest.body, "items").map((item) => text(item, "id")), ["GET /fx/slow", "GET /fx/ok"]),
       ]);
-      const tab = await ctx.tab("admin");
-      await tab.signIn("admin");
+      const tab = await adminTab(ctx);
       await openPage(tab, "/modules/api/overview");
       await ctx.verify("the page", [
         tab.shows(/GET \/fx\/slow\s+p95 \d+ ms · max 100 ms · 4 calls[\s\S]*GET \/fx\/ok\s+p95 \d+ ms · max 900 ms · 10 calls/),

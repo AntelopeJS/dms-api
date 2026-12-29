@@ -5,7 +5,6 @@ import {
   routeSnippetRequest,
   toCurl,
   toFetch,
-  withQuery,
 } from '../app/utils/snippets'
 import { copyText } from '../app/utils/clipboard'
 import { closestMatch } from '../app/utils/search'
@@ -466,9 +465,6 @@ describe('snippets of a route and a text', () => {
     )
     expect(fillPath('/files/:name.pdf', { name: 'may/june' })).toBe(
       '/files/may%2Fjune.pdf',
-    )
-    expect(withQuery('/api/orders', { page: '2', empty: '' })).toBe(
-      '/api/orders?page=2',
     )
   })
 })

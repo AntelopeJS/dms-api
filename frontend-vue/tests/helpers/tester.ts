@@ -42,8 +42,8 @@ export function routeDetail(method: string, path: string) {
   }
 }
 
-function memoryStorage() {
-  const store = new Map<string, string>()
+/** An in-memory `Storage` stub backed by `store`. */
+export function memoryStorage(store = new Map<string, string>()) {
   return {
     getItem: (key: string) => store.get(key) ?? null,
     setItem: (key: string, value: string) => store.set(key, value),
@@ -88,6 +88,7 @@ export function testerBench() {
   const answers: Array<(response: Response) => void> = []
   const askToken = vi.fn(async () => sourceToken())
   const presentError = vi.fn()
+  const toastAdd = vi.fn()
   const apps: App[] = []
 
   vi.stubGlobal('window', {
@@ -111,7 +112,7 @@ export function testerBench() {
   vi.stubGlobal('useI18n', () => ({ t: (key: string) => key }))
   vi.stubGlobal('useRegionalFormat', () => ({ formatLocale: ref('en') }))
   vi.stubGlobal('useDateFormat', () => ref(null))
-  vi.stubGlobal('useToast', () => ({ add: vi.fn() }))
+  vi.stubGlobal('useToast', () => ({ add: toastAdd }))
   vi.stubGlobal('useConfirm', () => ({ confirm: async () => true }))
   vi.stubGlobal('useDmsUserSession', () => ({ loggedIn: ref(true) }))
   vi.stubGlobal('useDmsRoute', () => ({ query: {} }))
@@ -160,6 +161,7 @@ export function testerBench() {
     sent,
     askToken,
     presentError,
+    toastAdd,
     mount,
     answer,
     unmountAll: () => apps.splice(0).forEach((app) => app.unmount()),

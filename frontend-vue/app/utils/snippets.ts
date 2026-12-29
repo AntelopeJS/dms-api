@@ -573,11 +573,3 @@ export function fillPath(path: string, params: Record<string, string>): string {
     })
     .join('')
 }
-
-/** `path` with the query parameters that hold a value. */
-export function withQuery(path: string, query: Record<string, string>): string {
-  const search = new URLSearchParams(
-    Object.entries(query).filter(([key, value]) => key && value !== ''),
-  ).toString()
-  return search ? `${path}?${search}` : path
-}

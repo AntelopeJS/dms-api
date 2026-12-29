@@ -1,6 +1,6 @@
 import { guarded } from "../guard.mjs";
 import { forwarding } from "./tester/forwarding.mjs";
-import { saveSettings, check, list, mon, num, pick, raw, same, settled, text, openPage } from "../api.mjs";
+import { adminTab, saveSettings, check, list, mon, num, pick, raw, same, settled, text, openPage } from "../api.mjs";
 
 /** @typedef {import("../api.mjs").Ctx} Ctx */
 /** @typedef {import("../api.mjs").Tab} Tab */
@@ -13,8 +13,7 @@ import { saveSettings, check, list, mon, num, pick, raw, same, settled, text, op
  * @returns {Promise<import("../api.mjs").Tab>} The tab
  */
 async function tester(ctx, ref) {
-  const tab = await ctx.tab("admin");
-  await tab.signIn("admin");
+  const tab = await adminTab(ctx);
   await openPage(tab, `/modules/api/routes?route=${encodeURIComponent(ref)}&tab=tester`);
   await requireTester(ctx, tab);
   return tab;
@@ -218,11 +217,10 @@ export const journeys = guarded([
     entryPoint: "/modules/api/logs?record=<id> then Replay in tester",
     async run(/** @type {Ctx} */ ctx) {
       await saveSettings(ctx, "cap at 1 KB", { requestLogMaxBodyKb: 1 });
-      const small = await raw(ctx, "a call with credentials", { method: "POST", path: "/fx/orders/shop1/lines?limit=5", headers: { "content-type": "application/json", authorization: "Bearer replay-secret", "x-tenant": "t1" }, body: JSON.stringify({ sku: "A1", quantity: 2, password: "hunter2" }) });
-      const big = await raw(ctx, "a call above the cap", { method: "POST", path: "/fx/orders/shop2/lines", headers: { "content-type": "application/json" }, body: JSON.stringify({ sku: "B2", quantity: 1, pad: "x".repeat(2000) }) });
+      await raw(ctx, "a call with credentials", { method: "POST", path: "/fx/orders/shop1/lines?limit=5", headers: { "content-type": "application/json", authorization: "Bearer replay-secret", "x-tenant": "t1" }, body: JSON.stringify({ sku: "A1", quantity: 2, password: "hunter2" }) });
+      await raw(ctx, "a call above the cap", { method: "POST", path: "/fx/orders/shop2/lines", headers: { "content-type": "application/json" }, body: JSON.stringify({ sku: "B2", quantity: 1, pad: "x".repeat(2000) }) });
       await settled(ctx, "both stored", "/logs?limit=10", (body) => list(body, "results").length === 2);
-      const tab = await ctx.tab("admin");
-      await tab.signIn("admin");
+      const tab = await adminTab(ctx);
       await openPage(tab, "/modules/api/logs");
       await tab.click({ role: "button", name: "Open request", nth: 1 });
       await tab.click({ role: "link", name: "Replay in tester" });
@@ -244,8 +242,6 @@ export const journeys = guarded([
       await tab.click({ role: "link", name: "Replay in tester" });
       await ctx.verify("a body cut at capture", [tab.shows(/Replayed from [0-9a-f-]{8}/), tab.shows(/"sku":"B2"/)]);
       await ctx.verify("the type of a cut body", [same("the body is text", await bodyType(tab), "Text")]);
-      void small;
-      void big;
     },
   },
   ...forwarding,

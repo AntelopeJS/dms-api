@@ -1,4 +1,4 @@
-import { isOn, list, mon, pick, same, saveSettings, settled, text, traffic, openPage } from "../../api.mjs";
+import { adminTab, isOn, list, mon, pick, same, saveSettings, settled, text, traffic, openPage } from "../../api.mjs";
 import { seedLogs } from "../../seed.mjs";
 
 /** @typedef {import("../../api.mjs").Ctx} Ctx */
@@ -22,8 +22,7 @@ export const filtersAndLabels = [
         same("descending", order(descending), ["/fx/boom", "/fx/missing", "/fx/blob", "/fx/ok"]),
         same("the slow flag follows the 1 s default", list(ascending.body, "results").map((row) => pick(row, "slow")), [false, false, false, true]),
       ]);
-      const tab = await ctx.tab("admin");
-      await tab.signIn("admin");
+      const tab = await adminTab(ctx);
       await openPage(tab, "/modules/api/logs");
       await ctx.verify("the table", [
         tab.shows(/\b0 ms\s+GET\s+\/fx\/ok/),
@@ -38,8 +37,7 @@ export const filtersAndLabels = [
     title: "the Slow filter and the Overview's slow line name the threshold: 1 s by default, 1.05 s, 2 s, 950 ms, 50 ms and 600 s as it is set",
     entryPoint: "/modules/api/logs and /modules/api/overview",
     async run(/** @type {Ctx} */ ctx) {
-      const tab = await ctx.tab("admin");
-      await tab.signIn("admin");
+      const tab = await adminTab(ctx);
       await openPage(tab, "/modules/api/logs");
       await ctx.verify("the default", [tab.visible({ role: "button", name: "Slow (≥ 1 s)" })]);
       /** @type {[number, string][]} */
@@ -62,8 +60,7 @@ export const filtersAndLabels = [
     entryPoint: "/modules/api/logs?api.period=all",
     async run(/** @type {Ctx} */ ctx) {
       await seedLogs(ctx, "1234 requests", { minutesAgo: 30, count: 1234, uri: "/fx/ok" });
-      const tab = await ctx.tab("admin");
-      await tab.signIn("admin");
+      const tab = await adminTab(ctx);
       await openPage(tab, "/modules/api/logs?api.period=all");
       await ctx.verify("All time", [
         tab.visible({ role: "button", name: "All 1,234" }),

@@ -8,7 +8,7 @@ import {
 import { fillPath } from '../../../utils/snippets'
 import {
   authModeOf,
-  contentTypeFor,
+  CONTENT_TYPES,
   mergeHeaders,
   revealBidi,
   serializeBody,
@@ -61,7 +61,7 @@ export function useTesterOutgoing(
   )
   const impliedHeaders = computed(() => {
     const implied: Record<string, string> = {}
-    const type = contentTypeFor(bodyMode.value)
+    const type = CONTENT_TYPES[bodyMode.value]
     if (sentBody.value !== undefined && type) implied['content-type'] = type
     return implied
   })
@@ -105,7 +105,6 @@ export function useTesterOutgoing(
     displayQuery,
     missingPathParams,
     sentBody,
-    impliedHeaders,
     effectiveHeaders,
     shownImpliedHeaders,
     auth,

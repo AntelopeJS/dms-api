@@ -1,5 +1,5 @@
 import { guarded } from "../guard.mjs";
-import { mon, num, same, settled, openPage } from "../api.mjs";
+import { adminTab, mon, num, same, settled, openPage } from "../api.mjs";
 import { seedLogs } from "../seed.mjs";
 
 /** @typedef {import("../api.mjs").Ctx} Ctx */
@@ -11,8 +11,7 @@ export const journeys = guarded([
     entryPoint: "/modules/api/settings",
     async run(/** @type {Ctx} */ ctx) {
       await seedLogs(ctx, "19.5 days old", { daysAgo: 19.5, count: 3 });
-      const tab = await ctx.tab("admin");
-      await tab.signIn("admin");
+      const tab = await adminTab(ctx);
       await openPage(tab, "/modules/api/settings");
       await tab.fill({ role: "spinbutton", name: "Request logs (days)" }, "7");
       await tab.press("Tab");

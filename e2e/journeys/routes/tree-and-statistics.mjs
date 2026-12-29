@@ -1,4 +1,4 @@
-import { FIXTURE_ROUTES, check, list, mon, num, pick, same, saveSettings, settled, text, traffic, openPage } from "../../api.mjs";
+import { FIXTURE_ROUTES, adminTab, check, list, mon, num, pick, same, saveSettings, settled, text, traffic, openPage } from "../../api.mjs";
 import { named, detail } from "./shared.mjs";
 
 /** @typedef {import("../../api.mjs").Ctx} Ctx */
@@ -23,8 +23,7 @@ export const treeAndStatistics = [
         same("the window health reads", num(listed.body, "healthWindowMinutes"), 1440),
         same("the folders: the first static segments up to a parameter, at most two", ["GET /fx/ok", "GET /fx/items/:id", "POST /fx/orders/:shop/lines", "GET /fx/guarded/secret", "POST /fixture-api/member"].map((ref) => text(byRef(ref), "folder")), ["/fx/ok", "/fx/items", "/fx/orders", "/fx/guarded", "/fixture-api/member"]),
       ]);
-      const tab = await ctx.tab("admin");
-      await tab.signIn("admin");
+      const tab = await adminTab(ctx);
       await openPage(tab, "/modules/api/routes");
       const posts = rows.filter((row) => text(row, "method") === "POST").length;
       await tab.click({ role: "button", name: new RegExp(`^[A-Z]+ /\\S+ ${FIXTURE_ROUTES}$`) });
@@ -70,8 +69,7 @@ export const treeAndStatistics = [
         same("the first-seen date is today", text(ok.body, "registeredAt").slice(0, 10), new Date().toISOString().slice(0, 10)),
         same("an unknown route is a 404", missing.status, 404),
       ]);
-      const tab = await ctx.tab("admin");
-      await tab.signIn("admin");
+      const tab = await adminTab(ctx);
       await openPage(tab, "/modules/api/routes");
       await ctx.verify("no route named: the one needing attention", [check("the URL names the failing route", /route=GET\+%2Ffx%2Fboom/.test(tab.page.url()), tab.page.url()), tab.shows(/FixtureController\.boom/), tab.shows(/(Failing|Down)[^\n]*last 24 h/)]);
       await openPage(tab, "/modules/api/routes?route=GET+%2Ffx%2Fok&tab=documentation");
@@ -109,8 +107,7 @@ export const treeAndStatistics = [
         same("the activity counts the calls", num(activity.body, "calls"), 18),
         same("the status chart's figure is the error rate in percent", num(status.body, "value"), 22.2),
       ]);
-      const tab = await ctx.tab("admin");
-      await tab.signIn("admin");
+      const tab = await adminTab(ctx);
       await openPage(tab, `/modules/api/routes?${named(ref)}&tab=statistics`);
       await ctx.verify("the tab", [
         tab.shows(/REQUESTS\s+18\s/),

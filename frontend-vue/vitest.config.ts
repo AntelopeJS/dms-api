@@ -20,7 +20,6 @@ export default defineConfig({
   },
   test: {
     ...testTimeouts,
-    environment: 'node',
     include: ['tests/**/*.test.ts'],
   },
 })

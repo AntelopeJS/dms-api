@@ -25,11 +25,6 @@ export function isWritingMethod(method: string | undefined): boolean {
   return WRITING_METHODS.has((method ?? '').toUpperCase())
 }
 
-/** Methods that carry a request body. */
-export function hasRequestBody(method: string | undefined): boolean {
-  return isWritingMethod(method)
-}
-
 /** Methods a body may go with: the tester's proxy refuses one on GET and HEAD. */
 export function acceptsRequestBody(method: string | undefined): boolean {
   return !['GET', 'HEAD'].includes((method ?? '').toUpperCase())

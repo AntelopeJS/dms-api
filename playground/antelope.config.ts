@@ -35,8 +35,6 @@ export default defineConfig({
           jwtSecret: "dev",
         },
       },
-      importOverrides: [],
-      disabledExports: [],
     },
     mongodb: {
       source: {
@@ -47,8 +45,6 @@ export default defineConfig({
         url: process.env.MONGO_URL ?? "mongodb://localhost:27017",
         database: "playground-dms-database",
       },
-      importOverrides: [],
-      disabledExports: [],
     },
     "event-store-database": {
       source: {
@@ -65,8 +61,6 @@ export default defineConfig({
       config: {
         secret: "dev",
       },
-      importOverrides: [],
-      disabledExports: [],
     },
     "file-storage-local": {
       source: {
@@ -79,8 +73,6 @@ export default defineConfig({
         baseUrl: "http://127.0.0.1:5010",
         defaultVisibility: "private",
       },
-      importOverrides: [],
-      disabledExports: [],
     },
     nodemailer: {
       source: {
@@ -91,8 +83,6 @@ export default defineConfig({
       config: {
         ethereal: true,
       },
-      importOverrides: [],
-      disabledExports: [],
     },
     api: {
       source: {
@@ -116,8 +106,6 @@ export default defineConfig({
           ],
         },
       },
-      importOverrides: [],
-      disabledExports: [],
     },
   },
 });

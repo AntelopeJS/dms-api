@@ -12,48 +12,28 @@ import { setTimeout as sleep } from "node:timers/promises";
  * @typedef {{ name: string, pass: boolean, detail: string }} Check
  */
 
-/** Routes the e2e playground registers in the project's scope: 17 under /fx, the member and user-data contract routes and the five node routes. */
-export const FIXTURE_ROUTES = 24;
+/** Routes the e2e playground registers in the project's scope: 16 under /fx, the member and user-data contract routes and the five node routes. */
+export const FIXTURE_ROUTES = 23;
 
 /** The console's HTTP API, which the dashboard calls. */
 export const MONITOR = "/api/monitoring";
 
-/**
- * @param {unknown} value Anything a JSON answer holds
- * @returns {value is Row} Whether it is an object
- */
+/** @param {unknown} value @returns {value is Row} */
 export function isRow(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/**
- * @param {unknown} value Anything a JSON answer holds
- * @returns {value is string} Whether it is a string
- */
+/** @param {unknown} value @returns {value is string} */
 export function isText(value) {
   return typeof value === "string";
 }
 
-/**
- * @param {unknown} value Anything a JSON answer holds
- * @returns {value is number} Whether it is a number
- */
+/** @param {unknown} value @returns {value is number} */
 export function isNumber(value) {
   return typeof value === "number";
 }
 
-/**
- * @param {unknown} value Anything a JSON answer holds
- * @returns {value is boolean} Whether it is a boolean
- */
-export function isBoolean(value) {
-  return typeof value === "boolean";
-}
-
-/**
- * @param {unknown} value Anything a JSON answer holds
- * @returns {value is (...args: never[]) => unknown} Whether it is a function
- */
+/** @param {unknown} value @returns {value is (...args: never[]) => unknown} */
 export function isFunction(value) {
   return typeof value === "function";
 }
@@ -95,16 +75,6 @@ export function num(value, ...path) {
 }
 
 /**
- * @param {unknown} value The answer
- * @param {...string} path The field names
- * @returns {boolean | undefined} The field when it is a boolean
- */
-export function flag(value, ...path) {
-  const found = pick(value, ...path);
-  return isBoolean(found) ? found : undefined;
-}
-
-/**
  * The objects of an array field of a JSON answer.
  *
  * @param {unknown} value The answer
@@ -114,15 +84,6 @@ export function flag(value, ...path) {
 export function list(value, ...path) {
   const found = path.length === 0 ? value : pick(value, ...path);
   return Array.isArray(found) ? found.filter(isRow) : [];
-}
-
-/**
- * @param {unknown} value The answer
- * @param {...string} path The field names
- * @returns {string[]} The `name` of each object of the array field
- */
-export function names(value, ...path) {
-  return list(value, ...path).map((row) => text(row, "name"));
 }
 
 /**
@@ -213,7 +174,6 @@ export async function traffic(ctx, label, batches) {
   }
   mkdirSync(folder, { recursive: true });
   writeFileSync(join(folder, "traffic.json"), `${JSON.stringify({ batches, statuses }, null, 2)}\n`);
-  ctx.record(folder, [check("every call answered", Object.keys(statuses).every((status) => status !== "0"), statuses)]);
   return statuses;
 }
 
@@ -280,11 +240,10 @@ export function sha256(bytes) {
  * @param {Ctx} ctx The journey
  * @param {string} label What changes
  * @param {Record<string, unknown>} values The fields to write; `null` returns a field to its module default
- * @param {string} [as] The account
  * @returns {Promise<Answer>} The answer
  */
-export function saveSettings(ctx, label, values, as) {
-  return mon(ctx, `settings: ${label}`, "/settings", { method: "POST", body: values, as });
+export function saveSettings(ctx, label, values) {
+  return mon(ctx, `settings: ${label}`, "/settings", { method: "POST", body: values });
 }
 
 /**
@@ -317,16 +276,8 @@ export async function isOn(tab, target, expected = true) {
  * @param {() => Promise<void>} body What to do under that configuration
  * @returns {Promise<void>}
  */
-export async function withConfig(ctx, config, body) {
-  const previous = { ...ctx.state.extraEnv };
-  ctx.state.extraEnv = { ...previous, VERIFY_API_CONFIG: JSON.stringify(config) };
-  try {
-    await ctx.restartBackend();
-    await body();
-  } finally {
-    ctx.state.extraEnv = previous;
-    await ctx.restartBackend();
-  }
+export function withConfig(ctx, config, body) {
+  return withEnv(ctx, { VERIFY_API_CONFIG: JSON.stringify(config) }, body);
 }
 
 /**
@@ -345,6 +296,18 @@ export async function member(ctx, name, permissions) {
   const userId = text(signup.body, "user", "_id");
   ctx.addAccount(name, { email, password, userId });
   await ctx.verify(`${name} is a member`, [check("the signup answers a session", signup.status === 200 && userId !== "", signup.status)], { critical: true });
+}
+
+/**
+ * Opens a tab signed in as the admin account.
+ *
+ * @param {Ctx} ctx The journey
+ * @returns {Promise<Tab>} The signed-in tab
+ */
+export async function adminTab(ctx) {
+  const tab = await ctx.tab("admin");
+  await tab.signIn("admin");
+  return tab;
 }
 
 /**

@@ -24,18 +24,7 @@ import {
   secretNames,
 } from '../app/utils/testerHistory'
 import type { TesterResult } from '../app/utils/testerRequest'
-
-function memoryStorage(store: Map<string, string>) {
-  return {
-    getItem: (key: string) => store.get(key) ?? null,
-    setItem: (key: string, value: string) => store.set(key, value),
-    removeItem: (key: string) => store.delete(key),
-    get length() {
-      return store.size
-    },
-    key: (index: number) => [...store.keys()][index] ?? null,
-  }
-}
+import { memoryStorage } from './helpers/tester'
 
 const OWNER_KEY = 'dmsApi.tester.user'
 const local = new Map<string, string>()

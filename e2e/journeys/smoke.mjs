@@ -1,5 +1,5 @@
 import { guarded } from "../guard.mjs";
-import { check, list, num, same, settled, text, traffic, openPage } from "../api.mjs";
+import { adminTab, check, list, num, same, settled, text, traffic, openPage } from "../api.mjs";
 
 /** @typedef {import("../api.mjs").Ctx} Ctx */
 
@@ -19,8 +19,7 @@ export const journeys = guarded([
         same("the verdict is degraded: 1 server error in 26 calls is above 1%", text(health.body, "verdict"), "degraded"),
         check("5xx rate over the window is 1 in 26", Math.abs((num(health.body, "metrics", "serverErrorRate") ?? 0) - 100 / 26) < 0.01, num(health.body, "metrics", "serverErrorRate")),
       ]);
-      const tab = await ctx.tab("admin");
-      await tab.signIn("admin");
+      const tab = await adminTab(ctx);
       await openPage(tab, "/modules/api/overview");
       await ctx.verify("the Overview", [
         tab.visible({ role: "heading", name: "Overview", level: 1 }),

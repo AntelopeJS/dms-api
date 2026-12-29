@@ -1,5 +1,5 @@
 import { guarded } from "../guard.mjs";
-import { FIXTURE_ROUTES, check, list, mon, pick, same, saveSettings, settled, text, traffic, withConfig, openPage } from "../api.mjs";
+import { FIXTURE_ROUTES, adminTab, check, list, mon, pick, same, saveSettings, settled, text, traffic, withConfig, openPage } from "../api.mjs";
 
 /** @typedef {import("../api.mjs").Ctx} Ctx */
 
@@ -24,8 +24,7 @@ export const journeys = guarded([
         same("down rate", pick(settings.body, "downErrorRate"), 0.2),
         same("the summary carries the scope", pick(summary.body, "scope"), "own"),
       ]);
-      const tab = await ctx.tab("admin");
-      await tab.signIn("admin");
+      const tab = await adminTab(ctx);
       await openPage(tab, "/modules/api/settings");
       await ctx.verify("the page", [
         tab.shows(/Own routes\s+Your project's code only/),
@@ -67,8 +66,7 @@ export const journeys = guarded([
         same("all: both", [all.projectRoutes + all.moduleRoutes, all.projectRoutes], [own.projectRoutes + own.moduleRoutes + module.moduleRoutes, 17]),
         check("all: the project's and the module's requests are logged", all.logged.includes("/fx/ok") && all.logged.includes("/api/files/metadata"), all.logged),
       ]);
-      const tab = await ctx.tab("admin");
-      await tab.signIn("admin");
+      const tab = await adminTab(ctx);
       await openPage(tab, "/modules/api/overview");
       await ctx.verify("the scope chip", [tab.shows(new RegExp(`All routes · ${all.projectRoutes + all.moduleRoutes}`))]);
       await ctx.restartBackend();
@@ -81,8 +79,7 @@ export const journeys = guarded([
     title: "once overridden, the slow threshold and the body size show Use default beside their module default; the two retentions never do, since lowering a retention deletes data",
     entryPoint: "/modules/api/settings",
     async run(/** @type {Ctx} */ ctx) {
-      const tab = await ctx.tab("admin");
-      await tab.signIn("admin");
+      const tab = await adminTab(ctx);
       await openPage(tab, "/modules/api/settings");
       await ctx.verify("nothing overridden", [tab.visible({ role: "button", name: "Use default" }, { hidden: true, timeoutMs: 3000 })]);
       await saveSettings(ctx, "override four fields", { requestLogRetentionDays: 7, statisticsLifetimeDays: 30, requestSlownessThresholdMs: 250, requestLogMaxBodyKb: 8 });
@@ -102,8 +99,7 @@ export const journeys = guarded([
       const SLOW = { role: "spinbutton", name: "Slow request (ms)" };
       const USE_DEFAULT = { role: "button", name: "Use default" };
       const slowOf = async (/** @type {string} */ label) => pick((await mon(ctx, label, "/settings")).body, "requestSlownessThresholdMs");
-      const tab = await ctx.tab("admin");
-      await tab.signIn("admin");
+      const tab = await adminTab(ctx);
       await withConfig(ctx, { requestSlownessThreshold: 500 }, async () => {
         await saveSettings(ctx, "override the slow threshold", { requestSlownessThresholdMs: 250 });
         await openPage(tab, "/modules/api/settings");

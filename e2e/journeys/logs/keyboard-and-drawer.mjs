@@ -1,4 +1,4 @@
-import { check, list, mon, num, same, settled, text, traffic, raw, openPage } from "../../api.mjs";
+import { adminTab, check, list, mon, num, same, settled, text, traffic, raw, openPage } from "../../api.mjs";
 
 /** @typedef {import("../../api.mjs").Ctx} Ctx */
 /** @typedef {import("../../api.mjs").Tab} Tab */
@@ -13,14 +13,6 @@ const SEARCH = { role: "textbox", name: "Path, request ID, error…" };
  */
 async function allowClipboard(tab) {
   await tab.page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(tab.page.url()).origin });
-}
-
-/**
- * @param {Tab} tab The tab
- * @returns {Promise<string>} What the clipboard holds
- */
-function clipboardText(tab) {
-  return tab.page.evaluate(() => navigator.clipboard.readText());
 }
 
 /**
@@ -40,8 +32,7 @@ export const keyboardAndDrawer = [
     async run(/** @type {Ctx} */ ctx) {
       await traffic(ctx, "two paths", [{ path: "/fx/ok", count: 2 }, { path: "/fx/missing", count: 1 }]);
       await settled(ctx, "the logs hold 3", "/logs", (body) => num(body, "total") === 3);
-      const tab = await ctx.tab("admin");
-      await tab.signIn("admin");
+      const tab = await adminTab(ctx);
       await openPage(tab, "/modules/api/logs");
       await ctx.verify("before any key", [tab.visible({ role: "button", name: "All 3" }), tab.visible({ role: "dialog", name: "Keyboard shortcuts" }, { hidden: true, timeoutMs: 1500 })]);
       await tab.click({ role: "button", name: "Keyboard shortcuts" });
@@ -76,13 +67,12 @@ export const keyboardAndDrawer = [
       const detail = await mon(ctx, "the request in full", `/logs/${text(list(logs.body, "results")[0], "_id")}`);
       const origin = text(detail.body, "apiOrigin");
       await ctx.verify("the origin the console writes", [check("it is the API's or the dashboard's", origin === ctx.state.apiUrl || origin === ctx.state.webUrl, origin)]);
-      const tab = await ctx.tab("admin");
-      await tab.signIn("admin");
+      const tab = await adminTab(ctx);
       await openPage(tab, "/modules/api/logs");
       await allowClipboard(tab);
       await tab.click({ role: "button", name: "Open request", nth: 0 });
       await tab.click({ role: "button", name: "Copy cURL" });
-      const copied = await clipboardText(tab);
+      const copied = await tab.page.evaluate(() => navigator.clipboard.readText());
       await ctx.verify("the clipboard", [
         check("it is a curl command", /^curl\b/.test(copied), copied),
         check("it names the method", /-X POST\b/.test(copied), copied),

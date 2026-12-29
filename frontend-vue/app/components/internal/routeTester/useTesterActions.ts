@@ -1,4 +1,4 @@
-import { copyText } from '../../../utils/clipboard'
+import { useCopyCurl } from '../../../composables/useCopyCurl'
 import {
   HISTORY_MAX,
   type HistoryEntry,
@@ -34,6 +34,8 @@ export function useTesterActions(
     warnLostSecrets,
     showResult,
   } = tester
+
+  const copyCurlText = useCopyCurl()
 
   function restore(entry: HistoryEntry) {
     applyRequest(entry.request)
@@ -98,18 +100,7 @@ export function useTesterActions(
     })
   }
 
-  async function copyCurl() {
-    const copied = await copyText(curl())
-    if (copied) {
-      toast.add({
-        title: t('api.request.curl_copied'),
-        color: 'success',
-        icon: 'i-ph-check',
-      })
-    } else {
-      toast.add({ title: t('api.request.copy_failed'), color: 'warning' })
-    }
-  }
+  const copyCurl = () => copyCurlText(curl())
 
   function editBody(value: string | null | undefined) {
     const next = value ?? ''

@@ -125,12 +125,10 @@ export function useTesterDraft(
   )
 
   return {
-    fill,
     applyRequest,
     openFirstTab,
     warnLostSecrets,
     resetToExample,
-    currentDraft,
     flushDraft,
   }
 }

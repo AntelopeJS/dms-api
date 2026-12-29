@@ -45,6 +45,11 @@ describe("the packed tarball", () => {
         .sort(),
     ).toEqual(["LICENSE", "README.md", "package.json"]);
     expect(files.filter((path) => path.includes("node_modules/"))).toEqual([]);
+    expect(
+      files.filter((path) =>
+        /^frontend-vue\/\.(output|data|nitro)\//.test(path),
+      ),
+    ).toEqual([]);
   });
 });
 

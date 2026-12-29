@@ -1,4 +1,4 @@
-import { check, list, mon, num, pick, raw, same, settled, text, traffic, openPage } from "../../api.mjs";
+import { adminTab, check, list, mon, num, pick, raw, same, settled, text, traffic, openPage } from "../../api.mjs";
 import { seedLogs } from "../../seed.mjs";
 
 /** @typedef {import("../../api.mjs").Ctx} Ctx */
@@ -46,8 +46,7 @@ export const histogramAndDrawer = [
         same("a bar length asked for within the cap is used", num(chosen.body, "bucketMs"), 3_600_000),
         check("a bar length beyond the cap is not used", num(tooSmall.body, "bucketMs") !== 1000 && list(tooSmall.body, "buckets").length <= 120, num(tooSmall.body, "bucketMs")),
       ]);
-      const tab = await ctx.tab("admin");
-      await tab.signIn("admin");
+      const tab = await adminTab(ctx);
       await openPage(tab, "/modules/api/logs");
       await ctx.verify("the chart caption", [
         tab.shows(/Requests per 15 min · last 24 h · all traffic/i),
@@ -70,8 +69,7 @@ export const histogramAndDrawer = [
       await raw(ctx, "a call with a body", { method: "POST", path: "/fx/orders/shop1/lines?limit=5", headers: { "content-type": "application/json" }, body: JSON.stringify({ sku: "A1", quantity: 2 }) });
       await settled(ctx, "the logs", "/logs", (body) => num(body, "total") === 6);
       const answerLength = Buffer.byteLength(JSON.stringify({ shop: "shop1", limit: "5", line: { sku: "A1", quantity: 2 } }));
-      const tab = await ctx.tab("admin");
-      await tab.signIn("admin");
+      const tab = await adminTab(ctx);
       await openPage(tab, "/modules/api/logs");
       await tab.click({ role: "button", name: "Open request", nth: 0 });
       await ctx.verify("the newest request", [tab.visible({ role: "dialog", name: "POST /fx/orders/shop1/lines" }), tab.shows(/1 of 6/), tab.visible({ role: "button", name: "Previous" }), check("the URL names the record", /record=/.test(tab.page.url()), tab.page.url())]);
@@ -129,8 +127,7 @@ export const histogramAndDrawer = [
       await ctx.verify("the API", [
         same("only the three requests of the range, not the two before it nor the two after", [num(inRange.body, "total"), [...new Set(list(inRange.body, "results").map((row) => text(row, "path")))]], [3, ["/fx/ok"]]),
       ]);
-      const tab = await ctx.tab("admin");
-      await tab.signIn("admin");
+      const tab = await adminTab(ctx);
       await openPage(tab, `/modules/api/logs?since=${encodeURIComponent(since)}&until=${encodeURIComponent(until)}`);
       await ctx.verify("the page", [
         tab.visible({ role: "button", name: "All 3" }),

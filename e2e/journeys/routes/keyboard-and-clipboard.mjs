@@ -1,4 +1,4 @@
-import { FIXTURE_ROUTES, check, list, mon, num, raw, same, settled, text, openPage } from "../../api.mjs";
+import { FIXTURE_ROUTES, adminTab, check, list, mon, num, raw, same, settled, text, openPage } from "../../api.mjs";
 import { named } from "./shared.mjs";
 
 /** @typedef {import("../../api.mjs").Ctx} Ctx */
@@ -14,8 +14,7 @@ export const keyboardAndClipboard = [
     async run(/** @type {Ctx} */ ctx) {
       await raw(ctx, "a call so a route is selected", { path: "/fx/boom" });
       await settled(ctx, "the tree", "/routes/list", (body) => list(body, "routes").some((row) => text(row, "ref") === "GET /fx/boom" && num(row, "requests") === 1));
-      const tab = await ctx.tab("admin");
-      await tab.signIn("admin");
+      const tab = await adminTab(ctx);
       await openPage(tab, "/modules/api/routes");
       await ctx.verify("the filter is folded away", [tab.visible(FILTER, { hidden: true, timeoutMs: 3000 })]);
       await tab.press("/");
@@ -35,8 +34,7 @@ export const keyboardAndClipboard = [
       await settled(ctx, "the route is called", `/routes/detail?${named(ref)}`, (body) => num(body, "contract", "exampleBody", "quantity") === 2 || text(body, "state") !== "idle");
       const detail = await mon(ctx, "the route", `/routes/detail?${named(ref)}`);
       const origin = text(detail.body, "apiOrigin");
-      const tab = await ctx.tab("admin");
-      await tab.signIn("admin");
+      const tab = await adminTab(ctx);
       await openPage(tab, `/modules/api/routes?${named(ref)}`);
       await tab.page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(tab.page.url()).origin });
       await tab.click({ role: "button", name: "Copy cURL" });

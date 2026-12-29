@@ -1,7 +1,6 @@
 import { computed } from 'vue'
 import { isSecretName } from '../../../utils/secretNames'
-import { neverSent } from '../../../utils/testerRequest'
-import { TESTER_CONSTANTS } from './testerConstants'
+import { BODY_MODES, neverSent } from '../../../utils/testerRequest'
 import type { useTesterFields } from './useTesterFields'
 import type { useTesterOutgoing } from './useTesterOutgoing'
 import type { useTesterServices } from './useTesterServices'
@@ -35,7 +34,7 @@ export function useTesterView(
   ])
 
   const bodyModeItems = computed(() =>
-    TESTER_CONSTANTS.BODY_MODES.map((value) => ({
+    BODY_MODES.map((value) => ({
       label: t(`api.tester.body_modes.${value}`),
       value,
     })),
@@ -95,7 +94,6 @@ export function useTesterView(
   return {
     tabs,
     bodyModeItems,
-    commonSecrets,
     editors,
     routeCaptured,
     capturedAvailable,

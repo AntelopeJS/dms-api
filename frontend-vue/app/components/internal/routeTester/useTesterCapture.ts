@@ -137,14 +137,5 @@ export function useTesterCapture(state: TesterState) {
 
   const capturedSlow = computed(() => !!result.value?.captured?.slow)
 
-  return {
-    wait,
-    findCaptured,
-    capturedTarget,
-    captured,
-    lookUpCaptured,
-    keepCaptured,
-    showResult,
-    capturedSlow,
-  }
+  return { showResult, capturedSlow }
 }
