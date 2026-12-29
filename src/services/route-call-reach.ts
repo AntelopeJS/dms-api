@@ -9,7 +9,8 @@ import {
   dmsModuleOf,
   type HandlerOwner,
   isInternalTraffic,
-} from "./request-log/capture";
+  underPrefix,
+} from "./request-log/console-traffic";
 
 /** The automation module's own API, which a procedure may not call. */
 const AUTOMATION_API_PREFIX = "/api/automation";
@@ -24,17 +25,12 @@ const DMS_ACCOUNT_PATH_PREFIXES: readonly string[] = [
   "/api/onboarding",
 ];
 
-function under(path: string, prefixes: readonly string[]): boolean {
-  return prefixes.some(
-    (prefix) => path === prefix || path.startsWith(`${prefix}/`),
-  );
-}
-
 /** Whether a path is refused whoever answers it: the console, the DMS plumbing, page layouts, the automation API. */
 function isAlwaysRefusedPath(path: string): boolean {
   const canonical = normalizeRoutePath(path);
   return (
-    isInternalTraffic(canonical) || under(canonical, [AUTOMATION_API_PREFIX])
+    isInternalTraffic(canonical) ||
+    underPrefix(canonical, [AUTOMATION_API_PREFIX])
   );
 }
 
@@ -55,8 +51,8 @@ export function isRefusedHandler(
   if (handler.module && dms) return handler.module === dms;
   return (
     DMS_CONSOLE_PATHS.includes(path) ||
-    under(path, DMS_CONSOLE_PATH_PREFIXES) ||
-    under(path, DMS_ACCOUNT_PATH_PREFIXES)
+    underPrefix(path, DMS_CONSOLE_PATH_PREFIXES) ||
+    underPrefix(path, DMS_ACCOUNT_PATH_PREFIXES)
   );
 }
 

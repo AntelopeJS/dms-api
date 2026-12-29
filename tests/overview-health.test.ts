@@ -54,7 +54,16 @@ it("judges each scope on its own requests, asked at the same moment", async () =
     getHealth(models, new Set(["GET:/api/quotes"]), 1),
   ]);
 
-  expect(everything).toMatchObject({ verdict: "down", calls: { value: 60 } });
+  expect(everything).toMatchObject({
+    verdict: "down",
+    calls: { value: 60 },
+    serverErrors: 30,
+    failingRoutes: 1,
+    metrics: { requests: 60, serverErrorRate: 50 },
+    ruleWindows: {
+      down: { requests: 60, serverErrors: 30, serverErrorRate: 50 },
+    },
+  });
   expect(invoices).toMatchObject({
     verdict: "operational",
     calls: { value: 30 },

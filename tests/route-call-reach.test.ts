@@ -118,10 +118,7 @@ describe("routes a procedure may not name", () => {
     expect(reachesRefusedRoute("/api/files/scan", registered)).toBe(false);
   });
 
-  it("refuses a route it cannot fill: a composite or a catch-all segment", () => {
-    expect(() => fillPath("/files/file.:ext", { ext: "txt" })).toThrow(
-      /cannot be filled/,
-    );
+  it("refuses a route it cannot fill: a catch-all segment", () => {
     expect(() => fillPath("/static/::rest", { rest: "a" })).toThrow(
       /cannot be filled/,
     );

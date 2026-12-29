@@ -104,11 +104,10 @@ describe("route statistics", () => {
     expect(max).toMatchObject({ tone: "warning", detailTone: "warning" });
   });
 
-  it("gives the delta of an error rate in points", () => {
+  it("gives the headline error rate and its previous-period baseline", () => {
     expect(errorRateChart(traffic)).toMatchObject({
       value: 20,
-      delta: 0,
-      deltaUnit: "pt",
+      previousValue: 20,
     });
   });
 
@@ -133,8 +132,8 @@ describe("route statistics", () => {
     ]);
   });
 
-  it("charts average, max and p95 with gaps, and gives the slow threshold", () => {
-    const chart = latencyChart(traffic, 1000);
+  it("charts average, max and p95 with gaps", () => {
+    const chart = latencyChart(traffic);
     expect(chart.series.map((series) => series.name)).toEqual([
       "$api.routes.statistics.series_average",
       "$api.routes.statistics.series_max",
@@ -145,13 +144,7 @@ describe("route statistics", () => {
       { x: 2, y: null },
       { x: 3, y: 50 },
     ]);
-    expect(chart).toMatchObject({ slowThresholdMs: 1000 });
     expect(chart.series[2]?.data[0]?.y).toBeLessThanOrEqual(300);
-  });
-
-  it("sizes the axis to hold the slow threshold, above or below the points", () => {
-    expect(latencyChart(traffic, 1000)).toMatchObject({ yMin: 0, yMax: 1100 });
-    expect(latencyChart(traffic, 100)).toMatchObject({ yMax: 400 });
   });
 
   it("has no figures for a route without calls", () => {
@@ -162,7 +155,7 @@ describe("route statistics", () => {
     };
     expect(routeSummary(empty, 250).items).toEqual([]);
     expect(errorRateChart(empty)).toEqual({ series: [] });
-    expect(latencyChart(empty, 1000)).toEqual({ series: [] });
+    expect(latencyChart(empty)).toEqual({ series: [] });
   });
 
   it("leads an idle route to its Tester, saying when none of its calls is kept", () => {

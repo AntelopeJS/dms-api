@@ -1,3 +1,10 @@
+import { vi } from "vitest";
+
+/** Advances fake timers by `ms` and lets pending microtasks settle. */
+export function settle(ms = 0): Promise<void> {
+  return vi.advanceTimersByTimeAsync(ms).then(() => undefined);
+}
+
 /** What a trigger emitted, in order, and the `emit` it was armed with. */
 export function recorder<T>() {
   const emitted: T[] = [];

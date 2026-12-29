@@ -300,7 +300,7 @@ function payload(fields: Partial<HealthPayload> = {}): HealthPayload {
     recoveredRoutes: 1,
     slowRoutes: 0,
     serverErrors: 40,
-    calls: { value: 4000, delta: 3 },
+    calls: { value: 4000 },
     errors: { value: 60, share: 1.5, serverShare: 1, clientShare: 0.5 },
     latency: { value: 80, max: 900, p95: 300 },
     routes: { value: 12, needingAttention: 3 },

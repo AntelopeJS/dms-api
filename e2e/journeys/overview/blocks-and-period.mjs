@@ -1,4 +1,4 @@
-import { check, isOn, list, mon, num, pick, same, saveSettings, settled, text, traffic, openPage } from "../../api.mjs";
+import { check, isOn, isText, list, mon, num, pick, same, saveSettings, settled, text, traffic, openPage } from "../../api.mjs";
 
 /** @typedef {import("../../api.mjs").Ctx} Ctx */
 
@@ -18,12 +18,18 @@ export const blocksAndPeriod = [
       const share = await mon(ctx, "error share", "/overview/error-share");
       const trafficBlock = await mon(ctx, "traffic", "/overview/traffic");
       const items = list(attention.body, "items");
+      const metaState = (/** @type {unknown} */ item) => {
+        const meta = pick(item, "meta");
+        return Array.isArray(meta) && isText(meta[0]) ? meta[0] : "";
+      };
+      const slowDetail = list(items[1], "meta")[0];
+      const slowTimes = [num(slowDetail, "params", "p95", "params", "value", "value"), num(slowDetail, "params", "average", "params", "value", "value")];
       await ctx.verify("the API", [
-        same("attention rows and states, most urgent first", items.map((item) => [text(item, "route"), text(item, "state")]), [["GET /fx/boom", "failing"], ["GET /fx/slow", "slow"], ["GET /fx/missing", "client-errors"]]),
-        same("the failing route's facts", [num(items[0], "metrics", "calls"), num(items[0], "metrics", "serverErrors"), text(items[0], "topError", "message"), num(items[0], "topError", "count")], [25, 25, "fixture boom: the invoice has no customer", 25]),
-        check("the slow route's p95 and average are the 80 ms the handler waits", [num(items[1], "metrics", "p95Ms"), num(items[1], "metrics", "averageMs")].every((value) => value !== undefined && value >= 80 && value <= 95), [num(items[1], "metrics", "p95Ms"), num(items[1], "metrics", "averageMs")]),
-        same("the noisy route's client error rate", num(items[2], "metrics", "clientErrorRate"), 100),
-        same("the status classes (2xx, 4xx, 5xx)", list(classes.body, "items").map((item) => [text(item, "statusClass"), num(item, "value"), num(item, "share")]), [["2xx", 55, 52.4], ["4xx", 25, 23.8], ["5xx", 25, 23.8]]),
+        same("attention rows and states, most urgent first", items.map((item) => [text(item, "title"), metaState(item)]), [["GET /fx/boom", "$api.overview.attention.failing"], ["GET /fx/slow", "$api.overview.attention.slow"], ["GET /fx/missing", "$api.overview.attention.client_errors"]]),
+        same("the failing route's facts", [num(list(items[0], "meta")[0], "params", "calls", "value"), num(list(items[0], "meta")[0], "params", "serverErrors", "value"), text(items[0], "detail", "params", "message"), num(items[0], "detail", "params", "count", "value")], [25, 25, "fixture boom: the invoice has no customer", 25]),
+        check("the slow route's p95 and average are the 80 ms the handler waits", slowTimes.every((value) => value !== undefined && value >= 80 && value <= 95), slowTimes),
+        same("the noisy route's client error rate", num(list(items[2], "meta")[0], "params", "rate", "value"), 1),
+        same("the status classes (2xx, 4xx, 5xx)", list(classes.body, "items").map((item) => [text(item, "id"), num(item, "value"), Math.round((num(item, "description", "params", "share", "value") ?? 0) * 1000) / 10]), [["2xx", 55, 52.4], ["4xx", 25, 23.8], ["5xx", 25, 23.8]]),
         check("the error share is 50 of 105 calls", Math.abs((num(share.body, "value") ?? -1) - 47.6) < 0.1 || Math.abs((num(share.body, "value") ?? -1) - 0.476) < 0.001, num(share.body, "value")),
         same("the traffic block counts 105 calls", num(trafficBlock.body, "value"), 105),
         same("slowest routes start with the slowest", text(list(slowest.body, "items")[0], "id"), "GET /fx/slow"),

@@ -6,7 +6,7 @@ import {
   TRIGGER_PATH,
   UNHEALTHY,
   WITH_NODES,
-  arm,
+  activate,
   breakdownSchema,
   emitted,
   attentionSchema,
@@ -236,10 +236,16 @@ async function assertRouteUnhealthyFiresOnTheFlagsItWatchesAndNeverFasterThanTen
   await dms.saveSettings({ requestSlownessThresholdMs: 50 });
   await dms.withEnv(WITH_NODES, async () => {
     const watching = {
-      broken: await arm(dms, { intervalSeconds: 10, flags: ["broken"] }),
-      warn: await arm(dms, { intervalSeconds: 10, flags: ["warn"] }),
-      defaults: await arm(dms, { intervalSeconds: 10 }),
-      quick: await arm(dms, {
+      broken: await activate(dms, UNHEALTHY, {
+        intervalSeconds: 10,
+        flags: ["broken"],
+      }),
+      warn: await activate(dms, UNHEALTHY, {
+        intervalSeconds: 10,
+        flags: ["warn"],
+      }),
+      defaults: await activate(dms, UNHEALTHY, { intervalSeconds: 10 }),
+      quick: await activate(dms, UNHEALTHY, {
         intervalSeconds: 1,
         flags: ["broken", "slow", "warn"],
       }),

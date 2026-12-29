@@ -3,7 +3,6 @@ import type {
   RequestLogErrorGroup,
   RequestLogSample,
 } from "@/db/models/request_log.model";
-import { LATENCY_BUCKETS_MS } from "@/types";
 import {
   evaluateHealth,
   HEALTH_THRESHOLDS,
@@ -36,26 +35,20 @@ import type { TimeRange } from "./window";
  * the API verdict follows, so the Overview, the routes tree and a route's
  * header always agree.
  *
- * Lower bound of each bucket of a latency histogram.
- */
-const BUCKET_LOWER_BOUNDS = [0, ...LATENCY_BUCKETS_MS];
-
-/**
  * What is wrong with a route over the lookback, worst first: failing on its
  * 5xx rate, slow on its p95, or answering many 4xx.
  */
-export type RouteIssue = "failing" | "slow" | "client-errors";
+type RouteIssue = "failing" | "slow" | "client-errors";
 
 /** A route's state in the tree, the header and "Needs attention". */
 export type RouteState = RouteIssue | "recovered" | "healthy" | "idle";
 
 /** A route's traffic over a window, with what went wrong. */
-export interface RouteHealth {
+interface RouteHealth {
   key: string;
   method: string;
   uri: string;
   traffic: TrafficBucket;
-  issue: RouteIssue | null;
   /** Error groups, most frequent first. */
   errors: RequestLogErrorGroup[];
 }
@@ -105,48 +98,6 @@ function addError(
   });
 }
 
-/**
- * The issue a route's traffic over a whole window shows, if any, without the
- * recency the minute-by-minute evaluation adds: rates over at least
- * `minRequests` calls, a p95 (known from the histogram) for slowness.
- */
-export function issueOf(
-  traffic: TrafficBucket,
-  slowThresholdMs: number,
-): RouteIssue | null {
-  if (traffic.requests < HEALTH_THRESHOLDS.minRequests) return null;
-  if (
-    traffic.serverErrors > 0 &&
-    percentOf(traffic.serverErrors, traffic.requests) >=
-      HEALTH_THRESHOLDS.degradedServerErrorRate
-  ) {
-    return "failing";
-  }
-  if (slowShareOf(traffic, slowThresholdMs)) return "slow";
-  if (
-    percentOf(traffic.clientErrors, traffic.requests) >=
-    HEALTH_THRESHOLDS.clientErrorRate
-  ) {
-    return "client-errors";
-  }
-  return null;
-}
-
-/**
- * Whether a bucket's histogram puts its p95 at or above the threshold. The
- * slow calls are those of the buckets starting at or above the threshold:
- * exact when the threshold is one of the bounds, an undercount otherwise.
- */
-function slowShareOf(traffic: TrafficBucket, slowThresholdMs: number): boolean {
-  let slowCalls = 0;
-  let counted = 0;
-  traffic.histogram.forEach((count, index) => {
-    counted += count;
-    if (BUCKET_LOWER_BOUNDS[index] >= slowThresholdMs) slowCalls += count;
-  });
-  return isSlowShare(slowCalls, counted);
-}
-
 /** Sort error groups by count, the most recent first on a tie. */
 function sortErrorGroups(
   groups: Iterable<RequestLogErrorGroup>,
@@ -188,7 +139,7 @@ function groupByRoute(
   return routes;
 }
 
-function summarizeRoute(parts: RouteCalls[]): Omit<RouteHealth, "issue"> {
+function summarizeRoute(parts: RouteCalls[]): RouteHealth {
   const { key, method, uri } = parts[0];
   const groups = new Map<string, RequestLogErrorGroup>();
   for (const calls of parts) {
@@ -201,22 +152,6 @@ function summarizeRoute(parts: RouteCalls[]): Omit<RouteHealth, "issue"> {
     traffic: sumBuckets(parts.map(trafficOf)),
     errors: sortErrorGroups(groups.values()),
   };
-}
-
-/** Per-route traffic, errors and issue of the logged requests. */
-export function computeRouteHealth(
-  chunks: readonly SampleChunk[],
-  slowThresholdMs: number = getConfig().requestSlownessThreshold,
-): Map<string, RouteHealth> {
-  return new Map(
-    [...groupByRoute(chunks)].map(([key, parts]) => {
-      const summary = summarizeRoute(parts);
-      return [
-        key,
-        { ...summary, issue: issueOf(summary.traffic, slowThresholdMs) },
-      ];
-    }),
-  );
 }
 
 function countSlowCalls(minutes: readonly MinuteCalls[][]): number {
@@ -232,7 +167,6 @@ function routeStateOf(
   traffic: TrafficBucket,
   slowCalls: number,
 ): RouteState {
-  if (verdict === "idle") return "idle";
   if (verdict === "down" || verdict === "degraded") return "failing";
   if (verdict === "recovered") return "recovered";
   if (isSlowShare(slowCalls, traffic.timed)) return "slow";
@@ -282,10 +216,6 @@ export function evaluateRoutes(
       ...(!isJudged && { errors: [] }),
       ...health,
       state,
-      issue:
-        state === "failing" || state === "slow" || state === "client-errors"
-          ? state
-          : null,
       p95Ms: p95Latency(summary.traffic),
       lastCall: new Date(
         Math.max(

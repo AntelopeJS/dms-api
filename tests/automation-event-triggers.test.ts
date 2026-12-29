@@ -29,7 +29,7 @@ import {
   routeHandler,
   unregisterRoutes,
 } from "./helpers/routes";
-import { recorder, sequence } from "./helpers/triggers";
+import { recorder, sequence, settle } from "./helpers/triggers";
 
 const SHOP_MODULE: ModuleInfo = {
   source: { type: "local" },
@@ -58,10 +58,6 @@ afterEach(() => {
   vi.useRealTimers();
   unregisterRoutes();
 });
-
-function settle(ms = 0): Promise<void> {
-  return vi.advanceTimersByTimeAsync(ms).then(() => undefined);
-}
 
 function captured(
   fields: Partial<RequestLogSummaryRow> = {},

@@ -264,6 +264,7 @@ describe("Overview comparisons", () => {
     const plain = await getStatusClasses(fakeModels(), windowFor("none"), null);
     expect(plain.items[0]?.description).toMatchObject({
       key: "api.overview.classes.share",
+      params: { share: { type: "number", value: 0.75, format: "percent" } },
     });
   });
 
@@ -287,8 +288,11 @@ describe("Overview comparisons", () => {
       },
     });
     const plain = await getSlowestRoutes(fakeModels(), windowFor("none"), null);
-    expect(plain.items[0]?.description).toMatchObject({
-      key: "api.overview.slowest.detail",
+    expect(plain.items[0]).toMatchObject({
+      id: "GET /a",
+      title: "GET /a",
+      value: 80,
+      description: { key: "api.overview.slowest.detail" },
     });
   });
 });
@@ -307,7 +311,16 @@ it("lists no path without a measured call among the slowest routes", async () =>
     windowFor("none"),
     null,
   );
-  expect(items.map(({ route }) => route)).toEqual(["GET /a"]);
+  expect(items.map(({ id }) => id)).toEqual(["GET /a"]);
+});
+
+it("lists no status classes when there are no calls", async () => {
+  const empty = await getStatusClasses(
+    { logs: new FakeLogs([]), stats: { getAll: async () => [] } },
+    windowFor("none"),
+    null,
+  );
+  expect(empty.items).toEqual([]);
 });
 
 describe("a redirect", () => {
@@ -428,13 +441,11 @@ describe("Routes comparisons", () => {
     });
   });
 
-  it("draws the error rate of the period before dashed, its vs figure in points", async () => {
+  it("draws the error rate of the period before dashed, with its vs figure", async () => {
     const chart = errorRateChart(await trafficFor("previous-period"));
     expect(chart).toMatchObject({
       value: 25,
       previousValue: 0,
-      delta: 25,
-      deltaUnit: "pt",
     });
     const [line] =
       "comparisonSeries" in chart ? (chart.comparisonSeries ?? []) : [];
@@ -443,12 +454,11 @@ describe("Routes comparisons", () => {
   });
 
   it("draws the average of the period before dashed, with its delta", async () => {
-    const chart = latencyChart(await trafficFor("previous-period"), 1000);
+    const chart = latencyChart(await trafficFor("previous-period"));
     expect(chart).toMatchObject({
       value: 80,
       previousValue: 40,
       delta: 100,
-      deltaUnit: "percent",
     });
     const [line] =
       "comparisonSeries" in chart ? (chart.comparisonSeries ?? []) : [];
@@ -458,7 +468,7 @@ describe("Routes comparisons", () => {
   it("draws the route charts alone without a comparison", async () => {
     const traffic = await trafficFor("none");
     const rate = errorRateChart(traffic);
-    const latency = latencyChart(traffic, 1000);
+    const latency = latencyChart(traffic);
     for (const chart of [rate, latency]) {
       expect(chart).not.toHaveProperty("comparisonSeries");
       expect(chart).not.toHaveProperty("previousValue");
@@ -477,7 +487,7 @@ describe("Routes top errors comparison", () => {
       windowFor("previous-period"),
       "GET /a",
     );
-    expect(items[0]).toMatchObject({ value: 24, previous: 0 });
+    expect(items[0]).toMatchObject({ value: 24 });
     expect(items[0]?.description).toMatchObject({
       key: "api.compare.with",
       params: { versus: text("compare.from_zero.previous_period") },
@@ -488,9 +498,15 @@ describe("Routes top errors comparison", () => {
       windowFor("none"),
       "GET /a",
     );
-    expect(plain.items[0]).not.toHaveProperty("previous");
-    expect(plain.items[0]?.description).toMatchObject({
-      key: "api.routes.statistics.server_error",
+    expect(plain.items[0]).toMatchObject({
+      id: "500:",
+      title: "500",
+      value: 24,
+      icon: "i-ph-x-circle",
+      description: { key: "api.routes.statistics.server_error" },
     });
+    expect(
+      (await routeTopErrors({ logs }, undefined, windowFor("none"), "")).items,
+    ).toEqual([]);
   });
 });

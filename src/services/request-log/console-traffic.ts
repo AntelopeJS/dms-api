@@ -2,6 +2,16 @@ import { getRegisteredRouteHandlers } from "@antelopejs/interface-api";
 import { normalizeRoutePath } from "@/db/tables/routes_statistics.table";
 import { INTERNAL_PATH_PREFIXES, INTERNAL_ROUTE_SUFFIX } from "@/types";
 
+/** Whether `path` equals one of `prefixes` or sits directly under it. */
+export function underPrefix(
+  path: string,
+  prefixes: readonly string[],
+): boolean {
+  return prefixes.some(
+    (prefix) => path === prefix || path.startsWith(`${prefix}/`),
+  );
+}
+
 /**
  * Traffic the console leaves out entirely, neither logged nor counted: its
  * own endpoints, the DMS's, and the page layouts the DMS frontend loads (see
@@ -9,9 +19,8 @@ import { INTERNAL_PATH_PREFIXES, INTERNAL_ROUTE_SUFFIX } from "@/types";
  */
 export function isInternalTraffic(rawPath: string, location?: string): boolean {
   return (
-    INTERNAL_PATH_PREFIXES.some(
-      (prefix) => rawPath === prefix || rawPath.startsWith(`${prefix}/`),
-    ) || isPageLayoutPath(location ?? rawPath)
+    underPrefix(rawPath, INTERNAL_PATH_PREFIXES) ||
+    isPageLayoutPath(location ?? rawPath)
   );
 }
 
@@ -51,12 +60,6 @@ export const DMS_CONSOLE_PATH_PREFIXES: readonly string[] = [
   "/api/tables",
 ];
 
-function underDmsConsolePrefix(path: string): boolean {
-  return DMS_CONSOLE_PATH_PREFIXES.some(
-    (prefix) => path === prefix || path.startsWith(`${prefix}/`),
-  );
-}
-
 /**
  * Where the DMS console's pages live. A client other than a browser (a
  * script, a link preview) loading one gets it through the DMS frontend,
@@ -83,12 +86,7 @@ const PAGE_METHODS = new Set(["GET", "HEAD"]);
 export function isDmsConsolePage(method: string, rawPath: string): boolean {
   if (!PAGE_METHODS.has(method.toUpperCase())) return false;
   const path = normalizeRoutePath(rawPath);
-  return (
-    path === "/" ||
-    DMS_CONSOLE_PAGE_PREFIXES.some(
-      (prefix) => path === prefix || path.startsWith(`${prefix}/`),
-    )
-  );
+  return path === "/" || underPrefix(path, DMS_CONSOLE_PAGE_PREFIXES);
 }
 
 /**
@@ -131,12 +129,13 @@ export function isDmsConsoleCall(
     const dms = dmsModuleOf(handlers());
     return !handler.module || !dms || handler.module === dms;
   }
-  if (!underDmsConsolePrefix(path) || !handler.module) return false;
+  if (!underPrefix(path, DMS_CONSOLE_PATH_PREFIXES) || !handler.module)
+    return false;
   return handler.module === dmsModuleOf(handlers());
 }
 
 /** Every registered handler answering requests, with its module. */
-function registeredHandlers(): HandlerOwner[] {
+export function registeredHandlers(): HandlerOwner[] {
   return getRegisteredRouteHandlers()
     .filter(({ handler }) => handler.mode === "handler")
     .map(({ handler }) => ({

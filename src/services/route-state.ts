@@ -1,28 +1,9 @@
 import { requestLogs, routeStatistics } from "@/db";
 import { HEALTH_THRESHOLDS } from "./health-rules";
 import { loadRouteHealth } from "./overview";
+import { firstCallDays } from "./routes-sync";
 import { scopeRouteKey } from "./scope";
 import { loadRollups } from "./traffic";
-
-/**
- * The first day each route was called, from the day rollups: the oldest
- * kept, so never further back than the statistics retention.
- */
-async function firstCalls(): Promise<Map<string, string>> {
-  const first = new Map<string, string>();
-  for (const route of await loadRollups(routeStatistics)) {
-    const days = route.statistics
-      .filter((day) => day.requestsCount > 0)
-      .map((day) => day.day);
-    if (days.length > 0) {
-      first.set(
-        scopeRouteKey(route.method, route.uri),
-        new Date(Math.min(...days)).toISOString(),
-      );
-    }
-  }
-  return first;
-}
 
 /**
  * Every route's health by the rules the Overview applies, over the same last
@@ -32,7 +13,7 @@ async function firstCalls(): Promise<Map<string, string>> {
 export async function routeStates() {
   const [{ lookback, routes }, first] = await Promise.all([
     loadRouteHealth({ logs: requestLogs }),
-    firstCalls(),
+    loadRollups(routeStatistics).then(firstCallDays),
   ]);
   const healthWindow = {
     from: lookback.from.toISOString(),
@@ -42,6 +23,7 @@ export async function routeStates() {
   const of = (method: string, path: string) => {
     const key = scopeRouteKey(method, path);
     const health = routes.get(key);
+    const firstDay = first.get(key);
     return {
       requests: health?.traffic.requests ?? 0,
       state: health?.state ?? ("idle" as const),
@@ -53,7 +35,8 @@ export async function routeStates() {
           }
         : null,
       p95Ms: health?.p95Ms ?? null,
-      firstCallAt: first.get(key) ?? null,
+      firstCallAt:
+        firstDay !== undefined ? new Date(firstDay).toISOString() : null,
       lastCallAt: health?.lastCall.toISOString() ?? null,
     };
   };

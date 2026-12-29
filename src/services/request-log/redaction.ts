@@ -439,16 +439,13 @@ export interface SanitizedBody {
 
 /**
  * Omits unstructured or malformed bodies that cannot be safely key-redacted. A
- * JSON scalar has no key to redact by: a bare string may be a token. A body a
- * handler set as an object is redacted in the JSON form a client receives, so a
- * `Date` or a `toJSON` instance is stored as it was sent.
+ * JSON scalar has no key to redact by: a bare string may be a token.
  */
 export function sanitizeBody(
   body: BodyValue,
   contentType: string,
 ): SanitizedBody {
   const mediaType = contentType.split(";")[0].trim().toLowerCase();
-  const text = body.kind === "text" ? bodyText(body.raw) : undefined;
   const isForm = mediaType === "application/x-www-form-urlencoded";
   if (
     !isForm &&
@@ -457,19 +454,16 @@ export function sanitizeBody(
   ) {
     return { omitted: "not-json", redacted: 0 };
   }
+  if (body.kind !== "text") {
+    return { omitted: "not-json", redacted: 0 };
+  }
+  const text = bodyText(body.raw);
   try {
     if (isForm) {
-      if (text === undefined) return { omitted: "malformed", redacted: 0 };
       const { value, redacted } = redactSearchParams(new URLSearchParams(text));
       return { text: value.toString(), redacted };
     }
-    if (text === undefined && body.kind !== "data") {
-      return { omitted: "not-json", redacted: 0 };
-    }
-    const serialised: string | undefined =
-      body.kind === "data" ? JSON.stringify(body.data) : text;
-    const parsed =
-      serialised === undefined ? undefined : parseExactJson(serialised);
+    const parsed = parseExactJson(text);
     if (!isObject(parsed) || JSON.isRawJSON(parsed)) {
       return { omitted: "not-json", redacted: 0 };
     }

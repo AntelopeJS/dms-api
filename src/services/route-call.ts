@@ -6,7 +6,7 @@ import { REQUEST_ID_HEADER, REQUEST_ID_MAX_LENGTH } from "@/types";
 import type { JsonBody } from "@/types/json";
 import { apiOrigin } from "./api-origin";
 import { logsLink, routeRef } from "./links";
-import { getRegisteredRouteHandlers } from "@antelopejs/interface-api";
+import { registeredHandlers } from "./request-log/console-traffic";
 import { isRefusedHandler, reachesRefusedRoute } from "./route-call-reach";
 import { findRouteHandler, parseRouteRef } from "./route-catalog";
 import { issueSourceToken } from "./tester-source";
@@ -65,15 +65,6 @@ function fail(message: string): never {
   throw new Error(message);
 }
 
-function registeredOwners() {
-  return getRegisteredRouteHandlers()
-    .filter(({ handler }) => handler.mode === "handler")
-    .map(({ handler }) => ({
-      location: handler.location,
-      module: handler.module,
-    }));
-}
-
 /** A segment the router reads whole as one parameter: it ends a name at `_`, `$` and `-`. */
 const SIMPLE_PARAMETER = /^:[A-Za-z0-9]+$/;
 
@@ -107,7 +98,7 @@ export function callableRoute(ref: string) {
   if (
     isRefusedHandler(
       { location: handler.location, module: handler.module },
-      registeredOwners,
+      registeredHandlers,
     )
   ) {
     refuseInternal(parsed.method, path);

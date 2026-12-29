@@ -104,7 +104,7 @@ function addLatency(bucket: TrafficBucket, min: number, max: number): void {
 }
 
 /** Fold one logged request into its bucket. */
-export function addSample(
+function addSample(
   bucket: TrafficBucket,
   sample: Pick<RequestLogSample, "statusCode" | "responseTimeMs">,
 ): void {

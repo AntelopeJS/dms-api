@@ -310,3 +310,26 @@ it("stores the client address the DMS resolves, not the one the client claims", 
     (await storedFor("/reset/:token", "/reset/1", sent)).ip,
   ).toBeUndefined();
 });
+
+it("captures HTTPResult headers, content type and JSON-serialised object body", async () => {
+  setConfig({
+    requestLogCaptureHeaders: ["content-type", "content-length", "x-tenant"],
+  });
+  const response = new HTTPResult(201, {
+    at: new Date(0),
+    token: SECRET,
+    ok: true,
+  });
+  response.addHeader("X-Tenant", "acme");
+  const log = await storedFor("/orders", "/orders", {}, response);
+  expect(log).toMatchObject({
+    statusCode: 201,
+    responseHeaders: {
+      "content-type": "application/json",
+      "x-tenant": "acme",
+    },
+    responseBody:
+      '{"at":"1970-01-01T00:00:00.000Z","token":"[REDACTED]","ok":true}',
+    redactions: { responseBody: 1 },
+  });
+});

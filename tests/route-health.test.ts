@@ -1,14 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { RequestLogSample } from "@/db/models/request_log.model";
-import { evaluateHealth } from "@/services/health-rules";
+import { evaluateHealth, ruleWindowsInfo } from "@/services/health-rules";
 import { callsByRoute, minutesOf } from "@/services/route-calls";
 import {
-  computeRouteHealth,
   evaluateRoutes,
-  issueOf,
   routesNeedingAttention,
 } from "@/services/route-health";
-import { addSample, emptyBucket, sumBuckets } from "@/services/traffic";
+import { sumBuckets } from "@/services/traffic";
 import { MS_PER_DAY, MS_PER_MINUTE } from "@/types";
 
 const NOW = new Date("2026-10-07T12:00:00.000Z");
@@ -146,30 +144,9 @@ describe("evaluateHealth", () => {
   });
 });
 
-describe("issueOf", () => {
-  const traffic = (requests: number, client = 0, server = 0) => {
-    const bucket = emptyBucket(0);
-    for (let index = 0; index < requests; index++) {
-      const status = index < server ? 500 : index < server + client ? 404 : 200;
-      addSample(bucket, { statusCode: status, responseTimeMs: 50 });
-    }
-    return bucket;
-  };
-
-  it("calls a route failing from 1 % of 5xx over enough calls", () => {
-    expect(issueOf(traffic(100, 0, 1), SLOW_MS)).toBe("failing");
-    expect(issueOf(traffic(10, 0, 5), SLOW_MS)).toBeNull();
-  });
-
-  it("flags client errors from 5 % of the calls", () => {
-    expect(issueOf(traffic(100, 5), SLOW_MS)).toBe("client-errors");
-    expect(issueOf(traffic(100, 4), SLOW_MS)).toBeNull();
-  });
-});
-
-describe("computeRouteHealth", () => {
+describe("evaluateRoutes", () => {
   it("groups errors by status and message, the most frequent first", () => {
-    const health = computeRouteHealth(
+    const health = evaluateRoutes(
       [
         [
           ...Array.from({ length: 3 }, () =>
@@ -185,6 +162,7 @@ describe("computeRouteHealth", () => {
           sample("/orders", 201, ago(1), 50, { method: "POST" }),
         ],
       ],
+      LOOKBACK,
       SLOW_MS,
     );
     const route = health.get("POST:/orders");
@@ -196,8 +174,9 @@ describe("computeRouteHealth", () => {
   });
 
   it("counts an unmeasured call without a 0 ms duration", () => {
-    const route = computeRouteHealth(
+    const route = evaluateRoutes(
       [[sample("/a", 200, ago(1), 100), sample("/a", 500, ago(1), null)]],
+      LOOKBACK,
       SLOW_MS,
     ).get("GET:/a");
     expect(route?.traffic.requests).toBe(2);
@@ -342,5 +321,16 @@ describe("a route called a few times an hour", () => {
     expect(windows?.degraded.from.getTime()).toBeLessThanOrEqual(
       windows?.down.from.getTime() ?? 0,
     );
+    expect(ruleWindowsInfo(windows ?? null)).toMatchObject({
+      down: {
+        requests: windows?.down.requests,
+        serverErrors: 60,
+      },
+      degraded: {
+        requests: windows?.degraded.requests,
+        serverErrors: 60,
+      },
+    });
+    expect(ruleWindowsInfo(null)).toBeNull();
   });
 });

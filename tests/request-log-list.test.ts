@@ -428,6 +428,22 @@ describe("listRequestLogs", () => {
   });
 });
 
+it("drops a negative offset and forwards a non-negative one", async () => {
+  const model = fakeModel();
+  await listRequestLogs(model, { offset: "-5" }, null);
+  await listRequestLogs(model, { offset: "10" }, null);
+  expect(model.rows).toHaveBeenNthCalledWith(
+    1,
+    expect.anything(),
+    expect.objectContaining({ offset: undefined }),
+  );
+  expect(model.rows).toHaveBeenNthCalledWith(
+    2,
+    expect.anything(),
+    expect.objectContaining({ offset: 10 }),
+  );
+});
+
 /** A day rollup of a route whose calls took `durations`. */
 function rollupDay(day: number, durations: number[]): DayStatistics {
   const latencyHistogram = emptyHistogram();

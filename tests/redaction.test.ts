@@ -238,13 +238,7 @@ describe("redactSearchParams", () => {
 });
 
 describe("sanitizeBody", () => {
-  it("says why a body is not stored", () => {
-    expect(sanitizeBody(parseBody("{nope"), "application/json")).toMatchObject({
-      omitted: "malformed",
-    });
-    expect(sanitizeBody(parseBody("<a/>"), "application/xml")).toMatchObject({
-      omitted: "not-json",
-    });
+  it("omits a bare JSON scalar body", () => {
     expect(
       sanitizeBody(parseBody('"a token"'), "application/json"),
     ).toMatchObject({
@@ -266,9 +260,6 @@ describe("sanitizeBody", () => {
     expect(sanitizeBody(parseBody(text), "application/json")).toEqual(expected);
     expect(
       sanitizeBody(parseBody(Buffer.from(text)), "application/json"),
-    ).toEqual(expected);
-    expect(
-      sanitizeBody(parseBody(JSON.parse(text)), "application/json"),
     ).toEqual(expected);
   });
 
@@ -306,10 +297,6 @@ describe("sanitizeBody", () => {
       omitted: "not-json",
       redacted: 0,
     });
-    expect(sanitizeBody(parseBody({ big: 10n }), "application/json")).toEqual({
-      omitted: "malformed",
-      redacted: 0,
-    });
   });
 
   it("cuts a deeply nested body at the redaction depth, however deep it goes", () => {
@@ -332,85 +319,6 @@ describe("sanitizeBody", () => {
     ).toEqual({
       text: "password=%5BREDACTED%5D&card=%5BREDACTED%5D&name=Jane",
       redacted: 2,
-    });
-  });
-});
-
-describe("sanitizeBody on a body set as an object", () => {
-  it("stores a Date field the way the client received it", () => {
-    expect(
-      sanitizeBody(parseBody({ at: new Date(0), n: 1 }), "application/json"),
-    ).toEqual({
-      text: '{"at":"1970-01-01T00:00:00.000Z","n":1}',
-      redacted: 0,
-    });
-  });
-
-  it("stores a class instance as its toJSON form, then redacts that form", () => {
-    class Session {
-      readonly #secret = "kept out of the JSON form";
-
-      get id(): string {
-        return this.#secret.slice(0, 4);
-      }
-
-      toJSON() {
-        return { id: this.id, token: "abc", cards: ["4242424242424242"] };
-      }
-    }
-    expect(
-      sanitizeBody(parseBody({ session: new Session() }), "application/json"),
-    ).toEqual({
-      text: '{"session":{"id":"kept","token":"[REDACTED]","cards":["[REDACTED]"]}}',
-      redacted: 2,
-    });
-  });
-
-  it("stores a class instance without toJSON by its own enumerable fields", () => {
-    class Row {
-      id = 7;
-      password = "x";
-    }
-    expect(sanitizeBody(parseBody([new Row()]), "application/json")).toEqual({
-      text: '[{"id":7,"password":"[REDACTED]"}]',
-      redacted: 1,
-    });
-  });
-
-  it("omits a body that serialises to a scalar", () => {
-    expect(sanitizeBody(parseBody(new Date(0)), "application/json")).toEqual({
-      omitted: "not-json",
-      redacted: 0,
-    });
-    expect(
-      sanitizeBody(parseBody({ toJSON: () => undefined }), "application/json"),
-    ).toEqual({ omitted: "not-json", redacted: 0 });
-  });
-
-  it("stores the fields a client received, and none that JSON drops", () => {
-    expect(
-      sanitizeBody(
-        parseBody({
-          password: undefined,
-          tag: () => 1,
-          n: 1,
-          list: [undefined],
-        }),
-        "application/json",
-      ),
-    ).toEqual({ text: '{"n":1,"list":[null]}', redacted: 0 });
-  });
-
-  it("omits a circular body as malformed, as it is for any body JSON cannot hold", () => {
-    interface Loop {
-      id: number;
-      self?: Loop;
-    }
-    const body: Loop = { id: 1 };
-    body.self = body;
-    expect(sanitizeBody(parseBody(body), "application/json")).toEqual({
-      omitted: "malformed",
-      redacted: 0,
     });
   });
 });

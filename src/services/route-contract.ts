@@ -300,8 +300,8 @@ export async function loadContractTraffic(
   ]);
   return {
     samples,
-    successful: successful.results.sort(newestFirst),
-    latest: latest.results.sort(newestFirst),
+    successful: successful.sort(newestFirst),
+    latest: latest.sort(newestFirst),
   };
 }
 

@@ -1,5 +1,5 @@
 import { seedLogs } from "../../seed.mjs";
-import { check, list, mon, num, pick, same, saveSettings, settled, text, traffic, openPage } from "../../api.mjs";
+import { check, isText, list, mon, num, pick, same, saveSettings, settled, text, traffic, openPage } from "../../api.mjs";
 import { named } from "./shared.mjs";
 
 /** @typedef {import("../../api.mjs").Ctx} Ctx */
@@ -42,10 +42,15 @@ export const comparison = [
       const attention = await settled(ctx, "attention", "/overview/attention", (body) => list(body, "items").length >= 2);
       const hour = await settled(ctx, "traffic over the last hour", "/overview/traffic?preset=last-hour", (body) => num(body, "value") === 83);
       const day = await mon(ctx, "traffic over the last 24 hours", "/overview/traffic?preset=last-24h");
-      const flagged = list(attention.body, "items").map((item) => [text(item, "route"), text(item, "state")]).toSorted((left, right) => String(left[0]).localeCompare(String(right[0])));
+      const metaState = (/** @type {unknown} */ item) => {
+        const meta = pick(item, "meta");
+        return Array.isArray(meta) && isText(meta[0]) ? meta[0] : "";
+      };
+      const flagged = list(attention.body, "items").map((item) => [text(item, "title"), metaState(item)]).toSorted((left, right) => String(left[0]).localeCompare(String(right[0])));
+      const itemsRoute = list(attention.body, "items").find((item) => text(item, "title") === "GET /fx/items/:id");
       await ctx.verify("the edges", [
-        same("only the routes at or past an edge are flagged", flagged, [["GET /fx/blob", "client-errors"], ["GET /fx/items/:id", "client-errors"]]),
-        same("the 20 calls with one client error read 5%", num(list(attention.body, "items").find((item) => text(item, "route") === "GET /fx/items/:id"), "metrics", "clientErrorRate"), 5),
+        same("only the routes at or past an edge are flagged", flagged, [["GET /fx/blob", "$api.overview.attention.client_errors"], ["GET /fx/items/:id", "$api.overview.attention.client_errors"]]),
+        same("the 20 calls with one client error read 5%", num(list(itemsRoute, "meta")[0], "params", "rate", "value"), 0.05),
         same("the last hour holds the 83 calls, the last 24 hours the 20 seeded ones too", [num(hour.body, "value"), num(day.body, "value")], [83, 103]),
       ]);
       const tab = await ctx.tab("admin");

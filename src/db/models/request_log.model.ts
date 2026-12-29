@@ -3,7 +3,6 @@ import {
   type PickedEvent,
 } from "@antelopejs/interface-event-store";
 import { isString } from "../../guards";
-import { REQUEST_LOG_LIST_MAX_ROWS } from "../../types/constants";
 import {
   type DeletedMember,
   logsPerPage,
@@ -16,14 +15,7 @@ import { RequestLog } from "../tables/request_log.table";
 
 export { type DeletedMember, withoutMember } from "./request_log.erasure";
 export { type RequestLogFilters } from "./request_log.filters";
-export { pathEncoded, requestIdPrefix } from "./request_log.search";
 export { type RequestLogStatusClass } from "./request_log.status";
-
-/** One page of requests, each holding `Field` and its `_id` alone. */
-export interface RequestLogPage<Field extends keyof RequestLog> {
-  results: PickedEvent<RequestLog, Field>[];
-  nextCursor: string | null;
-}
 
 /**
  * The fields a request table row is built from, read without the bodies,
@@ -302,12 +294,12 @@ export class RequestLogModel {
   async query<const Field extends keyof RequestLog>(
     filters: RequestLogFilters,
     fields: readonly Field[],
-  ): Promise<RequestLogPage<Field>> {
-    const { events, next } = await this.events.read({
+  ): Promise<PickedEvent<RequestLog, Field>[]> {
+    const { events } = await this.events.read({
       ...pageOf(filters),
       fields,
     });
-    return { results: events, nextCursor: cursorText(next) };
+    return events;
   }
 
   /**
@@ -347,11 +339,8 @@ export class RequestLogModel {
     const { events } = await this.events.read({
       ...matchOf(filters),
       sort: { field: options.sortKey, direction: options.sortDirection },
-      offset: Math.max(0, options.offset ?? 0),
-      limit: Math.min(
-        options.limit ?? DEFAULT_LIMIT,
-        REQUEST_LOG_LIST_MAX_ROWS,
-      ),
+      offset: options.offset ?? 0,
+      limit: options.limit ?? DEFAULT_LIMIT,
       fields: LIST_FIELDS,
     });
     return events.map(asRow);

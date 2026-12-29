@@ -35,11 +35,6 @@ export type RoutesStore = Pick<
 /** The statistics the first day a route was called is read from. */
 export type StatisticsSource = Pick<RouteStatisticsModel, "getAll">;
 
-/** `METHOD:path`, canonical: `/api/orders/` and `/api/orders` are one route. */
-function getRouteKey(method: string, uri: string): string {
-  return getRouteStatsKey(method, uri);
-}
-
 /**
  * Resolve the set of module ids considered "own": modules whose source is the
  * local project rather than a downloaded package. Routes registered by any
@@ -91,7 +86,7 @@ function splitDuplicates(rows: Route[]) {
   const existingByKey = new Map<string, Route>();
   const duplicateIds: string[] = [];
   for (const row of [...rows].sort((a, b) => (a._id < b._id ? -1 : 1))) {
-    const key = getRouteKey(row.method, row.uri);
+    const key = getRouteStatsKey(row.method, row.uri);
     if (existingByKey.has(key)) duplicateIds.push(row._id);
     else existingByKey.set(key, row);
   }
@@ -103,7 +98,6 @@ function computeInserts(
   registeredByKey: Map<string, RegisteredRoute>,
   existingByKey: Map<string, Route>,
   ownModules: ReadonlySet<string>,
-  now: Date,
 ) {
   return [...registeredByKey.entries()]
     .filter(([key]) => !existingByKey.has(key))
@@ -112,8 +106,6 @@ function computeInserts(
       uri: normalizeRoutePath(r.location),
       method: normalizeRouteMethod(r.method),
       ...ownershipOf(r, ownModules),
-      createdAt: now,
-      updatedAt: now,
     }));
 }
 
@@ -168,14 +160,20 @@ function withoutConsole(
 }
 
 /** The first day each route was called, from its daily statistics. */
-async function firstCalls(
-  stats: StatisticsSource,
-): Promise<Map<string, number>> {
+export function firstCallDays(
+  routes: ReadonlyArray<{
+    method: string;
+    uri: string;
+    statistics: ReadonlyArray<{ day: number; requestsCount: number }>;
+  }>,
+): Map<string, number> {
   const first = new Map<string, number>();
-  for (const route of await stats.getAll()) {
-    const days = route.statistics.map((day) => day.day);
+  for (const route of routes) {
+    const days = route.statistics
+      .filter((day) => day.requestsCount > 0)
+      .map((day) => day.day);
     if (days.length > 0) {
-      first.set(getRouteKey(route.method, route.uri), Math.min(...days));
+      first.set(getRouteStatsKey(route.method, route.uri), Math.min(...days));
     }
   }
   return first;
@@ -195,10 +193,10 @@ export async function backdateRoutes(
   try {
     const [routes, first] = await Promise.all([
       routesModel.getAll(),
-      firstCalls(stats),
+      stats.getAll().then(firstCallDays),
     ]);
     const later = routes.flatMap((route) => {
-      const day = first.get(getRouteKey(route.method, route.uri));
+      const day = first.get(getRouteStatsKey(route.method, route.uri));
       return day !== undefined && (route.createdAt?.getTime() ?? Infinity) > day
         ? [{ id: route._id, day }]
         : [];
@@ -214,7 +212,7 @@ export async function backdateRoutes(
 /** Registered routes as a comparable string: what a sync last wrote. */
 function signatureOf(registeredRoutes: RegisteredRoute[]): string {
   return registeredRoutes
-    .map((r) => `${getRouteKey(r.method, r.location)}@${r.module ?? ""}`)
+    .map((r) => `${getRouteStatsKey(r.method, r.location)}@${r.module ?? ""}`)
     .sort()
     .join("\n");
 }
@@ -233,23 +231,20 @@ async function runSync(
   routesModel: RoutesStore,
   registeredRoutes: RegisteredRoute[],
 ): Promise<void> {
-  const [existingRoutes, localModules] = await Promise.all([
+  const [existingRoutes, ownModules] = await Promise.all([
     routesModel.getAll(),
-    getOwnModuleIds(),
+    getOwnRouteModules(registeredRoutes),
   ]);
-  const ownModules = withoutConsole(localModules, registeredRoutes);
-  const now = new Date();
 
   const { existingByKey, duplicateIds } = splitDuplicates(existingRoutes);
   const registeredByKey = new Map(
-    registeredRoutes.map((r) => [getRouteKey(r.method, r.location), r]),
+    registeredRoutes.map((r) => [getRouteStatsKey(r.method, r.location), r]),
   );
 
   const routesToInsert = computeInserts(
     registeredByKey,
     existingByKey,
     ownModules,
-    now,
   );
   const routesToUpdate = computeUpdates(
     existingByKey,

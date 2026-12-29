@@ -1,4 +1,7 @@
-import type { ComponentInfoSerialized } from "@antelopejs/interface-dms/component";
+import type {
+  Component,
+  ComponentInfoSerialized,
+} from "@antelopejs/interface-dms/component";
 import { describe, expect, it } from "vitest";
 import { isObject } from "@/guards";
 import { RoutesPage, thresholdLabel } from "@/pages/routes";
@@ -58,23 +61,39 @@ describe("RoutesPage", () => {
     expect(guard.children?.map(({ id }) => id)).toEqual(["grid"]);
   });
 
-  it("keeps the slow threshold within the response time axis, p95 apart", () => {
-    const { options } = blockAt(RoutesPage.explorer.serializeSync(), [
-      "tabs",
-      "statistics",
-      "grid",
-      "charts",
-      "latency",
-      "chart",
-    ]);
+  it("keeps the slow threshold within the response time axis, p95 apart", async () => {
+    const path = ["tabs", "statistics", "grid", "charts", "latency", "chart"];
+    const { options } = blockAt(RoutesPage.explorer.serializeSync(), path);
     expect(options).toMatchObject({
       autoYRange: {},
       color: ["info", "neutral", "secondary"],
       rawOptions: [{ key: "markers" }],
     });
+    let current: Component<unknown> = RoutesPage.explorer;
+    for (const id of path) {
+      const info = await current.componentInfo;
+      const child = info.children?.find((entry) => entry.id === id);
+      if (!child) throw new Error(`no child ${id}`);
+      current = child.component;
+    }
+    const filtered: unknown = await current.onFilterCallback?.(
+      new Set(),
+      {},
+      "",
+      { user: undefined, tenantId: "" },
+    );
+    expect(filtered).toMatchObject({
+      annotations: [
+        expect.objectContaining({
+          y: 1000,
+          label: "≥ 1 s",
+          dashed: true,
+        }),
+      ],
+    });
   });
 
-  it("shows the latency's delta against the comparison, slower as worse", () => {
+  it("shows the latency's delta against the comparison, slower as worse, in whole milliseconds", () => {
     const { options } = blockAt(RoutesPage.explorer.serializeSync(), [
       "tabs",
       "statistics",
@@ -84,6 +103,8 @@ describe("RoutesPage", () => {
     ]);
     expect(options).toMatchObject({
       invert: true,
+      valueFormat: "number",
+      valuePrecision: 0,
     });
   });
 
@@ -98,17 +119,6 @@ describe("RoutesPage", () => {
       ]);
       expect(options).toMatchObject({ showSeriesLegend: true });
     }
-  });
-
-  it("labels the response time axis in whole milliseconds", () => {
-    const { options } = blockAt(RoutesPage.explorer.serializeSync(), [
-      "tabs",
-      "statistics",
-      "grid",
-      "charts",
-      "latency",
-    ]);
-    expect(options).toMatchObject({ valueFormat: "number", valuePrecision: 0 });
   });
 });
 

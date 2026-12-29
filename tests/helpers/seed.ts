@@ -46,7 +46,6 @@ export interface LogBatch {
   requestHeaders?: Record<string, string>;
   requestBody?: string;
   responseBody?: string;
-  responseTimeMs?: number;
 }
 
 /** Inserts request logs, as the capture stores them, with the user agent `seed`. */
@@ -62,7 +61,7 @@ export async function seedLogs(dms: Dms, batch: LogBatch): Promise<void> {
     uri: batch.uri ?? "/fx/ok",
     rawPath: batch.uri ?? "/fx/ok",
     statusCode: batch.statusCode ?? 200,
-    responseTimeMs: batch.responseTimeMs ?? 5,
+    responseTimeMs: 5,
     error: batch.message ? { message: batch.message } : null,
     routeId: batch.isStray ? null : "seeded",
     routeMethod: null,
@@ -132,8 +131,6 @@ export interface StatisticsDay {
   zoneHours?: number;
   requests: number;
   serverErrors?: number;
-  clientErrors?: number;
-  averageMs?: number;
 }
 
 function dayStartIn(zoneHours: number, daysAgo: number): number {
@@ -151,7 +148,7 @@ export async function seedStatistics(
   dms: Dms,
   day: StatisticsDay,
 ): Promise<void> {
-  const average = day.averageMs ?? 10;
+  const average = 10;
   const entry = {
     day:
       day.zoneHours === undefined
@@ -162,7 +159,7 @@ export async function seedStatistics(
     minResponseTime: average,
     maxResponseTime: average,
     totalResponseTime: average * day.requests,
-    clientErrorsCount: day.clientErrors ?? 0,
+    clientErrorsCount: 0,
     serverErrorsCount: day.serverErrors ?? 0,
     timedRequestsCount: day.requests,
     latencyHistogram: [day.requests, ...Array.from({ length: 17 }, () => 0)],

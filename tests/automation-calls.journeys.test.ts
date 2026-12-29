@@ -6,14 +6,14 @@ import {
   INTERVAL_WAIT_MS,
   TRIGGER_PATH,
   WITH_NODES,
+  activate,
 } from "./helpers/automation";
-import { type Dms, type Fields, test } from "./helpers/dms";
+import { type Dms, test } from "./helpers/dms";
 import { readDocuments, seedRouteWatch } from "./helpers/seed";
 
 const CAPTURED = "api.request-captured";
 const ROUTES_CHANGED = "api.route-registered";
 
-const activationSchema = z.object({ activation: z.string() });
 const emissionsSchema = z.object({
   emissions: z.array(z.object({}).passthrough()),
 });
@@ -47,14 +47,6 @@ async function countedCalls(dms: Dms): Promise<number> {
     if (callsToday > 0 || Date.now() > deadline) return callsToday;
     await new Promise((done) => setTimeout(done, 500));
   }
-}
-
-async function activate(dms: Dms, id: string, config: Fields): Promise<string> {
-  const answer = await dms.api("POST", `${TRIGGER_PATH}/${id}/activate`, {
-    body: config,
-    as: "anon",
-  });
-  return activationSchema.parse(answer.body).activation;
 }
 
 async function emissions(dms: Dms, key: string) {

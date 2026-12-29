@@ -1,37 +1,15 @@
-import type { BlockText } from "@antelopejs/interface-dms/base/types/composed-text";
 import type { RequestLogModel } from "@/db";
 import { aggregateMemo } from "./aggregate-cache";
 import { shownComparison, versusText, withVersus } from "./comparison";
 import { count, text } from "./composed-text";
 import { logsLink } from "./links";
+import { type TopListItemPayload } from "./overview";
 import type { RequestLogErrorGroup } from "@/db/models/request_log.model";
 import { mergeErrorGroups } from "./route-health";
 import type { RouteKey } from "./route-statistics";
 import { scopeRouteKey } from "./scope";
 import { rangeKey } from "./traffic-samples";
-import {
-  describeWindow,
-  horizonOf,
-  type TimeRange,
-  type TimeWindow,
-  type WindowInfo,
-} from "./window";
-
-/** One row of a DMS `TopListCard`. */
-export interface RouteErrorItem {
-  id: string;
-  title: string;
-  description: BlockText;
-  value: number;
-  icon: string;
-  to: string;
-  status: number;
-  message: string | null;
-  first: string;
-  last: string;
-  /** Its count over the period compared with; absent without one. */
-  previous?: number;
-}
+import { horizonOf, type TimeRange, type TimeWindow } from "./window";
 
 const TOP_ERRORS_LIMIT = 5;
 const CLIENT_ERROR = 400;
@@ -100,9 +78,8 @@ export async function routeTopErrors(
   route: RouteKey | undefined,
   window: TimeWindow,
   ref: string,
-): Promise<{ items: RouteErrorItem[]; window: WindowInfo }> {
-  const info = describeWindow(window);
-  if (!route) return { items: [], window: info };
+): Promise<{ items: TopListItemPayload[] }> {
+  if (!route) return { items: [] };
   const groups = await routeErrorGroups(models, route, window);
   const before = await previousErrorCounts(models, route, window);
   const comparison = shownComparison(window);
@@ -136,13 +113,7 @@ export async function routeTopErrors(
           period: window,
           from: "routes",
         }),
-        status: group.status,
-        message: group.message,
-        first: group.first.toISOString(),
-        last: group.last.toISOString(),
-        ...(previous !== undefined && { previous }),
       };
     }),
-    window: info,
   };
 }
