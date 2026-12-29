@@ -10,7 +10,7 @@ import {
   type RouteInspection,
 } from "./introspection";
 import { routeRef } from "./links";
-import { isPageLayoutPath } from "./request-log/capture";
+import { isPageLayoutPath } from "./request-log/console-traffic";
 import { pathParamNames } from "./request-log/path-params";
 import {
   contractOf,

@@ -113,16 +113,13 @@ function routeFilter(query: SourceQuery): string | undefined {
   return query.filter_route?.replace(/^[a-z_]+:/, "").trim() || undefined;
 }
 
-const STATUS_TONES: Partial<Record<ReturnType<typeof statusClassOf>, Tone>> = {
+const STATUS_TONES: Record<ReturnType<typeof statusClassOf>, Tone> = {
   "5xx": "error",
   "4xx": "warning",
   "3xx": "info",
   "2xx": "success",
+  "1xx": "neutral",
 };
-
-function statusToneOf(status: number): Tone {
-  return STATUS_TONES[statusClassOf(status)] ?? "neutral";
-}
 
 /** `2xx`… of a status, as the tabs and the pills group them. */
 export function statusClassOf(status: number) {
@@ -304,6 +301,7 @@ export function toRow(log: RequestLogListItem): RequestLogRow {
   const slow =
     duration !== null && duration >= getConfig().requestSlownessThreshold;
   const message = log.errorMessage ?? null;
+  const statusClass = statusClassOf(log.statusCode);
   return {
     _id: log._id,
     timestamp: log.timestamp.toISOString(),
@@ -311,8 +309,8 @@ export function toRow(log: RequestLogListItem): RequestLogRow {
     path: log.rawPath,
     route: routeRef(log.routeMethod ?? log.method, log.uri),
     status: String(log.statusCode),
-    statusClass: statusClassOf(log.statusCode),
-    statusTone: statusToneOf(log.statusCode),
+    statusClass,
+    statusTone: STATUS_TONES[statusClass],
     responseTimeMs: rowDuration(duration),
     slow,
     durationTone: slow ? "warning" : null,

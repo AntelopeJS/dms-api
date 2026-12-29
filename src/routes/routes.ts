@@ -14,11 +14,11 @@ import { normalizeRoutePath } from "@/db/tables/routes_statistics.table";
 import { RoutesPage } from "@/pages/routes";
 import { apiOrigin } from "@/services/api-origin";
 import { routeRef } from "@/services/links";
-import { overviewModels } from "@/services/overview";
+import { type ChartCardPayload, overviewModels } from "@/services/overview";
 import {
   isDmsConsoleCall,
   isInternalTraffic,
-} from "@/services/request-log/capture";
+} from "@/services/request-log/console-traffic";
 import {
   findRoute,
   getRouteDetail,
@@ -29,13 +29,11 @@ import { routeTopErrors } from "@/services/route-errors";
 import {
   errorRateChart,
   type EmptyChartPayload,
-  type LatencyChartPayload,
   latencyChart,
   loadRouteTraffic,
   routeActivity,
   type RouteActivityPayload,
   routeSummary,
-  type RouteChartPayload,
   type RouteSummaryPayload,
   type RouteTraffic,
 } from "@/services/route-statistics";
@@ -214,7 +212,7 @@ export class RoutesController extends Controller("/api/monitoring/routes") {
     )
     _user: User,
     @Context() context: RequestContext,
-  ): Promise<RouteChartPayload | EmptyChartPayload> {
+  ): Promise<ChartCardPayload | EmptyChartPayload> {
     return errorRateChart(await trafficOf(context));
   }
 
@@ -225,7 +223,7 @@ export class RoutesController extends Controller("/api/monitoring/routes") {
     )
     _user: User,
     @Context() context: RequestContext,
-  ): Promise<LatencyChartPayload | EmptyChartPayload> {
+  ): Promise<ChartCardPayload | EmptyChartPayload> {
     return latencyChart(await trafficOf(context));
   }
 

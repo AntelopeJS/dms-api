@@ -23,7 +23,7 @@ import { logsLink, routeLink, routeRef, testerLink } from "@/services/links";
 import { getMaxLogDays } from "@/services/period";
 import { windowQueryFrom } from "@/services/window";
 import { canReadLog, type LogTable } from "@/services/request-log/access";
-import { getRequestLog, getRouteLatency } from "@/services/request-log/read";
+import { getRouteLatency } from "@/services/request-log/read";
 import {
   listRequestLogs,
   type RequestLogListOptions,
@@ -104,7 +104,7 @@ function capturedOf(log: RequestLog) {
  * 404, not a 403: it is not told apart from a missing one.
  */
 async function logDetail(id: string, table: LogTable, reader: User) {
-  const log = await getRequestLog(requestLogs, id);
+  const log = await requestLogs.get(id);
   ensure(log, 404, REFUSALS.logNotFound);
   const method = log.routeMethod ?? log.method;
   const ref = routeRef(method, log.uri);

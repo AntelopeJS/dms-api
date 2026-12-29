@@ -6,6 +6,7 @@ import {
   roundPercent,
   scopedWindowTraffic,
   type TopListItemPayload,
+  windowTrafficPair,
 } from "./overview";
 import {
   averageLatency,
@@ -15,9 +16,8 @@ import {
   type TrafficBucket,
   type TrafficModels,
   type WindowTraffic,
-  windowTraffic,
 } from "./traffic";
-import { describeWindow, type TimeWindow, type WindowInfo } from "./window";
+import type { TimeWindow } from "./window";
 
 /**
  * The Overview's top lists over the page's period: the responses by status
@@ -55,13 +55,6 @@ const STATUS_CLASS_ROWS: StatusClassRow[] = [
   },
 ];
 
-/** A status class row: its count as the value, its share as a number. */
-export interface StatusClassItem extends TopListItemPayload {
-  statusClass: StatusClass;
-  /** Share of the window's calls, in percent (one decimal). */
-  share: number;
-}
-
 /**
  * Responses by status class over the window, with their share and, under a
  * comparison, their calls against the period compared with ("12.4 % of
@@ -71,13 +64,12 @@ export async function getStatusClasses(
   models: TrafficModels,
   window: TimeWindow,
   keys: ScopeKeys,
-): Promise<{ items: StatusClassItem[]; total: number; window: WindowInfo }> {
+): Promise<{ items: TopListItemPayload[] }> {
   const { current, previous } = await scopedWindowTraffic(models, window, keys);
   const total = sumBuckets(current);
   const before = previous ? sumBuckets(previous) : null;
   const comparison = shownComparison(window);
-  const info = describeWindow(window);
-  if (total.requests === 0) return { items: [], total: 0, window: info };
+  if (total.requests === 0) return { items: [] };
   return {
     items: STATUS_CLASS_ROWS.map((row) => {
       const calls = row.count(total);
@@ -86,7 +78,6 @@ export async function getStatusClasses(
       });
       return {
         id: row.id,
-        statusClass: row.id,
         title: `$api.overview.classes.${row.id}`,
         description: withVersus(
           share,
@@ -95,31 +86,14 @@ export async function getStatusClasses(
             : undefined,
         ),
         value: calls,
-        share: roundPercent(calls / total.requests),
         icon: row.icon,
         to: logsLink({ ...row.logs, period: window, from: "overview" }),
       };
     }),
-    total: total.requests,
-    window: info,
   };
 }
 
 const SLOWEST_LIMIT = 5;
-
-/** A slowest-routes row: its average as the value, the rest as numbers. */
-export interface SlowRouteItem extends TopListItemPayload {
-  route: string;
-  averageMs: number;
-  /**
-   * Exact over a window read from the logs, estimated from the latency
-   * histograms over a longer one, never above `maxMs`; null without a
-   * measured call.
-   */
-  p95Ms: number | null;
-  maxMs: number;
-  requests: number;
-}
 
 /** "p95 300 ms · max 300 ms · 6 calls" under a slowest route of the Overview. */
 function slowRouteDetail(route: {
@@ -162,13 +136,8 @@ export async function getSlowestRoutes(
   models: TrafficModels,
   window: TimeWindow,
   keys: ScopeKeys,
-): Promise<{ items: SlowRouteItem[]; window: WindowInfo }> {
-  const [traffic, previous] = await Promise.all([
-    windowTraffic(models, window, window.granularity),
-    window.previous
-      ? windowTraffic(models, window.previous, window.granularity)
-      : Promise.resolve(null),
-  ]);
+): Promise<{ items: TopListItemPayload[] }> {
+  const [traffic, previous] = await windowTrafficPair(models, window);
   const rows: Array<{ key: string; total: TrafficBucket }> = [];
   for (const [key, buckets] of traffic.routes) {
     if (keys && !keys.has(key)) continue;
@@ -194,14 +163,9 @@ export async function getSlowestRoutes(
           }),
           slowRouteVersus(window, averageLatency(total), previous, key),
         ),
-        route: ref,
         value: average,
-        averageMs: average,
-        p95Ms: p95 === null ? null : Math.round(p95),
-        maxMs: Math.round(total.maxLatency),
-        requests: total.requests,
         to: routeLink(ref, undefined, window),
       };
     });
-  return { items, window: describeWindow(window) };
+  return { items };
 }

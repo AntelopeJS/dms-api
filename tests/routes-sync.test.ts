@@ -7,7 +7,10 @@ import {
 } from "@antelopejs/interface-core/modules";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DeepPartial } from "@antelopejs/interface-database-decorators";
+import { routeStatistics } from "@/db";
 import type { Route } from "@/db/tables/routes.table";
+import { clearAggregateCache } from "@/services/aggregate-cache";
+import { routeStates } from "@/services/route-state";
 import {
   backdateRoutes,
   ensureRoutesSynced,
@@ -17,7 +20,9 @@ import {
 } from "@/services/routes-sync";
 import { isString } from "@/guards";
 import { emptyHistogram } from "@/services/statistics-utils";
+import { forgetRecentScan } from "@/services/traffic";
 import type { DayStatistics } from "@/types";
+import { serveEvents } from "./helpers/events";
 import {
   registerRoutes,
   routeHandler,
@@ -84,13 +89,12 @@ class FakeRoutes implements RoutesStore {
     );
   }
   insert(route: Partial<Route>) {
-    const { uri, method, module, own, updatedAt } = route;
+    const { uri, method, module, own } = route;
     if (
       uri === undefined ||
       method === undefined ||
       module === undefined ||
-      own === undefined ||
-      updatedAt === undefined
+      own === undefined
     ) {
       throw new Error("The sync inserts complete routes.");
     }
@@ -105,7 +109,7 @@ class FakeRoutes implements RoutesStore {
       module,
       own,
       createdAt: new Date(NOW),
-      updatedAt: new Date(updatedAt),
+      updatedAt: new Date(NOW),
     });
     return Promise.resolve([_id]);
   }
@@ -247,6 +251,34 @@ describe("backdateRoutes", () => {
     const post = [...routes.rows.values()].find((r) => r.method === "POST");
     expect(get?.createdAt.getTime()).toBe(firstCall);
     expect(post?.createdAt.getTime()).toBe(NOW);
+  });
+
+  it("reports the earliest day with calls as firstCallAt in routeStates, skipping 0-call days", async () => {
+    clearAggregateCache();
+    forgetRecentScan();
+    serveEvents();
+    const zeroDay = NOW - 90 * DAY;
+    const firstCall = NOW - 30 * DAY;
+    vi.spyOn(routeStatistics, "getAll").mockResolvedValue([
+      {
+        method: "GET",
+        uri: "/api/orders",
+        statistics: [
+          { ...oneCall(zeroDay), requestsCount: 0 },
+          oneCall(NOW - DAY),
+          oneCall(firstCall),
+        ],
+      },
+    ]);
+    try {
+      const states = await routeStates();
+      expect(states.of("GET", "/api/orders/").firstCallAt).toBe(
+        new Date(firstCall).toISOString(),
+      );
+      expect(states.of("POST", "/api/orders").firstCallAt).toBeNull();
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 });
 

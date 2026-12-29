@@ -9,7 +9,7 @@ import {
 import type { HealthVerdict } from "@/services/overview";
 import type { RouteHealthState } from "@/services/route-health";
 import { emptyBucket } from "@/services/traffic";
-import { recorder, sequence } from "./helpers/triggers";
+import { recorder, sequence, settle } from "./helpers/triggers";
 
 const NOW = new Date("2026-11-20T10:00:30.000Z");
 
@@ -20,10 +20,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
 });
-
-function settle(ms = 0): Promise<void> {
-  return vi.advanceTimersByTimeAsync(ms).then(() => undefined);
-}
 
 function verdict(
   value: HealthVerdict,
@@ -150,7 +146,6 @@ function routeState(
     method: "GET",
     uri: "/api/orders",
     traffic: { ...emptyBucket(0), requests: 40, serverErrors: 2 },
-    issue: null,
     errors: [],
     state,
     verdict: state === "failing" ? "degraded" : "operational",

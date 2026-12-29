@@ -127,7 +127,7 @@ describe("a figure of the console", () => {
     const statuses = [200, 204, 302, 304, 404, 499, 500, 503];
     const window = resolveWindow({ preset: "last-24h" }, "last-24h", now);
     const { items } = await getStatusClasses(modelsOf(statuses), window, null);
-    const listed = items.map(({ statusClass, to }) => {
+    const listed = items.map(({ id, to }) => {
       const link = query(to ?? "");
       const { statusClass: tab, statusMax = Infinity } = filtersFromQuery({
         filter_statusClass: `is:${link.get("requests.tab")}`,
@@ -137,7 +137,7 @@ describe("a figure of the console", () => {
         ? STATUS_CLASS_RANGES[tab]
         : { min: 0 };
       return [
-        statusClass,
+        id,
         statuses.filter(
           (status) => status >= min && status < max && status <= statusMax,
         ),

@@ -3,7 +3,6 @@ import type {
   RequestLogFilters,
   RequestLogSummaryPage,
 } from "@/db/models/request_log.model";
-import type { RequestLog } from "@/db/tables/request_log.table";
 import { type DayStatistics, MS_PER_DAY } from "@/types";
 import { createMemo } from "../../memo";
 import { emptyHistogram, histogramQuantile } from "../statistics-utils";
@@ -35,13 +34,6 @@ export function queryRequestSummariesScoped(
     ...filters,
     routeKeys: [...keys],
   });
-}
-
-export async function getRequestLog(
-  model: RequestLogModel,
-  id: string,
-): Promise<RequestLog | undefined> {
-  return model.get(id);
 }
 
 /** Days of traffic a route's latency is read over, in the request panel. */

@@ -20,23 +20,18 @@ export class ApiSettings extends Table {
   @Field("string")
   declare scope: string;
 
-  /** Override of statisticsLifetime (ms); null → config default. */
   @Field("number")
   declare statisticsLifetime: number | null;
 
-  /** Override of requestLogRetention (ms); null → config default. */
   @Field("number")
   declare requestLogRetention: number | null;
 
-  /** Override of requestSlownessThreshold (ms); null → config default. */
   @Field("number")
   declare requestSlownessThreshold: number | null;
 
-  /** Override of requestLogMaxBodySize (bytes); null → config default. */
   @Field("number")
   declare requestLogMaxBodySize: number | null;
 
-  /** Override of requestLogCaptureHeaders; null → config default. */
   @Field(["string"])
   declare requestLogCaptureHeaders: string[] | null;
 

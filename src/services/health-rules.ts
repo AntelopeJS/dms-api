@@ -355,8 +355,6 @@ function windowsAt(
  * verdict, or a route's state, was read over.
  */
 export interface RuleWindowInfo {
-  from: string;
-  to: string;
   minutes: number;
   requests: number;
   serverErrors: number;
@@ -373,8 +371,6 @@ const TWO_DECIMALS = 100;
 
 function ruleWindowInfo(window: RuleWindow): RuleWindowInfo {
   return {
-    from: window.from.toISOString(),
-    to: window.to.toISOString(),
     minutes: Math.round(
       (window.to.getTime() - window.from.getTime()) / MS_PER_MINUTE,
     ),

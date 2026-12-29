@@ -46,6 +46,7 @@ import {
   sumBuckets,
   type TrafficBucket,
   type TrafficModels,
+  type WindowTraffic,
   windowTraffic,
 } from "./traffic";
 import { rangeKey, samplesIn, scopeId } from "./traffic-samples";
@@ -67,9 +68,6 @@ export type { HealthVerdict };
 
 interface HealthMetric {
   value: number;
-  /** Change against the previous 24 h, in percent; null without a baseline. */
-  delta?: number | null;
-  detail?: number;
 }
 
 /** The headline figures of the verdict, over its short window. */
@@ -85,7 +83,7 @@ interface HealthMetrics {
 }
 
 /** A range as the payloads carry it. */
-export interface RangeInfo {
+interface RangeInfo {
   from: string;
   to: string;
 }
@@ -178,7 +176,10 @@ const PERCENT = 100;
 const ONE_DECIMAL = 10;
 const TWO_DECIMALS = 100;
 
-function percentChange(current: number, previous: number): number | null {
+export function percentChange(
+  current: number,
+  previous: number,
+): number | null {
   if (previous === 0) return null;
   return ((current - previous) / previous) * PERCENT;
 }
@@ -192,7 +193,7 @@ export function roundPercent(ratio: number): number {
   return roundTo(ratio * PERCENT, ONE_DECIMAL);
 }
 
-export function rangeInfo(range: TimeRange): RangeInfo {
+function rangeInfo(range: TimeRange): RangeInfo {
   return { from: range.from.toISOString(), to: range.to.toISOString() };
 }
 
@@ -260,10 +261,6 @@ async function judgeHealth(
   lookback: TimeRange,
   now: Date,
 ): Promise<JudgedHealth> {
-  const previous: TimeRange = {
-    from: new Date(lookback.from.getTime() - MS_PER_DAY),
-    to: lookback.from,
-  };
   const slowThresholdMs = getConfig().requestSlownessThreshold;
   const metricsWindow: TimeRange = {
     from: new Date(
@@ -271,9 +268,8 @@ async function judgeHealth(
     ),
     to: lookback.to,
   };
-  const [routeHealth, previousTraffic, recentTraffic] = await Promise.all([
+  const [routeHealth, recentTraffic] = await Promise.all([
     loadRouteHealth(models, now),
-    loadTraffic(models, previous, "hour", keys),
     loadTraffic(models, metricsWindow, "minute", keys),
   ]);
   const routes = inScopeRoutes(routeHealth.routes, keys);
@@ -306,10 +302,6 @@ async function judgeHealth(
     serverErrors: traffic.serverErrors,
     calls: {
       value: traffic.requests,
-      delta: percentChange(
-        traffic.requests,
-        sumBuckets(previousTraffic).requests,
-      ),
     },
     errors: {
       value: traffic.clientErrors + traffic.serverErrors,
@@ -370,18 +362,26 @@ export async function currentHealth(
   return getHealth(models, keys, countRoutes(keys), now);
 }
 
+/** The window's traffic, and the previous period's if compared. */
+export function windowTrafficPair(
+  models: TrafficModels,
+  window: TimeWindow,
+): Promise<[WindowTraffic, WindowTraffic | null]> {
+  return Promise.all([
+    windowTraffic(models, window, window.granularity),
+    window.previous
+      ? windowTraffic(models, window.previous, window.granularity)
+      : Promise.resolve(null),
+  ]);
+}
+
 /** The window's traffic in scope, and the previous period's if compared. */
 export async function scopedWindowTraffic(
   models: TrafficModels,
   window: TimeWindow,
   keys: ScopeKeys,
 ) {
-  const [current, previous] = await Promise.all([
-    windowTraffic(models, window, window.granularity),
-    window.previous
-      ? windowTraffic(models, window.previous, window.granularity)
-      : Promise.resolve(null),
-  ]);
+  const [current, previous] = await windowTrafficPair(models, window);
   return {
     current: scopeTraffic(current, keys),
     previous: previous ? scopeTraffic(previous, keys) : null,
@@ -397,14 +397,15 @@ function countOrGap(count: number, bucket: TrafficBucket): number | null {
 }
 
 /**
- * The window's total per bucket over the period compared with, as the one
- * dashed line drawn over the stacked columns; none without a comparison.
+ * The window's total per bucket over the period compared with, as one dashed
+ * series; none without a comparison.
  */
-function comparisonLine(
+export function comparisonLine(
   window: TimeWindow,
   current: TrafficBucket[],
   previous: TrafficBucket[] | null,
   pick: (bucket: TrafficBucket) => number | null,
+  type?: ChartSeriesPayload["type"],
 ): Pick<ChartCardPayload, "comparisonSeries"> {
   const comparison = shownComparison(window);
   if (!comparison || !previous) return {};
@@ -412,7 +413,7 @@ function comparisonLine(
     comparisonSeries: [
       {
         name: comparisonSeriesName(comparison),
-        type: "line",
+        ...(type && { type }),
         data: alignComparison(current, previous, pick),
       },
     ],
@@ -461,8 +462,12 @@ export async function getTrafficChart(
     previousValue,
     delta: percentChange(value, previousValue),
     deltaUnit: "percent",
-    ...comparisonLine(window, current, previous, (bucket) =>
-      countOrGap(bucket.requests, bucket),
+    ...comparisonLine(
+      window,
+      current,
+      previous,
+      (bucket) => countOrGap(bucket.requests, bucket),
+      "line",
     ),
   };
 }
@@ -516,8 +521,13 @@ export async function getErrorShareChart(
     chart.deltaUnit = "pt";
     Object.assign(
       chart,
-      comparisonLine(window, current, previous, (bucket) =>
-        shareOrGap(bucket.clientErrors + bucket.serverErrors, bucket),
+      comparisonLine(
+        window,
+        current,
+        previous,
+        (bucket) =>
+          shareOrGap(bucket.clientErrors + bucket.serverErrors, bucket),
+        "line",
       ),
     );
   }

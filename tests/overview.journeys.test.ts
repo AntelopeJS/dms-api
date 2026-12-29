@@ -14,7 +14,12 @@ function requestsOf(body: Json): number | undefined {
 }
 
 const attentionSchema = z.object({
-  items: z.array(z.object({ route: z.string(), known: z.boolean() })),
+  items: z.array(
+    z.object({
+      title: z.string(),
+      meta: z.array(z.unknown()),
+    }),
+  ),
 });
 const chartSchema = z.object({ clientErrors: z.number() });
 
@@ -104,6 +109,11 @@ test("requests-to-made-up-paths-count-and-the-busiest-path-is-listed", async ({
     .toEqual([175, 182]);
   const attention = await dms.mon("/overview/attention");
   expect
-    .soft(attentionSchema.parse(attention.body).items)
-    .toEqual([{ route: "GET /.env", known: false }]);
+    .soft(
+      attentionSchema.parse(attention.body).items.map(({ title, meta }) => ({
+        title,
+        stray: meta[0] === "$api.overview.attention.stray",
+      })),
+    )
+    .toEqual([{ title: "GET /.env", stray: true }]);
 });

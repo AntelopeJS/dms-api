@@ -11,8 +11,7 @@ import { SettingsController } from "@/routes/settings";
 import { REFUSALS } from "@/services/refusals";
 import { isHttpResult } from "./helpers/http-result";
 import { serveEvents } from "./helpers/events";
-import en from "../frontend-vue/i18n/locales/api-en-GB.json";
-import fr from "../frontend-vue/i18n/locales/api-fr-FR.json";
+import { localeKeys } from "./helpers/package";
 
 ImplementInterface(
   { GetApiBaseUrl },
@@ -38,22 +37,6 @@ async function refused<T>(call: () => Promise<T>) {
     throw thrown;
   }
   throw new Error("the call was expected to be refused");
-}
-
-interface LocaleTree {
-  [name: string]: LocaleTree | string;
-}
-
-const localeTree: z.ZodType<LocaleTree> = z.lazy(() =>
-  z.record(z.string(), z.union([z.string(), localeTree])),
-);
-
-function leafKeys(tree: LocaleTree, prefix = ""): string[] {
-  return Object.entries(tree).flatMap(([name, child]) =>
-    z.string().safeParse(child).success
-      ? [`${prefix}${name}`]
-      : leafKeys(localeTree.parse(child), `${prefix}${name}.`),
-  );
 }
 
 describe("a refused call", () => {
@@ -100,15 +83,11 @@ describe("a refused call", () => {
   });
 
   it("has every refusal key in both locales", () => {
+    const enKeys = localeKeys("api-en-GB.json");
+    const frKeys = localeKeys("api-fr-FR.json");
     for (const key of Object.values(REFUSALS)) {
-      expect([
-        key,
-        leafKeys(localeTree.parse(en)).includes(key.slice(1)),
-      ]).toEqual([key, true]);
-      expect([
-        key,
-        leafKeys(localeTree.parse(fr)).includes(key.slice(1)),
-      ]).toEqual([key, true]);
+      expect([key, enKeys.includes(key.slice(1))]).toEqual([key, true]);
+      expect([key, frKeys.includes(key.slice(1))]).toEqual([key, true]);
     }
   });
 });

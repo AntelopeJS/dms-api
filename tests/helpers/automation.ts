@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Dms } from "./dms";
+import type { Dms, Fields } from "./dms";
 
 export const WITH_NODES = { VERIFY_API_AUTOMATION: "1" };
 export const HEALTH = "api.get-api-health";
@@ -58,18 +58,15 @@ function byName(left: string, right: string): number {
   return left.localeCompare(right);
 }
 
-export async function arm(
+export async function activate(
   dms: Dms,
-  config: { intervalSeconds: number; flags?: string[] },
+  id: string,
+  config: Fields,
 ): Promise<string> {
-  const answer = await dms.api(
-    "POST",
-    `${TRIGGER_PATH}/${UNHEALTHY}/activate`,
-    {
-      body: config,
-      as: "anon",
-    },
-  );
+  const answer = await dms.api("POST", `${TRIGGER_PATH}/${id}/activate`, {
+    body: config,
+    as: "anon",
+  });
   return activationSchema.parse(answer.body).activation;
 }
 

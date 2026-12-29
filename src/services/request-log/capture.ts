@@ -41,8 +41,6 @@ import {
   type CapturedBody,
   captureBody,
   extractBody,
-  extractContentType,
-  extractHeaders,
   extractStatusCode,
   omittedBody,
   pickHeaders,
@@ -52,17 +50,6 @@ import {
   isDmsConsoleCall,
   isDmsConsolePage,
   isInternalTraffic,
-} from "./console-traffic";
-
-export {
-  DMS_CONSOLE_PATH_PREFIXES,
-  DMS_CONSOLE_PATHS,
-  dmsModuleOf,
-  type HandlerOwner,
-  isDmsConsoleCall,
-  isDmsConsolePage,
-  isInternalTraffic,
-  isPageLayoutPath,
 } from "./console-traffic";
 
 interface CaptureContext extends RequestContext {
@@ -77,9 +64,9 @@ interface CaptureContext extends RequestContext {
 
 /**
  * Runs ahead of every other prefix, `HIGHEST` included: a prefix that answers
- * (an auth guard's 401) stops the ones after it, which used to leave such
- * requests with no start and a duration of 0 ms. The router sorts prefixes by
- * this number, lowest first.
+ * (an auth guard's 401) stops the ones after it, which would otherwise leave
+ * such requests with no start and a duration of 0 ms. The router sorts
+ * prefixes by this number, lowest first.
  */
 const CAPTURE_START_PRIORITY = HandlerPriority.HIGHEST - 1;
 
@@ -223,7 +210,7 @@ function sentHeaders(
   body: string | Buffer | undefined,
 ) {
   const headers: Record<string, string> = {};
-  for (const [name, value] of Object.entries(extractHeaders(response))) {
+  for (const [name, value] of Object.entries(response.getHeaders())) {
     headers[name.toLowerCase()] = value;
   }
   if (contentType) headers["content-type"] ??= contentType;
@@ -242,7 +229,7 @@ function captureResponse(
   const body = extractBody(response);
   const headers = sentHeaders(
     response,
-    extractContentType(response),
+    response.getContentType(),
     body.kind === "text" && !streamed ? body.raw : undefined,
   );
   return {

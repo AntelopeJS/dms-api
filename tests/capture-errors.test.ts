@@ -3,13 +3,15 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import {
   bodyErrorMessage,
   describeThrown,
+  requestIdOf,
+  resolveRequestRoute,
+} from "@/services/request-log/capture";
+import {
   dmsModuleOf,
   isDmsConsoleCall,
   isDmsConsolePage,
   isInternalTraffic,
-  requestIdOf,
-  resolveRequestRoute,
-} from "@/services/request-log/capture";
+} from "@/services/request-log/console-traffic";
 import { captureBody, pickHeaders } from "@/services/request-log/util";
 import { parseBody } from "@/services/request-log/body";
 import {

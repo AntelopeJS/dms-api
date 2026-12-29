@@ -41,20 +41,6 @@ const casesSchema = z.object({
   ),
 });
 
-/** A locale tree read as the dotted keys of its leaves, the empty key standing for a leaf itself. */
-const localeKeysSchema: z.ZodType<string[], unknown> = z.lazy(() =>
-  z.union([
-    z.string().transform(() => [""]),
-    z
-      .record(z.string(), localeKeysSchema)
-      .transform((entries) =>
-        Object.entries(entries).flatMap(([key, inner]) =>
-          inner.map((rest) => (rest ? `${key}.${rest}` : key)),
-        ),
-      ),
-  ]),
-);
-
 /** A locale tree read as its leaves, each under its dotted key. */
 const localeMessagesSchema: z.ZodType<[string, string][], unknown> = z.lazy(
   () =>
@@ -136,9 +122,7 @@ export function skillCases() {
 
 /** The dotted keys of every leaf of a locale file of the Vue layer. */
 export function localeKeys(file: string): string[] {
-  return localeKeysSchema.parse(
-    JSON.parse(readText(`frontend-vue/i18n/locales/${file}`)),
-  );
+  return [...localeMessages(file).keys()];
 }
 
 /** Every message of a locale file of the Vue layer, by its dotted key. */

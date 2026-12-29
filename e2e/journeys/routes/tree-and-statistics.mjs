@@ -105,7 +105,7 @@ export const treeAndStatistics = [
         same("the error rate is 4 of 18", Math.round((num(cards.get("errors"), "value", "params", "rate", "value") ?? 0) * 1000) / 1000, 0.222),
         same("the error split is 4 client errors and no server error", [num(cards.get("errors"), "detail", "params", "client", "value"), num(cards.get("errors"), "detail", "params", "server", "value")], [4, 0]),
         same("the slow line names the threshold", num(cards.get("max"), "detail", "params", "threshold", "params", "value", "value"), 50),
-        same("the top errors group the four 404s under one message", list(errors.body, "items").map((item) => [num(item, "status"), text(item, "message"), num(item, "value")]), [[404, "no such item", 4]]),
+        same("the top errors group the four 404s under one message", list(errors.body, "items").map((item) => [text(item, "title"), num(item, "value")]), [["404 · no such item", 4]]),
         same("the activity counts the calls", num(activity.body, "calls"), 18),
         same("the status chart's figure is the error rate in percent", num(status.body, "value"), 22.2),
       ]);

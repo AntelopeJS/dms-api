@@ -26,14 +26,6 @@ export interface Answer {
   body: Json;
 }
 
-/** An answer read as sent, redirects not followed. */
-export interface Raw {
-  status: number;
-  headers: Headers;
-  bytes: Buffer;
-  body: Json;
-}
-
 /** Settings, module options or an action's input: JSON fields by name. */
 export type Fields = { [key: string]: Json };
 
@@ -176,17 +168,9 @@ export class Dms {
     this.tokens.set(account, signedIn.data.access_token);
   }
 
-  /** The session token of an account, signing it in first. */
-  async tokenOf(account: string): Promise<string> {
-    if (!this.tokens.has(account)) await this.signIn(account);
-    return this.tokens.get(account) ?? "";
-  }
-
   /**
    * Sends the project's own routes (`/fx/*`) batches of calls, one after
    * the other.
-   *
-   * @returns How many calls answered each status
    */
   async traffic(
     batches: {
@@ -196,8 +180,7 @@ export class Dms {
       headers?: HeadersInit;
       body?: string;
     }[],
-  ): Promise<Map<number, number>> {
-    const statuses = new Map<number, number>();
+  ): Promise<void> {
     for (const batch of batches) {
       for (let index = 0; index < batch.count; index += 1) {
         const response = await fetch(`${this.apiUrl}${batch.path}`, {
@@ -206,10 +189,8 @@ export class Dms {
           body: batch.body,
         });
         await response.arrayBuffer();
-        statuses.set(response.status, (statuses.get(response.status) ?? 0) + 1);
       }
     }
-    return statuses;
   }
 
   /** Reads the console until `accept` takes the answer, for 15 seconds at most: the capture writes behind the response. */
@@ -226,33 +207,22 @@ export class Dms {
     return answer;
   }
 
-  /** A request sent as given, any method, its answer kept byte for byte; `as` adds the account's session. */
+  /** A request sent as given, any method, redirects not followed. */
   async raw(request: {
-    url?: string;
-    path?: string;
+    path: string;
     method?: string;
     headers?: HeadersInit;
-    as?: string;
     body?: string;
-  }): Promise<Raw> {
-    const headers = new Headers(request.headers);
-    if (request.as)
-      headers.set("authorization", `Bearer ${await this.tokenOf(request.as)}`);
-    const response = await fetch(
-      request.url ?? `${this.apiUrl}${request.path ?? "/"}`,
-      {
-        method: request.method ?? "GET",
-        headers,
-        redirect: "manual",
-        body: request.body,
-      },
-    );
-    const bytes = Buffer.from(await response.arrayBuffer());
+  }): Promise<Answer> {
+    const response = await fetch(`${this.apiUrl}${request.path}`, {
+      method: request.method ?? "GET",
+      headers: new Headers(request.headers),
+      redirect: "manual",
+      body: request.body,
+    });
     return {
       status: response.status,
-      headers: response.headers,
-      bytes,
-      body: parseBody(bytes.toString("utf8")),
+      body: parseBody(await response.text()),
     };
   }
 
@@ -358,19 +328,11 @@ export class Dms {
    * the backend: a test restarts it before its next call.
    */
   async startWith(config: Fields): Promise<{ started: boolean; log: string }> {
-    const previous = { ...this.backend.extraEnv };
     const from = this.backend.logSize();
-    this.backend.extraEnv = {
-      ...previous,
-      VERIFY_API_CONFIG: JSON.stringify(config),
-    };
-    let started = true;
-    try {
-      await this.restart();
-    } catch {
-      started = false;
-    }
-    this.backend.extraEnv = previous;
+    const started = await this.withConfig(config, async () => {}).then(
+      () => true,
+      () => false,
+    );
     return { started, log: this.backend.logSince(from) };
   }
 

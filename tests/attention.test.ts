@@ -77,16 +77,9 @@ describe("getAttention", () => {
     const { items } = await getAttention(modelsOf(rows), null, 8, NOW);
     const [route] = items;
     expect(
-      route?.state,
+      route?.meta,
       "A busy day with a few 5xx, under 1 % over 24 h; 3 of the last 15 minutes' 60 calls fail.",
-    ).toBe("failing");
-    expect(route?.metrics.serverErrorRate).toBe(0.2);
-    expect(route?.stateWindow).toMatchObject({
-      minutes: 15,
-      requests: 60,
-      serverErrors: 3,
-      serverErrorRate: 5,
-    });
+    ).toContain("$api.overview.attention.failing");
     expect(
       detailOf(route),
       "The feed says it in the reader's language: rate, window and calls.",
@@ -118,11 +111,10 @@ describe("getAttention", () => {
     const { items } = await getAttention(modelsOf(rows), null, 8, NOW);
     const [route] = items;
     expect(
-      route?.state,
+      route?.meta,
       "A burst of 5xx on a route called rarely, 20 minutes ago, then calm.",
-    ).toBe("recovered");
+    ).toContain("$api.overview.attention.recovered");
     const last = new Date(NOW.getTime() - 20 * MS_PER_MINUTE).toISOString();
-    expect(route?.lastServerError).toBe(last);
     expect(detailOf(route)).toMatchObject({
       key: "api.overview.attention.recovered_detail",
       params: { last: { type: "relative", value: last } },
@@ -142,11 +134,18 @@ describe("getAttention", () => {
       count,
       "A stray path failing outright, a registered route with 4xx only: the route keeps its place within the cap.",
     ).toBe(2);
-    expect(items.map(({ route, known }) => ({ route, known }))).toEqual([
-      { route: "POST /orders", known: true },
-    ]);
+    expect(
+      items.map(({ title, meta }) => ({
+        title,
+        stray: meta?.includes("$api.overview.attention.stray") ?? false,
+      })),
+    ).toEqual([{ title: "POST /orders", stray: false }]);
     const all = await getAttention(modelsOf(rows), null, 8, NOW);
-    expect(all.items.map(({ known }) => known)).toEqual([true, false]);
+    expect(
+      all.items.map(
+        ({ meta }) => meta?.includes("$api.overview.attention.stray") ?? false,
+      ),
+    ).toEqual([false, true]);
   });
 
   it("does not date a route slow now, or answering 4xx, from an incident that is over", async () => {
@@ -163,10 +162,60 @@ describe("getAttention", () => {
     ];
     const { items } = await getAttention(modelsOf(rows), null, 8, NOW);
     expect(
-      items.map(({ state, date, incident }) => ({ state, date, incident })),
+      items.map(({ meta, date }) => ({
+        state: meta?.find((entry) => isString(entry)),
+        date,
+      })),
     ).toEqual([
-      { state: "slow", date: undefined, incident: null },
-      { state: "client-errors", date: undefined, incident: null },
+      { state: "$api.overview.attention.stray", date: undefined },
+      { state: "$api.overview.attention.stray", date: undefined },
     ]);
+    expect(items.map(({ meta }) => meta?.[1])).toEqual([
+      "$api.overview.attention.slow",
+      "$api.overview.attention.client_errors",
+    ]);
+  });
+});
+
+it("carries every row fact in the ActivityFeed contract fields", async () => {
+  registerRoutes(routeHandler("post", "/orders"));
+  const rows = [
+    ...Array.from({ length: 30 }, (_, index) => call(0.5 + index * 0.1, 500)),
+    ...Array.from({ length: 30 }, (_, index) =>
+      call(0.5 + index * 0.1, 404, "/.env"),
+    ),
+  ];
+  const payload = await getAttention(modelsOf(rows), null, 8, NOW);
+  expect(payload.count).toBe(2);
+  expect(payload.items[0]).toMatchObject({
+    id: "POST:/orders",
+    icon: "i-ph-x-circle",
+    tone: "error",
+    title: "POST /orders",
+    detail: {
+      key: "api.overview.attention.top_status",
+      params: { status: "500", count: { type: "number", value: 30 } },
+    },
+  });
+  expect(payload.items[0]?.meta?.[0]).toBe("$api.overview.attention.failing");
+  expect(detailOf(payload.items[0])).toMatchObject({
+    key: "api.overview.attention.window_detail",
+    params: {
+      calls: { type: "count", value: 30 },
+      serverErrors: { type: "number", value: 30 },
+    },
+  });
+  expect(payload.items[1]).toMatchObject({
+    id: "POST:/.env",
+    icon: "i-ph-warning",
+    tone: "warning",
+    title: "POST /.env",
+  });
+  expect(payload.items[1]?.meta?.slice(0, 2)).toEqual([
+    "$api.overview.attention.stray",
+    "$api.overview.attention.client_errors",
+  ]);
+  expect(detailOf(payload.items[1])).toMatchObject({
+    key: "api.overview.attention.client_errors_detail",
   });
 });

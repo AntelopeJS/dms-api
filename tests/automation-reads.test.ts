@@ -27,7 +27,6 @@ function route(
     method,
     uri,
     traffic: { ...emptyBucket(0), requests: 100, serverErrors: 10 },
-    issue: null,
     errors: [],
     state,
     verdict: state === "failing" ? "degraded" : "operational",

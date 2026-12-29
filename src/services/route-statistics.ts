@@ -4,10 +4,7 @@ import type {
   ComposedText,
   ComposedTextParam,
 } from "@antelopejs/interface-dms/base/types/composed-text";
-import { getConfig } from "@/config";
 import {
-  alignComparison,
-  comparisonSeriesName,
   noBaselineText,
   shownComparison,
   versusText,
@@ -15,6 +12,13 @@ import {
 } from "./comparison";
 import { count, percent, text } from "./composed-text";
 import { testerLink } from "./links";
+import {
+  type ChartCardPayload,
+  comparisonLine,
+  percentChange,
+  roundPercent,
+  windowTrafficPair,
+} from "./overview";
 import { scopeRouteKey } from "./scope";
 import {
   averageLatency,
@@ -24,9 +28,8 @@ import {
   sumBuckets,
   type TrafficBucket,
   type TrafficModels,
-  windowTraffic,
 } from "./traffic";
-import { describeWindow, type TimeWindow, type WindowInfo } from "./window";
+import type { TimeWindow } from "./window";
 
 /** The method and path of a route, as `findRoute` resolves them. */
 export interface RouteKey {
@@ -34,29 +37,9 @@ export interface RouteKey {
   path: string;
 }
 
-/** What a DMS `StatGroup` reads from its `fetchUrl`, and the window it covers. */
+/** What a DMS `StatGroup` reads from its `fetchUrl`. */
 export interface RouteSummaryPayload {
   items: StatGroupItem[];
-  window?: WindowInfo;
-}
-
-/** One series of a DMS chart: `{ x, y }` points, `y: null` for a gap. */
-interface SeriesPayload {
-  name: string;
-  data: Array<{ x: number; y: number | null }>;
-}
-
-/** What a DMS `ChartCard` reads from its `fetchUrl`. */
-export interface RouteChartPayload {
-  value: number;
-  /** The headline over the period compared with: the card's "vs" figure. */
-  previousValue?: number;
-  delta: number | null;
-  deltaUnit?: "percent" | "pt";
-  series: SeriesPayload[];
-  /** The headline measure over the period compared with, drawn dashed. */
-  comparisonSeries?: SeriesPayload[];
-  window?: WindowInfo;
 }
 
 /**
@@ -68,17 +51,6 @@ export interface EmptyChartPayload {
 }
 
 const EMPTY_CHART: EmptyChartPayload = { series: [] };
-
-/** The latency chart also says where "slow" starts. */
-export interface LatencyChartPayload extends RouteChartPayload {
-  slowThresholdMs: number;
-  /**
-   * A y-axis range holding every point and the slow threshold, so the line
-   * drawn at the threshold stays in view on a route slower than it.
-   */
-  yMin: number;
-  yMax: number;
-}
 
 const PERCENT = 100;
 const ONE_DECIMAL = 10;
@@ -117,12 +89,7 @@ export async function loadRouteTraffic(
     };
   }
   const key = scopeRouteKey(route.method, route.path);
-  const [current, previous] = await Promise.all([
-    windowTraffic(models, window, window.granularity),
-    window.previous
-      ? windowTraffic(models, window.previous, window.granularity)
-      : Promise.resolve(null),
-  ]);
+  const [current, previous] = await windowTrafficPair(models, window);
   const buckets =
     current.routes.get(key) ??
     current.starts.map((start) => emptyBucket(start));
@@ -139,22 +106,13 @@ export async function loadRouteTraffic(
   };
 }
 
-function change(current: number, previous: number | undefined): number | null {
-  if (!previous) return null;
-  return ((current - previous) / previous) * PERCENT;
-}
-
 function roundOne(value: number): number {
   return Math.round(value * ONE_DECIMAL) / ONE_DECIMAL;
 }
 
 /** Share of 4xx and 5xx, in percent with one decimal. */
 function errorRate(bucket: TrafficBucket): number {
-  return roundOne(errorShare(bucket) * PERCENT);
-}
-
-function windowOf(traffic: RouteTraffic): WindowInfo | undefined {
-  return traffic.window ? describeWindow(traffic.window) : undefined;
+  return roundPercent(errorShare(bucket));
 }
 
 /** "120 ms", composed in the reader's language. */
@@ -218,21 +176,6 @@ const calledErrorRate = (bucket: TrafficBucket) =>
   bucket.requests > 0 ? errorRate(bucket) : null;
 
 /**
- * Share of 4xx and 5xx over the window, and its change against the previous
- * window in points: from 2 % to 3 % is "+1 pt", not "+50 %".
- */
-function errorRateFigures(traffic: RouteTraffic) {
-  const value = errorRate(traffic.total);
-  const previous = traffic.previous?.requests
-    ? errorRate(traffic.previous)
-    : undefined;
-  return {
-    value,
-    delta: previous === undefined ? null : roundOne(value - previous),
-  };
-}
-
-/**
  * The p95 under the average: the minimum it replaces read 0 ms on any route
  * answering a call from its cache. Absent without a measured call.
  */
@@ -268,7 +211,7 @@ export function routeSummary(
 ): RouteSummaryPayload {
   const { total } = traffic;
   if (total.requests === 0) return { items: [] };
-  const rate = errorRateFigures(traffic).value;
+  const rate = errorRate(total);
   const latency = p95Detail(total, slowThreshold);
   const timed = total.timed > 0;
   return {
@@ -325,7 +268,6 @@ export function routeSummary(
           timed && total.maxLatency >= slowThreshold ? "warning" : "neutral",
       },
     ],
-    window: windowOf(traffic),
   };
 }
 
@@ -380,45 +322,22 @@ function gapPoints(
 }
 
 /**
- * One measure of the route over the period compared with, bucket by bucket
- * on the window's own: the card draws it dashed. None without a comparison.
- */
-function comparisonSeries(
-  traffic: RouteTraffic,
-  pick: (bucket: TrafficBucket) => number | null,
-): Pick<RouteChartPayload, "comparisonSeries"> {
-  const comparison = traffic.window ? shownComparison(traffic.window) : null;
-  if (!comparison || !traffic.previousBuckets) return {};
-  return {
-    comparisonSeries: [
-      {
-        name: comparisonSeriesName(comparison),
-        data: alignComparison(traffic.buckets, traffic.previousBuckets, pick),
-      },
-    ],
-  };
-}
-
-/**
  * Share of 4xx and of 5xx per bucket, in percent, so a few errors stay
- * visible next to a busy day. The delta is in points; under a comparison
- * the error rate of the period compared with is its "vs" figure and a
- * dashed line.
+ * visible next to a busy day. Under a comparison the error rate of the
+ * period compared with is its "vs" figure and a dashed line.
  */
 export function errorRateChart(
   traffic: RouteTraffic,
-): RouteChartPayload | EmptyChartPayload {
+): ChartCardPayload | EmptyChartPayload {
   if (traffic.total.requests === 0) return EMPTY_CHART;
   const share =
     (part: (bucket: TrafficBucket) => number) => (bucket: TrafficBucket) =>
       (part(bucket) / bucket.requests) * PERCENT;
-  const { value, delta } = errorRateFigures(traffic);
+  const value = errorRate(traffic.total);
   const before = traffic.previous ? calledErrorRate(traffic.previous) : null;
   return {
     value,
     ...(before !== null && { previousValue: before }),
-    delta,
-    deltaUnit: "pt",
     series: [
       {
         name: "4xx",
@@ -435,27 +354,27 @@ export function errorRateChart(
         ),
       },
     ],
-    ...(before !== null && comparisonSeries(traffic, calledErrorRate)),
-    window: windowOf(traffic),
+    ...(before !== null &&
+      traffic.window &&
+      comparisonLine(
+        traffic.window,
+        traffic.buckets,
+        traffic.previousBuckets ?? null,
+        calledErrorRate,
+      )),
   };
 }
 
-/** Headroom above the highest point or the threshold, and its rounding step. */
-const Y_HEADROOM = 1.1;
-const Y_STEP_MS = 100;
-
 /**
  * Average, max and p95 latency per bucket (in that order), a gap where the
- * route was not called or no duration was measured, and the slow threshold
- * the chart draws its line at, with an axis range holding it. The p95 of an
- * hour is exact; that of a day comes from its latency histogram. Under a
- * comparison the average of the period compared with is the card's "vs"
- * figure, its delta and a dashed line.
+ * route was not called or no duration was measured. The p95 of an hour is
+ * exact; that of a day comes from its latency histogram. Under a comparison
+ * the average of the period compared with is the card's "vs" figure, its
+ * delta and a dashed line.
  */
 export function latencyChart(
   traffic: RouteTraffic,
-  slowThresholdMs: number = getConfig().requestSlownessThreshold,
-): LatencyChartPayload | EmptyChartPayload {
+): ChartCardPayload | EmptyChartPayload {
   if (traffic.total.requests === 0) return EMPTY_CHART;
   const points = (pick: (bucket: TrafficBucket) => number | null) =>
     traffic.buckets.map((bucket) => {
@@ -479,23 +398,19 @@ export function latencyChart(
   const value = Math.round(averageLatency(traffic.total));
   const before = traffic.previous ? roundedAverage(traffic.previous) : null;
   const compared =
-    before === null ? {} : comparisonSeries(traffic, roundedAverage);
-  const highest = Math.max(
-    slowThresholdMs,
-    ...[...series, ...(compared.comparisonSeries ?? [])].flatMap((line) =>
-      line.data.map((point) => point.y ?? 0),
-    ),
-  );
+    before === null || !traffic.window
+      ? {}
+      : comparisonLine(
+          traffic.window,
+          traffic.buckets,
+          traffic.previousBuckets ?? null,
+          roundedAverage,
+        );
   return {
     value,
     ...(before !== null && { previousValue: before }),
-    delta: before === null ? null : change(value, before),
-    deltaUnit: "percent",
+    delta: before === null ? null : percentChange(value, before),
     series,
     ...compared,
-    slowThresholdMs,
-    yMin: 0,
-    yMax: Math.ceil((highest * Y_HEADROOM) / Y_STEP_MS) * Y_STEP_MS,
-    window: windowOf(traffic),
   };
 }

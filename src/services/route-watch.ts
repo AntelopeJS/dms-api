@@ -140,7 +140,6 @@ export interface RouteWatch {
   stop(): void;
 }
 
-/** A route watch over the set `store` keeps. */
 export function createRouteWatch(store: () => RouteWatchStore): RouteWatch {
   const listeners = new Set<RouteWatchListener>();
   let timer: NodeJS.Timeout | undefined;

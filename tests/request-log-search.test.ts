@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pathEncoded, requestIdPrefix } from "@/db/models/request_log.model";
+import { pathEncoded, requestIdPrefix } from "@/db/models/request_log.search";
 import {
   getRouteStatsKey,
   normalizeRoutePath,

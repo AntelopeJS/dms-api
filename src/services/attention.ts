@@ -4,19 +4,12 @@ import type {
   ComposedText,
 } from "@antelopejs/interface-dms/base/types/composed-text";
 import { count, milliseconds, number, percent, text } from "./composed-text";
-import {
-  HEALTH_THRESHOLDS,
-  type HealthVerdict,
-  type RuleWindowInfo,
-  ruleWindowsInfo,
-} from "./health-rules";
+import { type RuleWindowInfo, ruleWindowsInfo } from "./health-rules";
 import { logsLink, routeRef } from "./links";
 import {
   type FeedItemPayload,
   inScopeRoutes,
   loadRouteHealth,
-  type RangeInfo,
-  rangeInfo,
   roundPercent,
 } from "./overview";
 import { registeredRouteKeys } from "./route-catalog";
@@ -48,55 +41,13 @@ const ATTENTION_FEED: Record<
   "client-errors": { icon: "i-ph-warning", tone: "warning" },
 };
 
-/** One "Needs attention" row: an `ActivityFeed` entry, and its numbers. */
-interface AttentionItem extends FeedItemPayload {
-  route: string;
-  /**
-   * The route is one the API registers. False for a path no route answers
-   * (a scanner's `GET /.env`, say), which the list groups apart.
-   */
-  known: boolean;
-  state: RouteState;
-  verdict: HealthVerdict;
-  /** Over the lookback (`healthWindow`, 24 h): what a slow or 4xx state rests on. */
-  metrics: {
-    calls: number;
-    serverErrors: number;
-    clientErrors: number;
-    /** In percent. */
-    serverErrorRate: number;
-    clientErrorRate: number;
-    averageMs: number;
-    p95Ms: number | null;
-    maxMs: number;
-  };
-  /**
-   * The window a failing or recovered state was judged on, and its 5xx rate
-   * (in percent): the degraded rule's 15 minutes (further back while they
-   * hold fewer than `minRequests` calls), the down rule's 5 minutes on a
-   * Down verdict. Null for a slow or 4xx route, judged over the lookback.
-   */
-  stateWindow: RuleWindowInfo | null;
-  topError: { status: number; message: string | null; count: number } | null;
-  incident: { start: string | null; end: string | null } | null;
-  /**
-   * The route's last 5xx over the lookback (ISO), for a failing or recovered
-   * one: a recovered route says since when it is, and its last 5xx, rather
-   * than the rate of the burst its state window still holds.
-   */
-  lastServerError: string | null;
-}
-
 export interface AttentionPayload extends ActivityFeedResponse {
-  items: AttentionItem[];
+  items: FeedItemPayload[];
   /**
    * Every route needing attention, more than `items` when capped: the count
    * the feed shows beside its title.
    */
   count: number;
-  limit: number;
-  healthWindow: RangeInfo & { minutes: number };
-  thresholds: typeof HEALTH_THRESHOLDS;
 }
 
 /** Rows "Needs attention" shows unless asked for more. */
@@ -112,26 +63,11 @@ function topErrorOf(route: RouteHealthState) {
 }
 
 function attentionLink(route: RouteHealthState): string {
-  const ref = routeRef(route.method, route.uri);
-  if (route.state === "failing" || route.state === "recovered") {
-    return logsLink({
-      route: ref,
-      tab: "5xx",
-      period: "last-24h",
-      from: "overview",
-    });
-  }
-  if (route.state === "client-errors") {
-    return logsLink({
-      route: ref,
-      tab: "4xx",
-      period: "last-24h",
-      from: "overview",
-    });
-  }
   return logsLink({
-    route: ref,
-    slow: true,
+    route: routeRef(route.method, route.uri),
+    ...(route.state === "slow"
+      ? { slow: true }
+      : { tab: route.state === "client-errors" ? "4xx" : "5xx" }),
     period: "last-24h",
     from: "overview",
   });
@@ -235,14 +171,6 @@ function stateDetail(
   }
 }
 
-function incidentOf(route: RouteHealthState) {
-  if (!route.incident) return null;
-  return {
-    start: route.incident.start?.toISOString() ?? null,
-    end: route.incident.end?.toISOString() ?? null,
-  };
-}
-
 /**
  * The attention row of `route`. A path no route answers (a scanner's
  * `GET /.env`) says so first; the evidence is on a third line:
@@ -251,18 +179,12 @@ function incidentOf(route: RouteHealthState) {
 function attentionItem(
   route: ReturnType<typeof routesNeedingAttention>[number],
   known: boolean,
-): AttentionItem {
-  const { traffic } = route;
+): FeedItemPayload {
   const { state } = route;
   const key = state.replace("-", "_");
   const top = topErrorOf(route);
-  const serverErrorRate = roundPercent(serverErrorShare(traffic));
-  const clientErrorRate = roundPercent(clientErrorShare(traffic));
-  const average = Math.round(averageLatency(traffic));
-  const p95 = route.p95Ms === null ? null : Math.round(route.p95Ms);
   const stateWindow = stateWindowOf(route);
   const lastServerErrorAt = lastServerErrorOf(route);
-  const lastServerError = lastServerErrorAt?.toISOString() ?? null;
   const meta: BlockText[] = [
     `$api.overview.attention.${key}`,
     stateDetail(route, stateWindow, lastServerErrorAt),
@@ -278,26 +200,6 @@ function attentionItem(
     ...(top && { detail: topErrorText(top) }),
     date: date?.toISOString(),
     to: attentionLink(route),
-    route: routeRef(route.method, route.uri),
-    known,
-    state: route.state,
-    verdict: route.verdict,
-    metrics: {
-      calls: traffic.requests,
-      serverErrors: traffic.serverErrors,
-      clientErrors: traffic.clientErrors,
-      serverErrorRate,
-      clientErrorRate,
-      averageMs: average,
-      p95Ms: p95,
-      maxMs: Math.round(traffic.maxLatency),
-    },
-    stateWindow,
-    topError: top
-      ? { status: top.status, message: top.message, count: top.count }
-      : null,
-    incident: incidentOf(route),
-    lastServerError,
   };
 }
 
@@ -312,7 +214,7 @@ export async function getAttention(
   limit: number = ATTENTION_LIMIT,
   now: Date = new Date(),
 ): Promise<AttentionPayload> {
-  const { lookback, routes: health } = await loadRouteHealth(models, now);
+  const { routes: health } = await loadRouteHealth(models, now);
   const registered = registeredRouteKeys();
   const flagged = routesNeedingAttention(inScopeRoutes(health, keys)).map(
     (route) => ({ route, known: registered.has(route.key) }),
@@ -326,11 +228,5 @@ export async function getAttention(
       .slice(0, limit)
       .map(({ route, known }) => attentionItem(route, known)),
     count: routes.length,
-    limit,
-    healthWindow: {
-      ...rangeInfo(lookback),
-      minutes: HEALTH_THRESHOLDS.lookbackMinutes,
-    },
-    thresholds: HEALTH_THRESHOLDS,
   };
 }
