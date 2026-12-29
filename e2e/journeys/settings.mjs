@@ -63,7 +63,7 @@ export const journeys = guarded([
         check("own: only the project's request is logged", own.logged.every((path) => path === "/fx/ok") && own.logged.length === 2, own.logged),
         check("modules: no fixture route, the installed modules' routes", module.projectRoutes === 0 && module.moduleRoutes > 100, module.moduleRoutes),
         check("modules: no fixture request is logged", !module.logged.includes("/fx/ok"), module.logged),
-        same("all: both", [all.projectRoutes + all.moduleRoutes, all.projectRoutes], [own.projectRoutes + own.moduleRoutes + module.moduleRoutes, 17]),
+        same("all: both", [all.projectRoutes + all.moduleRoutes, all.projectRoutes], [own.projectRoutes + own.moduleRoutes + module.moduleRoutes, own.projectRoutes]),
         check("all: the project's and the module's requests are logged", all.logged.includes("/fx/ok") && all.logged.includes("/api/files/metadata"), all.logged),
       ]);
       const tab = await adminTab(ctx);
