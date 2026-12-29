@@ -178,8 +178,9 @@ describe("a link", () => {
     ["http links without a user", "http://ab".repeat(100_000)],
     ["the start of a scheme", "http".repeat(225_000)],
   ])("reads 900,000 characters of %s in a bounded time", (_, link) => {
-    const started = performance.now();
+    const started = process.cpuUsage();
     expect(redactText(link)).not.toContain("s3cr3t");
-    expect(performance.now() - started).toBeLessThan(2_000);
+    const { user, system } = process.cpuUsage(started);
+    expect((user + system) / 1000).toBeLessThan(2_000);
   });
 });

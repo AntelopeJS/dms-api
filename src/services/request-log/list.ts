@@ -13,7 +13,7 @@ import { requestIdPrefix } from "@/db/models/request_log.search";
 import { normalizeRoutePath } from "@/db/tables/routes_statistics.table";
 import {
   MS_PER_DAY,
-  MS_PER_HOUR,
+  MS_PER_HOUR as MIN_SETTLED_SPAN_MS,
   MS_PER_MINUTE,
   REQUEST_LOG_LIST_MAX_ROWS,
 } from "@/types";
@@ -336,7 +336,6 @@ const sharedTotals = aggregateMemo<StatusTotal[]>(MAX_SHARED_TOTALS);
 
 const SETTLED_TOTALS_MS = 5 * MS_PER_MINUTE;
 const SETTLING_MS = 2 * MS_PER_MINUTE;
-const MIN_SETTLED_SPAN_MS = MS_PER_HOUR;
 const settledTotals = aggregateMemo<StatusTotal[]>(MAX_SHARED_TOTALS);
 
 type TotalsSource = Pick<RequestLogModel, "statusTotals">;

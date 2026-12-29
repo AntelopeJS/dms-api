@@ -4,7 +4,8 @@ import { aggregateMemo } from "./aggregate-cache";
 import { shownComparison, versusText, withVersus } from "./comparison";
 import { count, text } from "./composed-text";
 import { logsLink } from "./links";
-import { type ErrorGroup, mergeErrorGroups } from "./route-health";
+import type { RequestLogErrorGroup } from "@/db/models/request_log.model";
+import { mergeErrorGroups } from "./route-health";
 import type { RouteKey } from "./route-statistics";
 import { scopeRouteKey } from "./scope";
 import { rangeKey } from "./traffic-samples";
@@ -61,7 +62,7 @@ interface RouteErrorModels {
   logs: Pick<RequestLogModel, "errorGroups">;
 }
 
-const errorGroups = aggregateMemo<ErrorGroup[]>();
+const errorGroups = aggregateMemo<RequestLogErrorGroup[]>();
 
 /**
  * A route's 4xx and 5xx over `range`, grouped by status and message, most
@@ -71,7 +72,7 @@ export function routeErrorGroups(
   models: RouteErrorModels,
   route: RouteKey,
   range: TimeRange,
-): Promise<ErrorGroup[]> {
+): Promise<RequestLogErrorGroup[]> {
   const key = scopeRouteKey(route.method, route.path);
   return errorGroups.cached(
     `route-errors:${key}:${rangeKey(range)}`,

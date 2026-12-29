@@ -35,12 +35,6 @@ export function scopeId(keys: ScopeKeys): string {
 }
 
 /**
- * Health, "Needs attention", the routes tree and the 24h charts all read the
- * last day of requests: it is loaded once and the others slice it.
- */
-export const RECENT_SPAN_MS = MS_PER_DAY;
-
-/**
  * Requests of one hour of the clock, sorted by time. The scan of a rolling
  * range keeps the chunk of a past hour as it is, the same array on every live
  * tick, so what is computed from a chunk can be kept with it: a tick then
@@ -286,7 +280,7 @@ function isDayBefore(range: TimeRange, recent: TimeRange): boolean {
   const from = range.from.getTime();
   const to = range.to.getTime();
   return (
-    to - from === RECENT_SPAN_MS &&
+    to - from === MS_PER_DAY &&
     Math.abs(recent.from.getTime() - to) <= CACHE_QUANTUM_MS
   );
 }
@@ -302,8 +296,9 @@ export function forgetRecentScan(): void {
 }
 
 /**
- * Every logged request of `range`, every route, hour by hour. A range
- * inside the last day is sliced out of the shared recent scan; any other is
+ * Every logged request of `range`, every route, hour by hour. Health, "Needs
+ * attention", the routes tree and the 24h charts all read the last day: a range
+ * inside it is sliced out of the shared recent scan; any other is
  * scanned once and cached under its bounds. A caller with its own clock asks
  * up to a few seconds past the pinned "now": those requests are left for the
  * next tick.
@@ -314,7 +309,7 @@ export async function samplesIn(
 ): Promise<SampleChunk[]> {
   const now = pinnedNow();
   const recent: TimeRange = {
-    from: new Date(now.getTime() - RECENT_SPAN_MS),
+    from: new Date(now.getTime() - MS_PER_DAY),
     to: now,
   };
   if (

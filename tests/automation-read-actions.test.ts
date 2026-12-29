@@ -16,13 +16,13 @@ import { getRouteStatisticsActionOf } from "@/automation/get-route-statistics";
 import { listIncidentsActionOf } from "@/automation/list-incidents";
 import { listRoutesActionOf } from "@/automation/list-routes";
 import type {
+  RequestLogErrorGroup,
   RequestLogFilters,
   RequestLogSample,
   RequestLogSummaryRow,
 } from "@/db/models/request_log.model";
 import { clearAggregateCache } from "@/services/aggregate-cache";
 import { getRouteFacts } from "@/services/route-catalog";
-import type { ErrorGroup } from "@/services/route-health";
 import type { RouteTraffic } from "@/services/route-statistics";
 import { routeStates } from "@/services/route-state";
 import {
@@ -155,7 +155,7 @@ function group(
   status: number,
   count: number,
   message: string | null = "boom",
-): ErrorGroup {
+): RequestLogErrorGroup {
   return { status, message, count, first: NOW, last: NOW };
 }
 

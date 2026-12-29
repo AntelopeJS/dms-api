@@ -49,9 +49,6 @@ export type RouteIssue = "failing" | "slow" | "client-errors";
 /** A route's state in the tree, the header and "Needs attention". */
 export type RouteState = RouteIssue | "recovered" | "healthy" | "idle";
 
-/** One error message and how often a route answered it. */
-export type ErrorGroup = RequestLogErrorGroup;
-
 /** A route's traffic over a window, with what went wrong. */
 export interface RouteHealth {
   key: string;
@@ -60,7 +57,7 @@ export interface RouteHealth {
   traffic: TrafficBucket;
   issue: RouteIssue | null;
   /** Error groups, most frequent first. */
-  errors: ErrorGroup[];
+  errors: RequestLogErrorGroup[];
 }
 
 /** A route's health over the lookback: its traffic, its state and why. */
@@ -78,7 +75,10 @@ export interface RouteHealthState extends RouteHealth {
   minutes: MinuteCalls[][];
 }
 
-function addErrors(groups: Map<string, ErrorGroup>, added: ErrorGroup): void {
+function addErrors(
+  groups: Map<string, RequestLogErrorGroup>,
+  added: RequestLogErrorGroup,
+): void {
   const key = `${added.status}|${added.message ?? ""}`;
   const group = groups.get(key);
   if (!group) {
@@ -91,7 +91,7 @@ function addErrors(groups: Map<string, ErrorGroup>, added: ErrorGroup): void {
 }
 
 function addError(
-  groups: Map<string, ErrorGroup>,
+  groups: Map<string, RequestLogErrorGroup>,
   sample: RequestLogSample,
 ): void {
   if (sample.statusCode < 400) return;
@@ -148,21 +148,25 @@ function slowShareOf(traffic: TrafficBucket, slowThresholdMs: number): boolean {
 }
 
 /** Sort error groups by count, the most recent first on a tie. */
-function sortErrorGroups(groups: Iterable<ErrorGroup>): ErrorGroup[] {
+function sortErrorGroups(
+  groups: Iterable<RequestLogErrorGroup>,
+): RequestLogErrorGroup[] {
   return [...groups].sort(
     (a, b) => b.count - a.count || b.last.getTime() - a.last.getTime(),
   );
 }
 
 /** The groups the store counted, an empty message merged with none, in order. */
-export function mergeErrorGroups(counted: readonly ErrorGroup[]): ErrorGroup[] {
-  const groups = new Map<string, ErrorGroup>();
+export function mergeErrorGroups(
+  counted: readonly RequestLogErrorGroup[],
+): RequestLogErrorGroup[] {
+  const groups = new Map<string, RequestLogErrorGroup>();
   for (const group of counted) addErrors(groups, group);
   return sortErrorGroups(groups.values());
 }
 
 const errorsOf = keptWith((calls: RouteCalls) => {
-  const groups = new Map<string, ErrorGroup>();
+  const groups = new Map<string, RequestLogErrorGroup>();
   for (const sample of calls.samples) addError(groups, sample);
   return groups;
 });
@@ -186,7 +190,7 @@ function groupByRoute(
 
 function summarizeRoute(parts: RouteCalls[]): Omit<RouteHealth, "issue"> {
   const { key, method, uri } = parts[0];
-  const groups = new Map<string, ErrorGroup>();
+  const groups = new Map<string, RequestLogErrorGroup>();
   for (const calls of parts) {
     for (const group of errorsOf(calls).values()) addErrors(groups, group);
   }
