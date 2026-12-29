@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { GetModel } from "@antelopejs/interface-database-decorators";
 import {
   Category,
   type ModuleCatalogContext,
@@ -8,13 +7,7 @@ import {
   type ModuleStatus,
   RegisterModule,
 } from "@antelopejs/interface-dms/page";
-import { requestLogs, RouteModel, routeStatistics } from "@/db";
-import { getHealth } from "@/services/overview";
-import { countRoutes } from "@/services/route-catalog";
-import { getScopedRouteKeys } from "@/services/scope";
-import { getActiveScope } from "@/services/settings";
-
-const MODULE_ID = "api";
+import { currentHealth } from "@/services/overview";
 
 /**
  * The page the module opens on: the Overview, under the Monitor heading. The
@@ -42,20 +35,6 @@ function packageVersion(): string | undefined {
   } catch {
     return undefined;
   }
-}
-
-async function currentHealth() {
-  const routes = GetModel(RouteModel);
-  const keys = await getScopedRouteKeys(routes, getActiveScope());
-  return getHealth(
-    {
-      logs: requestLogs,
-      stats: routeStatistics,
-      routes,
-    },
-    keys,
-    countRoutes(keys),
-  );
 }
 
 async function catalogStatus(): Promise<ModuleStatus> {
@@ -111,7 +90,7 @@ function stateReadout(
 }
 
 const apiModule = RegisterModule({
-  id: MODULE_ID,
+  id: "api",
   title: "$api.module.title",
   description: "$api.module.description",
   icon: "i-ph-plugs",
@@ -129,7 +108,6 @@ export const monitorCategory = Category("monitor", {
   category: apiModule,
   type: "label",
   urlSlug: "/",
-  order: 0,
 });
 
 /** Sidebar section: what the API offers. */

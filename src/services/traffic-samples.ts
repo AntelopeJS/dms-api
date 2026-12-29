@@ -26,10 +26,6 @@ export type SampleSource = Pick<RequestLogModel, "samples">;
 /** Route scope: `METHOD:uri` keys, or null for every route. */
 export type ScopeKeys = Set<string> | null;
 
-function inScope(keys: ScopeKeys, method: string, uri: string): boolean {
-  return !keys || keys.has(scopeRouteKey(method, uri));
-}
-
 export function scopeId(keys: ScopeKeys): string {
   return keys ? [...keys].join() : "*";
 }
@@ -368,6 +364,8 @@ export async function loadErrorSamples(
   );
   const samples = slice(chunks, range).flat();
   return keys
-    ? samples.filter((sample) => inScope(keys, sample.method, sample.uri))
+    ? samples.filter((sample) =>
+        keys.has(scopeRouteKey(sample.method, sample.uri)),
+      )
     : samples;
 }

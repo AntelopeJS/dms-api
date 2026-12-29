@@ -15,7 +15,6 @@ function busyDay(day: Date): DayStatistics {
   return {
     day: day.getTime(),
     requestsCount: 10,
-    averageResponseTime: 1,
     minResponseTime: 1,
     maxResponseTime: 1,
     totalResponseTime: 10,

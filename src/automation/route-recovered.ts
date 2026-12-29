@@ -1,6 +1,5 @@
 import type { TriggerType } from "@antelopejs/interface-dms-automation";
 import { requestLogs } from "@/db";
-import { logBackgroundFailure } from "@/services/background";
 import { routeLink, routeRef } from "@/services/links";
 import { loadRouteHealth } from "@/services/overview";
 import type { RouteHealthState } from "@/services/route-health";
@@ -16,10 +15,9 @@ import {
   INTERVAL_CONFIG,
   nullable,
   objectSchema,
-  POLL_BOUNDS,
-  pollIntervalMs,
   pollMinute,
 } from "./outputs";
+import { type PollHandle, startPolling, stopPolling } from "./poll";
 import { activeScopeKeys } from "./scope";
 
 const NODE = "routeRecovered";
@@ -47,11 +45,6 @@ type RouteRecoveredOutput = {
   routePath: string;
   checkedAt: string;
 };
-
-interface RouteRecoveredHandle {
-  timer?: NodeJS.Timeout;
-  stopped: boolean;
-}
 
 interface Seen {
   method: string;
@@ -117,11 +110,7 @@ async function readRouteHealth(): Promise<RouteHealthSnapshot> {
 /** The trigger, polling the routes' health `read` answers. */
 export function routeRecoveredTriggerOf(
   read: () => Promise<RouteHealthSnapshot> = readRouteHealth,
-): TriggerType<
-  RouteRecoveredConfig,
-  RouteRecoveredOutput,
-  RouteRecoveredHandle
-> {
+): TriggerType<RouteRecoveredConfig, RouteRecoveredOutput, PollHandle> {
   return {
     id: "api.route-recovered",
     name: nodeText(NODE, "name"),
@@ -169,14 +158,12 @@ export function routeRecoveredTriggerOf(
       const watched = new Set<RouteFlag>(
         config.flags?.length ? config.flags : DEFAULT_FLAGS,
       );
-      const handle: RouteRecoveredHandle = { stopped: false };
       let seen: Map<string, Seen> | undefined;
-      let polling = false;
 
-      const poll = async () => {
-        if (polling || handle.stopped) return;
-        polling = true;
-        try {
+      return startPolling(
+        "route-recovered",
+        config.intervalSeconds,
+        async (handle) => {
           const checkedAt = new Date();
           const { keys, routes } = await read();
           const next = new Map<string, Seen>();
@@ -203,24 +190,10 @@ export function routeRecoveredTriggerOf(
             if (recovery && !handle.stopped) emit(recovery);
           }
           seen = next;
-        } catch (err) {
-          logBackgroundFailure("[dms-api] route-recovered poll failed:", err);
-        } finally {
-          polling = false;
-        }
-      };
-
-      void poll();
-      handle.timer = setInterval(
-        () => void poll(),
-        pollIntervalMs(config.intervalSeconds, POLL_BOUNDS),
+        },
       );
-      return handle;
     },
-    async deactivate(handle) {
-      handle.stopped = true;
-      clearInterval(handle.timer);
-    },
+    deactivate: stopPolling,
   };
 }
 

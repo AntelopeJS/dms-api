@@ -1,5 +1,5 @@
-import { DEFAULT_STATISTICS_LIFETIME_DAYS, getConfig } from "@/config";
-import { MS_PER_DAY, REQUEST_LOG_RETENTION_MS } from "@/types";
+import { getConfig } from "@/config";
+import { MS_PER_DAY } from "@/types";
 
 /**
  * How far back the monitoring data reaches. Every window is clamped to what
@@ -12,21 +12,7 @@ import { MS_PER_DAY, REQUEST_LOG_RETENTION_MS } from "@/types";
  * older than `statisticsLifetime`.
  */
 export function getMaxStatsDays(): number {
-  return Math.max(1, Math.round(retention("statisticsLifetime") / MS_PER_DAY));
-}
-
-/**
- * A retention window from the config, guarded. `Math.max(1, NaN)` is NaN, so
- * a non-numeric config value would survive every bound below and leave `NaN`
- * as the resolved period rather than failing; fall back to what the module
- * ships with instead.
- */
-function retention(key: "statisticsLifetime" | "requestLogRetention"): number {
-  const ms = getConfig()[key];
-  if (Number.isFinite(ms) && ms > 0) return ms;
-  return key === "statisticsLifetime"
-    ? DEFAULT_STATISTICS_LIFETIME_DAYS * MS_PER_DAY
-    : REQUEST_LOG_RETENTION_MS;
+  return Math.max(1, Math.round(getConfig().statisticsLifetime / MS_PER_DAY));
 }
 
 /**
@@ -36,5 +22,5 @@ function retention(key: "statisticsLifetime" | "requestLogRetention"): number {
  * ceiling its own period filter has to respect.
  */
 export function getMaxLogDays(): number {
-  return Math.max(1, Math.round(retention("requestLogRetention") / MS_PER_DAY));
+  return Math.max(1, Math.round(getConfig().requestLogRetention / MS_PER_DAY));
 }

@@ -30,7 +30,6 @@ import {
   MS_PER_DAY,
   MS_PER_HOUR,
   MS_PER_MINUTE,
-  type RouteStatistics,
 } from "@/types";
 
 /** The logs table, in memory: what `samples` reads, and how often. */
@@ -58,15 +57,15 @@ function startOfDay(timestamp: number): number {
   return date.getTime();
 }
 
-/** The day rollups the capture would have written for `rows`. */
-function rollupsOf(rows: RequestLogSample[]): RouteStatistics[] {
+/** The day rollups the capture would have written for `rows`, from `firstDay` on. */
+function rollupsOf(rows: RequestLogSample[], firstDay?: number) {
   const days = new Map<number, DayStatistics>();
   for (const row of rows) {
     const day = startOfDay(row.timestamp.getTime());
+    if (firstDay !== undefined && day < firstDay) continue;
     const stats = days.get(day) ?? {
       day,
       requestsCount: 0,
-      averageResponseTime: 0,
       minResponseTime: 0,
       maxResponseTime: 0,
       totalResponseTime: 0,
@@ -106,12 +105,13 @@ function history(now: number): RequestLogSample[] {
   return rows;
 }
 
+function rollupSource(rows: RequestLogSample[]) {
+  return { getAll: async (firstDay?: number) => rollupsOf(rows, firstDay) };
+}
+
 function models(rows: RequestLogSample[]) {
   const logs = new FakeLogs(rows);
-  const models: TrafficModels = {
-    logs,
-    stats: { getAll: async () => rollupsOf(rows) },
-  };
+  const models: TrafficModels = { logs, stats: rollupSource(rows) };
   return { logs, models };
 }
 
@@ -170,7 +170,7 @@ describe("the day the log retention cuts", () => {
       const logs = new FakeLogs(
         rows.filter(({ timestamp }) => +timestamp >= firstKept),
       );
-      const m = { logs, stats: { getAll: async () => rollupsOf(rows) } };
+      const m = { logs, stats: rollupSource(rows) };
       for (const range of [{ from, to }, before]) {
         const total = sumBuckets(await loadTraffic(m, range, "day", null));
         const inside = rows.filter(
@@ -521,7 +521,6 @@ describe("one p95 per route and window", () => {
         day: start,
         requestsCount: 10,
         timedRequestsCount: 10,
-        averageResponseTime: 100,
         minResponseTime: 40,
         maxResponseTime: 180,
         totalResponseTime: 1000,

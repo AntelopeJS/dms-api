@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setConfig } from "@/config";
-import { bucketOf, bucketStarts, resolveWindow } from "@/services/window";
+import { getMaxLogDays, getMaxStatsDays } from "@/services/period";
+import {
+  bucketOf,
+  bucketStarts,
+  describeWindow,
+  resolveWindow,
+} from "@/services/window";
 import { MS_PER_DAY, MS_PER_HOUR, MS_PER_MINUTE } from "@/types";
 
 const NOW = new Date("2026-10-07T15:00:02.000Z");
@@ -54,7 +60,7 @@ describe("resolveWindow", () => {
       to: window.from,
     });
     expect(window.comparison).toBe("previous-period");
-    expect(window.previousAvailable).toBe(true);
+    expect(describeWindow(window).previousAvailable).toBe(true);
   });
 
   it("takes a custom comparison as given", () => {
@@ -78,19 +84,20 @@ describe("resolveWindow", () => {
     const window = resolveWindow({ comparison: "none" }, "last-7-days", NOW);
     expect(window.comparison).toBe("none");
     expect(window.previous).toBeNull();
-    expect(window.previousAvailable).toBe(false);
+    expect(describeWindow(window).previousAvailable).toBe(false);
   });
 
   it("says when the period before 30 days is no longer kept", () => {
     setConfig({ statisticsLifetime: 30 * MS_PER_DAY });
     const query = { preset: "last-30-days", comparison: "previous-period" };
     const short = resolveWindow(query, "last-7-days", NOW);
-    expect(short.previousAvailable).toBe(false);
     expect(short.previous).toBeNull();
+    expect(describeWindow(short).previousAvailable).toBe(false);
     setConfig({ statisticsLifetime: 60 * MS_PER_DAY });
-    expect(resolveWindow(query, "last-7-days", NOW).previousAvailable).toBe(
-      true,
-    );
+    expect(
+      describeWindow(resolveWindow(query, "last-7-days", NOW))
+        .previousAvailable,
+    ).toBe(true);
   });
 
   it("puts a reversed range back in order and ignores garbage", () => {
@@ -191,6 +198,65 @@ describe("resolveWindow bounds", () => {
     expect(
       compare("2026-10-01T00:00:00.000Z", "2026-10-01T02:00:00.000Z")?.to,
     ).toEqual(new Date("2026-10-01T02:00:00.000Z"));
+  });
+});
+
+describe("retention bounds", () => {
+  it("reads the configured statistics and request-log retention in whole days", () => {
+    setConfig({
+      statisticsLifetime: 60 * MS_PER_DAY,
+      requestLogRetention: 14 * MS_PER_DAY,
+    });
+    expect(getMaxStatsDays()).toBe(60);
+    expect(getMaxLogDays()).toBe(14);
+    setConfig({
+      statisticsLifetime: 30 * MS_PER_DAY,
+      requestLogRetention: MS_PER_DAY,
+    });
+    expect(getMaxStatsDays()).toBe(30);
+    expect(getMaxLogDays()).toBe(1);
+  });
+});
+
+describe("describeWindow", () => {
+  it("reports previousAvailable in step with whether a previous range is kept", () => {
+    const none = describeWindow(
+      resolveWindow({ comparison: "none" }, "last-7-days", NOW),
+    );
+    expect(none.previous).toBeNull();
+    expect(none.previousAvailable).toBe(false);
+
+    const compared = describeWindow(
+      resolveWindow(
+        { preset: "last-7-days", comparison: "previous-period" },
+        "last-7-days",
+        NOW,
+      ),
+    );
+    expect(compared.previous).not.toBeNull();
+    expect(compared.previousAvailable).toBe(true);
+
+    setConfig({ statisticsLifetime: 30 * MS_PER_DAY });
+    const beyond = describeWindow(
+      resolveWindow(
+        { preset: "last-30-days", comparison: "previous-period" },
+        "last-7-days",
+        NOW,
+      ),
+    );
+    expect(beyond.previous).toBeNull();
+    expect(beyond.previousAvailable).toBe(false);
+
+    setConfig({ statisticsLifetime: 60 * MS_PER_DAY });
+    const kept = describeWindow(
+      resolveWindow(
+        { preset: "last-30-days", comparison: "previous-period" },
+        "last-7-days",
+        NOW,
+      ),
+    );
+    expect(kept.previous).not.toBeNull();
+    expect(kept.previousAvailable).toBe(true);
   });
 });
 

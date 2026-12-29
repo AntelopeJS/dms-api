@@ -10,7 +10,7 @@ import {
 import { dayStartBefore } from "@/local-day";
 import { isRouteScope, ROUTE_SCOPES } from "./scope";
 import type { ApiSettingsPayload, ApiSettingsUpdate } from "./settings";
-import { getTodayTimestamp } from "./statistics-utils";
+import { bucketOf } from "./window";
 
 /** Field ids of the settings form: the keys its route reads and answers. */
 export const SETTINGS_FIELDS = {
@@ -231,11 +231,10 @@ export function validateSettings(
 export function configErrors(
   config: Omit<ApiSettingsPayload, "scope">,
 ): string[] {
-  const { [SETTINGS_FIELDS.scope]: _scope, ...values } = editableValues({
-    ...config,
-    scope: "all",
-  });
-  const result = validateSettings(values, () => false);
+  const result = validateSettings(
+    editableValues({ ...config, scope: "all" }),
+    () => false,
+  );
   if (result.ok) return [];
   if (!Array.isArray(result.error)) {
     const { field, message, values: names } = result.error;
@@ -323,7 +322,7 @@ export interface RetentionImpactStores {
 export async function statisticsRetentionImpact(
   stats: RetentionImpactStores["stats"],
   days: number,
-  today: number = getTodayTimestamp(),
+  today: number = bucketOf(Date.now(), "day"),
 ): Promise<RetentionImpact> {
   const cutoff = dayStartBefore(today, days);
   const prunedDays = new Set<number>();

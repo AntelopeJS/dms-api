@@ -79,6 +79,39 @@ describe("api.route-unhealthy", () => {
     await vi.advanceTimersByTimeAsync(1);
     expect(polls).toBe(2);
     await routeUnhealthyTrigger.deactivate(handle);
+    await vi.advanceTimersByTimeAsync(2 * MS_PER_HOUR);
+    expect(polls).toBe(2);
+  });
+
+  it("skips overlapping ticks while a poll is still in flight", async () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    await serveTable("api_settings");
+    let polls = 0;
+    let finish: () => void = () => undefined;
+    ImplementInterface(
+      { RunQuery },
+      {
+        RunQuery: () => {
+          polls += 1;
+          return new Promise((_, reject) => {
+            finish = () => reject(new Error("still slow"));
+          });
+        },
+      },
+    );
+    const handle = await routeUnhealthyTrigger.activate(
+      { intervalSeconds: 10 },
+      () => undefined,
+    );
+    await vi.advanceTimersByTimeAsync(25_000);
+    expect(polls).toBe(1);
+    finish();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(polls).toBe(2);
+    await routeUnhealthyTrigger.deactivate(handle);
   });
 });
 

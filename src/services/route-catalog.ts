@@ -205,15 +205,6 @@ export function pipelineOf(inspection: RouteInspection): PipelineStep[] {
 }
 
 /**
- * Whether a call needs a signed-in user, as the introspection sees it: an
- * auth middleware runs before the handler, a guard decorates it (the DMS
- * @AuthUserWithPermission…), or one of its parameters reads the session.
- */
-export function requiresAuth(inspection: RouteInspection): boolean {
-  return inspection.authGuards.length > 0;
-}
-
-/**
  * - `required`: a guard was found in the code;
  * - `probable`: none was found, but the route answered 401;
  * - `unknown`: neither. Never "public": the introspection can miss a check

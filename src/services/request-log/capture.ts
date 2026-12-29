@@ -27,7 +27,7 @@ import { FailureLog } from "@/services/background";
 import { recordLiveRequest } from "@/services/live-feed";
 import { type RequestMark, requestMark } from "@/services/tester-source";
 import { NS_TO_MS, REQUEST_ID_HEADER, REQUEST_ID_MAX_LENGTH } from "@/types";
-import { isStatusCarrier, isMessageBody, isString } from "@/guards";
+import { isRecord, isStatusCarrier, isString } from "@/guards";
 import { type BodyValue, bodyText, parseBody } from "./body";
 import { notifyCaptured } from "./captured";
 import {
@@ -533,7 +533,7 @@ export function bodyErrorMessage(body: BodyValue): string | undefined {
   } else {
     return undefined;
   }
-  if (!isMessageBody(value)) return undefined;
+  if (!isRecord(value)) return undefined;
   for (const key of BODY_MESSAGE_KEYS) {
     const message = value[key];
     if (isString(message) && message.trim()) return message.trim();

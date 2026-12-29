@@ -1,14 +1,5 @@
 import { LATENCY_BUCKETS_MS } from "@/types";
 
-/**
- * Get today's timestamp at midnight (ms since epoch)
- */
-export function getTodayTimestamp(): number {
-  const date = new Date();
-  date.setHours(0, 0, 0, 0);
-  return date.getTime();
-}
-
 /** An empty latency histogram, one count per bucket of `LATENCY_BUCKETS_MS`. */
 export function emptyHistogram(): number[] {
   return Array<number>(LATENCY_BUCKETS_MS.length + 1).fill(0);
@@ -28,20 +19,19 @@ export interface LatencyRange {
 
 /**
  * The `quantile` (0-1) of the durations a histogram counts, interpolated
- * linearly inside the bucket it lands in. With the measured `range`, the
- * bucket is narrowed to it (the open last bucket ends at the max) and the
- * answer never leaves it; without, the open last bucket answers its lower
- * bound. Null for an empty histogram.
+ * linearly inside the bucket it lands in, narrowed to the measured `range`
+ * (the open last bucket ends at the max) so the answer never leaves it. Null
+ * for an empty histogram.
  */
 export function histogramQuantile(
   histogram: number[],
   quantile: number,
-  range?: LatencyRange,
+  range: LatencyRange,
 ): number | null {
   const total = histogram.reduce((sum, count) => sum + count, 0);
   if (total === 0) return null;
   const clamp = (value: number) =>
-    range ? Math.min(range.max, Math.max(range.min, value)) : value;
+    Math.min(range.max, Math.max(range.min, value));
   const rank = quantile * total;
   let seen = 0;
   for (let index = 0; index < histogram.length; index++) {
@@ -52,7 +42,6 @@ export function histogramQuantile(
     }
     const lower = clamp(index === 0 ? 0 : LATENCY_BUCKETS_MS[index - 1]);
     const isOpen = index === LATENCY_BUCKETS_MS.length;
-    if (isOpen && !range) return lower;
     const upper = clamp(isOpen ? Infinity : LATENCY_BUCKETS_MS[index]);
     return lower + ((rank - seen) / count) * (upper - lower);
   }

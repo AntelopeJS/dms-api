@@ -1,5 +1,4 @@
 import type { TriggerType } from "@antelopejs/interface-dms-automation";
-import { normalizeRoutePath } from "@/db/tables/routes_statistics.table";
 import {
   type RouteChange,
   type RouteWatch,
@@ -16,6 +15,7 @@ import {
   POLL_BOUNDS,
   pollIntervalMs,
 } from "./outputs";
+import { underPrefix } from "./request-captured";
 
 type RouteChangeKind = "registered" | "removed";
 
@@ -44,18 +44,10 @@ const MAX_LISTED = 200;
 const DEFAULT_CHANGES: RouteChangeKind[] = ["registered", "removed"];
 
 function keeps(config: RouteRegisteredConfig) {
-  const prefix = config.pathPrefix
-    ? normalizeRoutePath(config.pathPrefix)
-    : undefined;
   return (change: RouteChange) => {
     if (config.scope === "own" && change.own !== true) return false;
     if (config.scope === "modules" && change.own !== false) return false;
-    if (
-      prefix &&
-      prefix !== "/" &&
-      change.path !== prefix &&
-      !change.path.startsWith(`${prefix}/`)
-    )
+    if (config.pathPrefix && !underPrefix(change.path, config.pathPrefix))
       return false;
     return true;
   };

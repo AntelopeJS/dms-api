@@ -76,7 +76,6 @@ function dayOf(day: Date, figures: Omit<StoredDay, "start">): DayStatistics {
   return {
     day: day.getTime(),
     requestsCount: figures.calls,
-    averageResponseTime: timed > 0 ? totalMs / timed : 0,
     minResponseTime: figures.minMs ?? 0,
     maxResponseTime: figures.maxMs ?? 0,
     totalResponseTime: totalMs,

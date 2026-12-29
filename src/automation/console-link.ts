@@ -11,7 +11,11 @@ import {
   testerLink,
 } from "@/services/links";
 import { parseRouteRef } from "@/services/route-catalog";
-import { isWindowPreset, type WindowPreset } from "@/services/window";
+import {
+  isWindowPreset,
+  parseDate,
+  type WindowPreset,
+} from "@/services/window";
 import { fieldHint, nodeText, titledProperties } from "./i18n";
 import {
   DATE_TIME,
@@ -58,12 +62,6 @@ export function setDashboardOrigin(origin: string | null | undefined): void {
   dashboardOrigin = trimmed || null;
 }
 
-function dateOf(raw: string | undefined): Date | undefined {
-  if (!raw) return undefined;
-  const date = new Date(raw);
-  return Number.isNaN(date.getTime()) ? undefined : date;
-}
-
 /** The path a target names, or null when an input it needs is missing. */
 function targetPath(input: ConsoleLinkInput): string | null {
   const period = isWindowPreset(input.period) ? input.period : null;
@@ -85,8 +83,8 @@ function targetPath(input: ConsoleLinkInput): string | null {
     case "request":
       return input.requestLogId ? requestLink(input.requestLogId) : null;
     case "logs": {
-      const since = dateOf(input.since);
-      const until = dateOf(input.until);
+      const since = parseDate(input.since);
+      const until = parseDate(input.until);
       return logsLink({
         route,
         tab: input.statusTab,

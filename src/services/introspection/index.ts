@@ -21,8 +21,6 @@ import {
   probeProvider,
 } from "./probe";
 
-export type { InferredType, ParameterSource };
-
 interface ParameterInfo {
   index: number;
   name: string | null;
@@ -362,9 +360,7 @@ function authGuardsOf(
       ...classGuards,
       ...properties
         .map((property) => property.decorator)
-        .filter(
-          (decorator) => decorator === "Auth" || isAuthDecorator(decorator),
-        ),
+        .filter(isAuthDecorator),
       ...parameters
         .filter((parameter) => parameter.source === "auth")
         .map((parameter) => parameter.decorator ?? "authentication"),

@@ -26,10 +26,7 @@ export function shownComparison(window: TimeWindow): Compared | null {
   return window.comparison;
 }
 
-/**
- * The name of a comparison series ("Previous period", "Same period last
- * year"): what its legend and its tooltip say.
- */
+/** The name of a comparison series ("Previous period", "Compared period"). */
 export function comparisonSeriesName(comparison: Compared): string {
   return `$api.compare.series.${comparisonKey(comparison)}`;
 }

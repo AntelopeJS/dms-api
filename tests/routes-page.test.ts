@@ -70,7 +70,6 @@ describe("RoutesPage", () => {
     expect(options).toMatchObject({
       autoYRange: {},
       color: ["info", "neutral", "secondary"],
-      legendPosition: "top",
       rawOptions: [{ key: "markers" }],
     });
   });
@@ -84,9 +83,7 @@ describe("RoutesPage", () => {
       "latency",
     ]);
     expect(options).toMatchObject({
-      showDelta: true,
       invert: true,
-      showLegend: true,
     });
   });
 

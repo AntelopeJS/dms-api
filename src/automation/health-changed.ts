@@ -1,5 +1,4 @@
 import type { TriggerType } from "@antelopejs/interface-dms-automation";
-import { logBackgroundFailure } from "@/services/background";
 import { currentHealth, type HealthVerdict } from "@/services/overview";
 import { getActiveScope } from "@/services/settings";
 import { fieldTitle, nodeText, titledProperties } from "./i18n";
@@ -8,14 +7,8 @@ import {
   type HealthOutput,
   healthOutput,
 } from "./health-output";
-import {
-  INTERVAL_CONFIG,
-  objectSchema,
-  POLL_BOUNDS,
-  pollIntervalMs,
-  pollMinute,
-  VERDICTS,
-} from "./outputs";
+import { INTERVAL_CONFIG, objectSchema, pollMinute, VERDICTS } from "./outputs";
+import { type PollHandle, startPolling, stopPolling } from "./poll";
 import { refreshSettings } from "./scope";
 
 const NODE = "healthChanged";
@@ -29,11 +22,6 @@ type HealthChangedOutput = HealthOutput & {
   deliveryId: string;
   previousVerdict: HealthVerdict;
 };
-
-interface HealthChangedHandle {
-  timer?: NodeJS.Timeout;
-  stopped: boolean;
-}
 
 const DEFAULT_VERDICTS: HealthVerdict[] = ["degraded", "down", "recovered"];
 
@@ -58,7 +46,7 @@ async function readHealth(): Promise<HealthOutput> {
 /** The trigger, polling the verdict `read` answers. */
 export function healthChangedTriggerOf(
   read: HealthReader = readHealth,
-): TriggerType<HealthChangedConfig, HealthChangedOutput, HealthChangedHandle> {
+): TriggerType<HealthChangedConfig, HealthChangedOutput, PollHandle> {
   return {
     id: "api.health-changed",
     name: nodeText(NODE, "name"),
@@ -94,14 +82,12 @@ export function healthChangedTriggerOf(
       const watched = new Set<HealthVerdict>(
         config.verdicts?.length ? config.verdicts : DEFAULT_VERDICTS,
       );
-      const handle: HealthChangedHandle = { stopped: false };
       let previous: HealthVerdict | undefined;
-      let polling = false;
 
-      const poll = async () => {
-        if (polling || handle.stopped) return;
-        polling = true;
-        try {
+      return startPolling(
+        "health-changed",
+        config.intervalSeconds,
+        async (handle) => {
           const output = await read();
           const before = previous;
           previous = output.verdict;
@@ -117,24 +103,10 @@ export function healthChangedTriggerOf(
               previousVerdict: before,
             });
           }
-        } catch (err) {
-          logBackgroundFailure("[dms-api] health-changed poll failed:", err);
-        } finally {
-          polling = false;
-        }
-      };
-
-      void poll();
-      handle.timer = setInterval(
-        () => void poll(),
-        pollIntervalMs(config.intervalSeconds, POLL_BOUNDS),
+        },
       );
-      return handle;
     },
-    async deactivate(handle) {
-      handle.stopped = true;
-      clearInterval(handle.timer);
-    },
+    deactivate: stopPolling,
   };
 }
 

@@ -9,17 +9,17 @@ import { GetModel } from "@antelopejs/interface-database-decorators";
 import type { User } from "@antelopejs/interface-dms/auth/db";
 import { AuthUserWithPermission } from "@antelopejs/interface-dms/guards";
 import { getConfig } from "@/config";
-import { requestLogs, RouteModel, routeStatistics } from "@/db";
+import { requestLogs, RouteModel } from "@/db";
 import { normalizeRoutePath } from "@/db/tables/routes_statistics.table";
 import { RoutesPage } from "@/pages/routes";
 import { apiOrigin } from "@/services/api-origin";
 import { routeRef } from "@/services/links";
+import { overviewModels } from "@/services/overview";
 import {
   isDmsConsoleCall,
   isInternalTraffic,
 } from "@/services/request-log/capture";
 import {
-  type CatalogModels,
   findRoute,
   getRouteDetail,
   listRoutes,
@@ -50,20 +50,12 @@ import {
   windowQueryFrom,
 } from "@/services/window";
 
-function models(): CatalogModels {
-  return {
-    logs: requestLogs,
-    stats: routeStatistics,
-    routes: GetModel(RouteModel),
-  };
-}
-
 const explorer = RoutesPage.explorer;
 /** The Statistics tab: a DMS `Guard`, its blocks on the grid it guards. */
 const statisticsTab = ["tabs", "statistics"] as const;
 const statistics = [...statisticsTab, "grid"] as const;
 
-function windowOf(context: RequestContext): TimeWindow {
+export function windowOf(context: RequestContext): TimeWindow {
   return resolveWindow(
     windowQueryFrom(context.url.searchParams),
     DEFAULT_WINDOW,
@@ -81,7 +73,11 @@ function routeOf(context: RequestContext) {
 }
 
 function trafficOf(context: RequestContext): Promise<RouteTraffic> {
-  return loadRouteTraffic(models(), routeOf(context), windowOf(context));
+  return loadRouteTraffic(
+    overviewModels(),
+    routeOf(context),
+    windowOf(context),
+  );
 }
 
 /**
@@ -142,7 +138,9 @@ export class RoutesController extends Controller("/api/monitoring/routes") {
   ) {
     const [detail, health, keys] = await Promise.all([
       route !== true && route
-        ? apiOrigin().then((origin) => getRouteDetail(models(), route, origin))
+        ? apiOrigin().then((origin) =>
+            getRouteDetail(overviewModels(), route, origin),
+          )
         : undefined,
       routeStates(),
       getScopedRouteKeys(GetModel(RouteModel), getActiveScope()),
@@ -181,7 +179,11 @@ export class RoutesController extends Controller("/api/monitoring/routes") {
     @Context() context: RequestContext,
   ): Promise<RouteActivityPayload> {
     const route = routeOf(context);
-    const traffic = await loadRouteTraffic(models(), route, windowOf(context));
+    const traffic = await loadRouteTraffic(
+      overviewModels(),
+      route,
+      windowOf(context),
+    );
     const idle = route && traffic.total.requests === 0;
     return routeActivity(
       traffic,
@@ -236,7 +238,7 @@ export class RoutesController extends Controller("/api/monitoring/routes") {
     @Context() context: RequestContext,
   ) {
     return routeTopErrors(
-      models(),
+      overviewModels(),
       routeOf(context),
       windowOf(context),
       context.url.searchParams.get("route") ?? "",

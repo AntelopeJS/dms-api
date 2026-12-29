@@ -3,7 +3,7 @@ import type { IncomingHttpHeaders } from "node:http";
 import type { RequestLogBodyOmission } from "@/db/tables/request_log.table";
 import {
   isStatusCarrier,
-  isBodyCarrier,
+  isRecord,
   isFunction,
   isNumber,
   isObject,
@@ -138,7 +138,7 @@ export function extractStatusCode(value: RequestContext["error"]): number {
  * when it has no such method. None when there is neither or `getBody` throws.
  */
 export function extractBody(value: RequestContext["error"]): BodyValue {
-  if (!isBodyCarrier(value)) return NO_BODY;
+  if (!isRecord(value)) return NO_BODY;
   if (isFunction(value.getBody)) {
     try {
       return parseBody(value.getBody());

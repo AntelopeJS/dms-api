@@ -36,7 +36,6 @@ import {
   CACHE_QUANTUM_MS,
   nextDay,
   pinnedNow,
-  startOfDay,
   type TimeRange,
   type WindowGranularity,
 } from "./window";
@@ -369,7 +368,7 @@ export async function barCounts(
   if (keys && keys.size === 0) return [];
   const from = range.from.getTime();
   const to = range.to.getTime();
-  const today = startOfDay(pinnedNow().getTime());
+  const today = bucketOf(pinnedNow().getTime(), "day");
   const counts: MinuteCount[] = [];
   const keep = (entry: MinuteCount) => {
     if (entry.minute >= bucketOf(from, "minute") && entry.minute < to) {
@@ -378,7 +377,7 @@ export async function barCounts(
   };
   const origin = new Date(bars.start % MS_PER_HOUR);
   const days: { start: number; hourly: boolean }[] = [];
-  for (let start = startOfDay(from); start < Math.min(to, today);) {
+  for (let start = bucketOf(from, "day"); start < Math.min(to, today);) {
     const end = nextDay(start);
     const isCut = end > to || (start < from && bars.start < from);
     days.push({ start, hourly: bars.bucketMs >= MS_PER_HOUR && !isCut });
@@ -460,7 +459,7 @@ function loadPastRollups(
   return pastRollups.cached(
     `past-rollups:${today}:${getConfig().statisticsLifetime}`,
     async () => daysOf(await model.getAll(), (day) => day < today),
-    pastDayTtl(startOfDay(today - 1)),
+    pastDayTtl(bucketOf(today - 1, "day")),
   );
 }
 
@@ -469,16 +468,13 @@ export function loadRollups(model: RollupSource): Promise<RouteStatistics[]> {
   return rollups.cached(
     "rollups",
     async () => {
-      const today = startOfDay(Date.now());
+      const today = bucketOf(Date.now(), "day");
       const [past, current] = await Promise.all([
         loadPastRollups(model, today),
         model.getAll(today),
       ]);
       const routes = new Map<string, RouteStatistics>();
-      for (const route of [
-        ...past,
-        ...daysOf(current, (day) => day >= today),
-      ]) {
+      for (const route of [...past, ...current]) {
         const key = scopeRouteKey(route.method, route.uri);
         const known = routes.get(key)?.statistics ?? [];
         const statistics = [...known, ...route.statistics];
@@ -504,10 +500,10 @@ async function dayTraffic(
   const starts = bucketStarts(range, "day");
   const from = range.from.getTime();
   const to = range.to.getTime();
-  const today = startOfDay(Date.now());
+  const today = bucketOf(Date.now(), "day");
   const isPast = to < pinnedNow().getTime() - CACHE_QUANTUM_MS;
-  const headDay = startOfDay(from);
-  const tailDay = startOfDay(to - 1);
+  const headDay = bucketOf(from, "day");
+  const tailDay = bucketOf(to - 1, "day");
   const [rollups, head, tail] = await Promise.all([
     loadRollups(models.stats),
     from > headDay ? dayProfile(models.logs, headDay) : null,

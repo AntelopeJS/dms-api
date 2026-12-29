@@ -9,6 +9,7 @@ import { scopeRouteKey } from "./scope";
 import { loadErrorSamples, type SampleSource, type ScopeKeys } from "./traffic";
 import { rangeKey, scopeId, timeOf } from "./traffic-samples";
 import {
+  bucketOf,
   pinnedNow,
   presetRange,
   type TimeRange,
@@ -142,10 +143,6 @@ interface IncidentItem extends FeedItemPayload {
   };
 }
 
-function floorMinute(at: number): Date {
-  return new Date(Math.floor(at / MS_PER_MINUTE) * MS_PER_MINUTE);
-}
-
 /**
  * The incident's 5xx in the logs: its route, over whole minutes from its
  * first 5xx to its last (the next 5xx of the route is at least
@@ -156,8 +153,8 @@ function incidentLink(incident: Incident): string {
     route: incident.route,
     tab: "5xx",
     range: {
-      from: floorMinute(incident.start.getTime()),
-      to: floorMinute(incident.end.getTime() + MS_PER_MINUTE),
+      from: new Date(bucketOf(incident.start.getTime(), "minute")),
+      to: new Date(bucketOf(incident.end.getTime() + MS_PER_MINUTE, "minute")),
     },
     from: "overview",
   });

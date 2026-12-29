@@ -98,6 +98,19 @@ describe("configErrors", () => {
       configErrors({ ...config, requestLogRetention: MS_PER_DAY }),
     ).toEqual([]);
   });
+
+  it.each([Number.NaN, Number.POSITIVE_INFINITY, -MS_PER_DAY])(
+    "refuses a non-numeric or negative retention (%s)",
+    (bad) => {
+      const { scope: _scope, ...config } = settings;
+      expect(configErrors({ ...config, requestLogRetention: bad })).not.toEqual(
+        [],
+      );
+      expect(configErrors({ ...config, statisticsLifetime: bad })).not.toEqual(
+        [],
+      );
+    },
+  );
 });
 
 describe("validateSettings", () => {
@@ -205,7 +218,6 @@ describe("retention impact", () => {
   const day = (daysAgo: number, requestsCount: number): DayStatistics => ({
     day: today - daysAgo * MS_PER_DAY,
     requestsCount,
-    averageResponseTime: 0,
     minResponseTime: 0,
     maxResponseTime: 0,
     totalResponseTime: 0,

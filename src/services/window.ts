@@ -132,13 +132,6 @@ export interface TimeWindow extends TimeRange {
   comparison: WindowComparison;
   /** What deltas compare to; null when not asked or not kept. */
   previous: TimeRange | null;
-  /**
-   * Whether the period compared with is still stored; false without a
-   * comparison. With a 30-day retention the period before a 30-day window,
-   * and any period a year back, is already pruned: the comparison says so
-   * rather than comparing to zeros.
-   */
-  previousAvailable: boolean;
 }
 
 /**
@@ -178,12 +171,6 @@ export function parseDate(raw: string | undefined): Date | undefined {
   return Number.isNaN(date.getTime()) ? undefined : date;
 }
 
-export function startOfDay(timestamp: number): number {
-  const date = new Date(timestamp);
-  date.setHours(0, 0, 0, 0);
-  return date.getTime();
-}
-
 /**
  * The oldest instant a window of `granularity` can still be read from: the
  * request logs for minute and hour buckets, the day rollups (pruned by whole
@@ -192,7 +179,7 @@ export function startOfDay(timestamp: number): number {
 export function horizonOf(granularity: WindowGranularity, now: Date): Date {
   if (granularity === "day") {
     return new Date(
-      dayStartBefore(startOfDay(now.getTime()), getMaxStatsDays()),
+      dayStartBefore(bucketOf(now.getTime(), "day"), getMaxStatsDays()),
     );
   }
   return new Date(now.getTime() - getMaxLogDays() * MS_PER_DAY);
@@ -290,26 +277,12 @@ export function resolveWindow(
   const horizon = horizonOf(granularity, pinned);
   const clamped = clampRange(asked, horizon, pinned);
   const comparison = comparisonOf(query);
-  if (comparison === "none") {
-    return {
-      ...clamped,
-      preset,
-      granularity,
-      comparison,
-      previous: null,
-      previousAvailable: false,
-    };
-  }
-  const previous = comparisonRange(comparison, query, clamped, pinned);
-  const previousAvailable = previous.from >= horizon;
-  return {
-    ...clamped,
-    preset,
-    granularity,
-    comparison,
-    previous: previousAvailable ? previous : null,
-    previousAvailable,
-  };
+  const candidate =
+    comparison === "none"
+      ? null
+      : comparisonRange(comparison, query, clamped, pinned);
+  const previous = candidate && candidate.from >= horizon ? candidate : null;
+  return { ...clamped, preset, granularity, comparison, previous };
 }
 
 /** What a payload says about the window it covers, for the cards to print. */
@@ -336,7 +309,7 @@ export function describeWindow(window: TimeWindow): WindowInfo {
           to: window.previous.to.toISOString(),
         }
       : null,
-    previousAvailable: window.previousAvailable,
+    previousAvailable: window.previous !== null,
   };
 }
 
@@ -345,7 +318,11 @@ export function bucketOf(
   timestamp: number,
   granularity: WindowGranularity,
 ): number {
-  if (granularity === "day") return startOfDay(timestamp);
+  if (granularity === "day") {
+    const date = new Date(timestamp);
+    date.setHours(0, 0, 0, 0);
+    return date.getTime();
+  }
   const minute = Math.floor(timestamp / MS_PER_MINUTE) * MS_PER_MINUTE;
   if (granularity === "minute") return minute;
   return minute - new Date(minute).getMinutes() * MS_PER_MINUTE;
@@ -358,7 +335,7 @@ export function bucketOf(
 export function nextDay(dayStart: number): number {
   const date = new Date(dayStart);
   date.setDate(date.getDate() + 1);
-  return startOfDay(date.getTime());
+  return bucketOf(date.getTime(), "day");
 }
 
 function nextBucket(start: number, granularity: WindowGranularity): number {

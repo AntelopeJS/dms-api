@@ -56,7 +56,7 @@ const SCOPE_REFRESH_MS = 60_000;
 /** The automation builder's own API: a run polled there must not start runs. */
 const AUTOMATION_API_PREFIX = "/api/automation";
 
-function underPrefix(path: string, prefix: string): boolean {
+export function underPrefix(path: string, prefix: string): boolean {
   const base = normalizeRoutePath(prefix);
   return base === "/" || path === base || path.startsWith(`${base}/`);
 }

@@ -203,7 +203,6 @@ describe("api.get-route-errors", () => {
         granularity: "hour",
         comparison: "none",
         previous: null,
-        previousAvailable: false,
       }).logsPath,
     ).toBe(
       "/modules/api/logs?route=GET+%2Fa&error=Not+found&api.period=last-24h&requests.tab=4xx",
@@ -215,7 +214,6 @@ describe("api.get-route-errors", () => {
         granularity: "hour",
         comparison: "none",
         previous: null,
-        previousAvailable: false,
       }).logsPath,
     ).toContain("since=2026-11-20T10%3A00%3A00.000Z");
   });
