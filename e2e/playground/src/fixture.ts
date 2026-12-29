@@ -44,12 +44,6 @@ export class FixtureController extends Controller("/fx") {
     return new HTTPResult(201, body);
   }
 
-  @Post("login")
-  login(@JSONBody() body: unknown) {
-    void body;
-    return { user: "ann", token: "issued-secret-value", note: "welcome" };
-  }
-
   @Get("whoami")
   whoami(@Parameter("authorization", "header") authorization?: string, @Parameter("x-extra", "header") extra?: string) {
     return {

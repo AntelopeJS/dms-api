@@ -6,6 +6,7 @@ import {
   prettyBody,
   readExactJson,
 } from '../../utils/format'
+import { acceptsRequestBody } from '../../utils/http'
 import { bodyOmission } from '../../utils/requestDrawer'
 import ApiJsonTree from './ApiJsonTree.vue'
 
@@ -31,8 +32,6 @@ const props = withDefaults(
   },
 )
 
-/** Methods that send no body. */
-const BODILESS_METHODS = ['GET', 'HEAD']
 /** Where the body capture is set. */
 const BODY_SETTINGS_LINK = '/modules/api/settings#requestLogMaxBodyKb'
 
@@ -59,9 +58,7 @@ const label = computed(() => {
 
 const omission = computed(() => bodyOmission(props.omitted))
 const bodiless = computed(
-  () =>
-    props.kind === 'request' &&
-    BODILESS_METHODS.includes((props.method ?? '').toUpperCase()),
+  () => props.kind === 'request' && !acceptsRequestBody(props.method),
 )
 const reason = computed(() => {
   if (omission.value)

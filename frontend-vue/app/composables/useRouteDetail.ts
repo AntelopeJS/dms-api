@@ -23,10 +23,8 @@ interface ParameterInfo {
   index: number
   name: string | null
   source: string
-  multi: boolean
   inferredType: string
   modifierCount: number
-  rawProviderSource?: string
   /** The decorator that provides it, as written in the code. */
   decorator?: string
   hint?: string
@@ -62,8 +60,6 @@ interface DocumentedParameter {
 interface ObservedStatus {
   status: number
   count: number
-  /** The most frequent error message, null when none was recorded. */
-  message: string | null
   /** The most frequent distinct error messages, most frequent first. */
   messages: Array<{ message: string; count: number }>
   /** Distinct error messages in all, `messages` included. */
@@ -95,8 +91,6 @@ export interface RouteDetail {
   inScope?: boolean
   /** False for a route the module leaves out of its logs (the console's own). */
   captured?: boolean
-  /** The last call over `healthWindowMinutes`; null without any. */
-  lastCallAt?: string | null
   pathParams: string[]
   parameters: DocumentedParameter[]
   pipeline: PipelineStep[]
@@ -104,7 +98,6 @@ export interface RouteDetail {
     parameters: ParameterInfo[]
     properties: PropertyInfo[]
     errorCodes: Array<{ status: number; reason: string | null; source: string }>
-    authGuards: string[]
   }
   contract: {
     /** The days the contract is read over, up to now. */

@@ -1,4 +1,4 @@
-import { check, isOn, isText, list, mon, num, pick, same, saveSettings, settled, text, traffic, openPage } from "../../api.mjs";
+import { adminTab, check, isOn, isText, list, mon, num, pick, same, saveSettings, settled, text, traffic, openPage } from "../../api.mjs";
 
 /** @typedef {import("../../api.mjs").Ctx} Ctx */
 
@@ -35,8 +35,7 @@ export const blocksAndPeriod = [
         same("slowest routes start with the slowest", text(list(slowest.body, "items")[0], "id"), "GET /fx/slow"),
         same("slowest routes list the four routes", list(slowest.body, "items").map((item) => text(item, "id")).sort(), ["GET /fx/boom", "GET /fx/missing", "GET /fx/ok", "GET /fx/slow"]),
       ]);
-      const tab = await ctx.tab("admin");
-      await tab.signIn("admin");
+      const tab = await adminTab(ctx);
       await openPage(tab, "/modules/api/overview");
       await ctx.verify("the page", [
         tab.shows(/Needs attention\s+3/i),
@@ -68,8 +67,7 @@ export const blocksAndPeriod = [
         same("No comparison draws none", seriesOf(alone.body).filter((name) => /compare/.test(name)), []),
         same("the total is the period's own", [num(compared.body, "value"), num(alone.body, "value")], [7, 7]),
       ]);
-      const tab = await ctx.tab("admin");
-      await tab.signIn("admin");
+      const tab = await adminTab(ctx);
       await openPage(tab, "/modules/api/overview");
       await ctx.verify("the default", [
         isOn(tab, { role: "radio", name: "Last 24 hours" }),
@@ -103,8 +101,7 @@ export const blocksAndPeriod = [
     title: "opening /modules/api lands on /modules/api/overview, and the menu lists Overview, Request logs, Routes and API settings under Monitor, Explore and Configure",
     entryPoint: "/modules/api",
     async run(/** @type {Ctx} */ ctx) {
-      const tab = await ctx.tab("admin");
-      await tab.signIn("admin");
+      const tab = await adminTab(ctx);
       await openPage(tab, "/modules/api");
       await ctx.verify("the redirect", [
         tab.at(/^\/modules\/api\/overview$/),

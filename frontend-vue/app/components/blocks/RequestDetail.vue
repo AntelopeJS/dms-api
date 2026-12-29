@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { copyText } from '../../utils/clipboard'
+import { useCopyCurl } from '../../composables/useCopyCurl'
 import { byteLength, formatMs, unbreakable } from '../../utils/format'
 import { errorStatus } from '../../utils/http'
 import {
@@ -55,7 +55,7 @@ const {
   formatNumber: count,
   formatRelativeTime,
 } = useRegionalFormat({ locale: 'format' })
-const toast = useToast()
+const copyCurlText = useCopyCurl()
 const router = useDmsRouter()
 
 const requestId = computed(() => props.rowData?._id ?? null)
@@ -189,18 +189,7 @@ const curl = computed(() =>
   log.value ? toCurl(capturedSnippetRequest(log.value, apiOrigin.value)) : '',
 )
 
-async function copyCurl() {
-  const copied = await copyText(curl.value)
-  if (copied) {
-    toast.add({
-      title: t('api.request.curl_copied'),
-      color: 'success',
-      icon: 'i-ph-check',
-    })
-  } else {
-    toast.add({ title: t('api.request.copy_failed'), color: 'warning' })
-  }
-}
+const copyCurl = () => copyCurlText(curl.value)
 
 const testerLink = computed(() =>
   log.value?.links.tester

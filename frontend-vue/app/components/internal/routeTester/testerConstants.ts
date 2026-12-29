@@ -1,8 +1,4 @@
-import type {
-  AuthMode,
-  BodyMode,
-  TesterErrorCode,
-} from '../../../utils/testerRequest'
+import type { AuthMode, TesterErrorCode } from '../../../utils/testerRequest'
 
 /**
  * A read the tester runs when it needs it (a replay, a lookup after a call),
@@ -39,8 +35,6 @@ const CAPTURE_MATCH_MS = 60_000
 const SIZE_PROBE_ID = '00000000-0000-0000-0000-000000000000'
 
 const DRAFT_SAVE_DELAY_MS = 250
-
-const BODY_MODES: BodyMode[] = ['json', 'text', 'form', 'none']
 
 const AUTH_ICONS: Record<AuthMode, string> = {
   session: 'i-ph-user-check',
@@ -80,7 +74,6 @@ export const TESTER_CONSTANTS = {
   CAPTURE_MATCH_MS,
   SIZE_PROBE_ID,
   DRAFT_SAVE_DELAY_MS,
-  BODY_MODES,
   AUTH_ICONS,
   ERROR_ICONS,
   POINTS_TO_CAPTURED,

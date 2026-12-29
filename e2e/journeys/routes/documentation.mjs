@@ -1,4 +1,4 @@
-import { list, num, pick, raw, same, settled, text, withConfig, openPage } from "../../api.mjs";
+import { adminTab, list, num, pick, raw, same, settled, text, withConfig, openPage } from "../../api.mjs";
 import { named, detail } from "./shared.mjs";
 
 /** @typedef {import("../../api.mjs").Ctx} Ctx */
@@ -22,8 +22,7 @@ export const documentation = [
         same("the example path and query", [pick(found.body, "contract", "examplePath"), pick(found.body, "contract", "exampleQuery")], [{ shop: "shop1" }, { limit: "5" }]),
         same("a route never called has no statuses, fields or example", [num(never.body, "contract", "total"), list(never.body, "contract", "statuses").length, list(never.body, "contract", "bodyFields").length, pick(never.body, "contract", "exampleResponse")], [0, 0, 0, null]),
       ]);
-      const tab = await ctx.tab("admin");
-      await tab.signIn("admin");
+      const tab = await adminTab(ctx);
       await openPage(tab, `/modules/api/routes?${named(ref)}&tab=documentation`);
       const origin = text(found.body, "apiOrigin");
       await ctx.verify("the tab", [
@@ -67,8 +66,7 @@ export const documentation = [
         same("a 401 seen turns unknown into probable", [pick(probable, "auth", "status"), pick(probable, "auth", "unauthorized")], ["probable", 1]),
         same("the pipeline marks the guard", list(before.guarded, "pipeline").filter((step) => pick(step, "isAuth") === true).map((step) => text(step, "name")), ["auth_check", "GuardedController.secret"]),
       ]);
-      const tab = await ctx.tab("admin");
-      await tab.signIn("admin");
+      const tab = await adminTab(ctx);
       await openPage(tab, `/modules/api/routes?${named("GET /fx/guarded/secret")}`);
       await ctx.verify("the header of the guarded route", [tab.shows(/GuardedController\.secret/), tab.shows(/Auth unknown/, { not: true, timeoutMs: 3000 })]);
       await openPage(tab, `/modules/api/routes?${named("GET /fx/named/page")}`);

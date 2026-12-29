@@ -11,7 +11,6 @@ export default defineConfig({
     alias: { "@": fileURLToPath(new URL("src", import.meta.url)) },
   },
   test: {
-    environment: "node",
     include: ["tests/**/*.journeys.test.ts"],
     globalSetup: ["tests/helpers/journeys-setup.ts"],
     testTimeout: 180_000,

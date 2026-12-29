@@ -1,4 +1,4 @@
-import { isOn, num, same, saveSettings, settled, traffic, openPage } from "../../api.mjs";
+import { adminTab, isOn, num, same, saveSettings, settled, traffic, openPage } from "../../api.mjs";
 import { listed } from "./shared.mjs";
 
 /** @typedef {import("../../api.mjs").Ctx} Ctx */
@@ -45,8 +45,7 @@ export const listAndPause = [
         same("the search matches path words", [searchPath.total, [...new Set(searchPath.paths)]], [2, ["/fx/missing"]]),
         same("a limit pages the rows and keeps the total", [limited.paths.length, limited.total], [4, 11]),
       ]);
-      const tab = await ctx.tab("admin");
-      await tab.signIn("admin");
+      const tab = await adminTab(ctx);
       await openPage(tab, "/modules/api/logs");
       await ctx.verify("the tabs", [
         tab.visible({ role: "button", name: "All 11" }),
@@ -68,8 +67,7 @@ export const listAndPause = [
     entryPoint: "/modules/api/logs",
     async run(/** @type {Ctx} */ ctx) {
       await traffic(ctx, "before the pause", [{ path: "/fx/ok", count: 2 }]);
-      const tab = await ctx.tab("admin");
-      await tab.signIn("admin");
+      const tab = await adminTab(ctx);
       await openPage(tab, "/modules/api/logs");
       await ctx.verify("live", [isOn(tab, { role: "button", name: "Live" }), tab.visible({ role: "button", name: "All 2" })]);
       await tab.click({ role: "button", name: "Pause" });

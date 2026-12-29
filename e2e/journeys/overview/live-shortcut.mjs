@@ -1,5 +1,5 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { isOn, num, settled, traffic, openPage } from "../../api.mjs";
+import { adminTab, isOn, num, settled, traffic, openPage } from "../../api.mjs";
 
 /** @typedef {import("../../api.mjs").Ctx} Ctx */
 /** @typedef {import("../../api.mjs").Tab} Tab */
@@ -33,8 +33,7 @@ export const liveShortcut = [
     async run(/** @type {Ctx} */ ctx) {
       await traffic(ctx, "before the pause", [{ path: "/fx/ok", count: 2 }]);
       await settled(ctx, "counted", "/overview/health", (body) => num(body, "metrics", "requests") === 2);
-      const tab = await ctx.tab("admin");
-      await tab.signIn("admin");
+      const tab = await adminTab(ctx);
       await openPage(tab, "/modules/api/overview");
       await ctx.verify("live by default", [isOn(tab, { role: "button", name: "Live" })]);
       await tab.press("l");
@@ -56,8 +55,7 @@ export const liveShortcut = [
     title: "a paused Overview counts a lone 5xx once, still 8 seconds later, and never one it read before the pause",
     entryPoint: "/modules/api/overview",
     async run(/** @type {Ctx} */ ctx) {
-      const tab = await ctx.tab("admin");
-      await tab.signIn("admin");
+      const tab = await adminTab(ctx);
       await openIdleOverview(ctx, tab);
       await traffic(ctx, "just before the pause", [{ path: "/fx/boom", count: 1 }]);
       await ctx.verify("the page read its blocks for it", [tab.shows(/Updated \d s ago/, { timeoutMs: 9000 })]);
@@ -79,8 +77,7 @@ export const liveShortcut = [
     title: "a live Overview counts a request nothing follows, though its figures could not hold it yet when the page was told",
     entryPoint: "/modules/api/overview",
     async run(/** @type {Ctx} */ ctx) {
-      const tab = await ctx.tab("admin");
-      await tab.signIn("admin");
+      const tab = await adminTab(ctx);
       await openIdleOverview(ctx, tab);
       await traffic(ctx, "alone", [{ path: "/fx/ok", count: 1 }]);
       await ctx.verify("counted", [tab.shows(/Traffic & errors\s+1\s/i, { timeoutMs: 20_000 })]);

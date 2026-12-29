@@ -90,7 +90,7 @@ export function createSourceTokens(
   }
 }
 
-const CONTENT_TYPES: Record<BodyMode, string | undefined> = {
+export const CONTENT_TYPES: Record<BodyMode, string | undefined> = {
   json: 'application/json',
   text: 'text/plain',
   form: 'application/x-www-form-urlencoded',
@@ -152,10 +152,6 @@ export function queryString(rows: KeyValue[]): string {
 export function withQueryRows(path: string, rows: KeyValue[]): string {
   const search = queryString(rows)
   return search ? `${path}?${search}` : path
-}
-
-export function contentTypeFor(mode: BodyMode): string | undefined {
-  return CONTENT_TYPES[mode]
 }
 
 /** The mode a captured or typed content type is edited in. */

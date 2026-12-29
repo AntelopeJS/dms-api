@@ -24,7 +24,6 @@ interface OrderBody {
   customerId?: string;
   currency?: string;
   items?: OrderLine[];
-  notes?: string | null;
 }
 
 interface StripeEvent {

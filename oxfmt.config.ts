@@ -9,6 +9,5 @@ export default antelopeFmtPreset({
     "e2e/journeys/**",
     "e2e/playground/**",
     "e2e/*.mjs",
-    "e2e/*.cjs",
   ],
 });

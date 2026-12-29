@@ -96,10 +96,5 @@ export function useTesterReplay(
     }
   }
 
-  return {
-    dropReplayParam,
-    replayedId,
-    replayRead,
-    replay,
-  }
+  return { replay }
 }

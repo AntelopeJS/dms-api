@@ -9,8 +9,6 @@ import {
 import ApiMethodBadge from './ApiMethodBadge.vue'
 import ApiPath from './ApiPath.vue'
 
-defineOptions({ inheritAttrs: false })
-
 /**
  * What a row of the route list shows: its reference alone until it comes near
  * the view, then the route in full for good.

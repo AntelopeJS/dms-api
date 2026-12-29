@@ -22,8 +22,6 @@ const props = defineProps<{
   realtimeTopic?: string
   /** The body size limit of the capture, in bytes (0: bodies not kept). */
   maxBodyBytes?: number
-  pageId?: string
-  componentId?: string
 }>()
 
 interface LivePayload {

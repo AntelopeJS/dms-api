@@ -4,7 +4,6 @@ import {
   authModeOf,
   bodyModeFor,
   capturedSummary,
-  contentTypeFor,
   countRedacted,
   formatJson,
   inputProblem,
@@ -38,6 +37,17 @@ type SentInit = RequestInit & { body: string; signal: AbortSignal }
 type ProxyFetch = (url: string, init: SentInit) => Promise<Response>
 
 const GET: TesterRequest = { method: 'GET', headers: {}, useSession: true }
+
+function hangingFetch() {
+  return vi.fn(
+    (_url: string, init: RequestInit) =>
+      new Promise((_resolve, reject) => {
+        init.signal?.addEventListener('abort', () =>
+          reject(new DOMException('aborted', 'AbortError')),
+        )
+      }),
+  )
+}
 
 describe('sending through the proxy', () => {
   it('forwards raw requests through the owner BFF without copying session credentials', async () => {
@@ -152,16 +162,7 @@ describe('failures of the proxy', () => {
   })
 
   it('tells a cancelled call from an unreachable server', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((_url: string, init: RequestInit) => {
-        return new Promise((_resolve, reject) => {
-          init.signal?.addEventListener('abort', () =>
-            reject(new DOMException('aborted', 'AbortError')),
-          )
-        })
-      }),
-    )
+    vi.stubGlobal('fetch', hangingFetch())
     const controller = new AbortController()
     const pending = sendTesterRequest(
       '/api/slow',
@@ -183,16 +184,7 @@ describe('failures of the proxy', () => {
 
   it('times out on its own when the proxy never answers', async () => {
     vi.useFakeTimers()
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((_url: string, init: RequestInit) => {
-        return new Promise((_resolve, reject) => {
-          init.signal?.addEventListener('abort', () =>
-            reject(new DOMException('aborted', 'AbortError')),
-          )
-        })
-      }),
-    )
+    vi.stubGlobal('fetch', hangingFetch())
     const pending = sendTesterRequest('/api/x', 'https://dms.example', GET)
     const settled = expect(pending).rejects.toMatchObject({ code: 'timeout' })
     await vi.advanceTimersByTimeAsync(40_000)
@@ -255,9 +247,6 @@ describe('building the request', () => {
         { name: 'x', value: '' },
       ]),
     ).toBe('message=a+b&x=')
-    expect(contentTypeFor('json')).toBe('application/json')
-    expect(contentTypeFor('form')).toBe('application/x-www-form-urlencoded')
-    expect(contentTypeFor('none')).toBeUndefined()
     expect(bodyModeFor('application/json; charset=utf-8')).toBe('json')
     expect(bodyModeFor('application/x-www-form-urlencoded')).toBe('form')
     expect(bodyModeFor('text/csv')).toBe('text')

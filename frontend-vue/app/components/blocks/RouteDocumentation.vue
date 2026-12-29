@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { formatCount, formatMs, formatRelativeDay } from '../../utils/format'
-import { hasRequestBody, statusText } from '../../utils/http'
+import { isWritingMethod, statusText } from '../../utils/http'
 import { listedMessages } from '../../utils/routeExplorer'
 import { routeSnippetRequest, toCurl, toFetch } from '../../utils/snippets'
 import ApiStatusBadge from '../internal/ApiStatusBadge.vue'
@@ -49,7 +49,7 @@ const snippetItems = [
   { label: 'fetch', value: 'fetch' },
 ]
 
-const withBody = computed(() => hasRequestBody(route.value?.method))
+const withBody = computed(() => isWritingMethod(route.value?.method))
 const days = computed(() => route.value?.contract.windowDays ?? 7)
 
 const snippet = computed(() => {

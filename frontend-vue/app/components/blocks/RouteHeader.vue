@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
-import { copyText } from '../../utils/clipboard'
+import { useCopyCurl } from '../../composables/useCopyCurl'
 import { routeSnippetRequest, toCurl } from '../../utils/snippets'
-import { hasRequestBody } from '../../utils/http'
+import { isWritingMethod } from '../../utils/http'
 import { windowParts } from '../../utils/routeExplorer'
 import { linkedPeriod } from '../../utils/logsQuery'
 import ApiMethodBadge from '../internal/ApiMethodBadge.vue'
@@ -60,7 +60,7 @@ const STATE_TONE = {
 
 const { t } = useI18n()
 const dateFormat = useDateFormat()
-const toast = useToast()
+const copyCurlText = useCopyCurl()
 const page = useDmsRoute()
 const recordLabel = usePageRecordLabel()
 const {
@@ -154,25 +154,17 @@ usePageLiveRefresh(
   { realtimeTopic: props.realtimeTopic },
 )
 
-async function copyCurl() {
+function copyCurl() {
   if (!route.value) return
-  const curl = toCurl(
-    routeSnippetRequest(
-      route.value,
-      apiOrigin.value,
-      hasRequestBody(route.value.method),
+  return copyCurlText(
+    toCurl(
+      routeSnippetRequest(
+        route.value,
+        apiOrigin.value,
+        isWritingMethod(route.value.method),
+      ),
     ),
   )
-  const copied = await copyText(curl)
-  if (copied) {
-    toast.add({
-      title: t('api.request.curl_copied'),
-      color: 'success',
-      icon: 'i-ph-check',
-    })
-  } else {
-    toast.add({ title: t('api.request.copy_failed'), color: 'warning' })
-  }
 }
 </script>
 

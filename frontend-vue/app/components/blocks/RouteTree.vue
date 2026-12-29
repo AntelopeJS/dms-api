@@ -595,7 +595,6 @@ const count = (value: number) => formatCompactCount(value, locale.value)
                 role="treeitem"
                 :aria-level="section.path ? 2 : 1"
                 :aria-selected="route.ref === active"
-                :data-route="route.ref"
                 class="group border-thin mx-1.5 flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-xs transition-colors"
                 :class="
                   route.ref === active

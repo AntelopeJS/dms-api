@@ -9,7 +9,6 @@ import { z } from "zod";
 const memberSchema = z.object({
   name: z.string(),
   permissions: z.array(z.string()),
-  language: z.string().default("en"),
 });
 
 /** The ids a grant sits under, as the roles editor of the DMS stores them: `a.b.c` also grants `a` and `a.b`. */
@@ -32,7 +31,7 @@ function withAncestors(permissions: string[]): string[] {
 export class FixtureMembersController extends Controller("/fixture-api") {
   @Post("/member")
   async member(@JSONBody() body: unknown) {
-    const { name, permissions, language } = memberSchema.parse(body);
+    const { name, permissions } = memberSchema.parse(body);
     const [roleId] = await GetModel(RoleModel, DEFAULT_TENANT_ID).insert({
       name: `${name} ${randomUUID()}`,
       permissions: withAncestors(permissions),
@@ -41,7 +40,7 @@ export class FixtureMembersController extends Controller("/fixture-api") {
     const { token } = await createUserInviteToken({
       tenantId: DEFAULT_TENANT_ID,
       email,
-      language,
+      language: "en",
       roleIds: roleId === undefined ? [] : [roleId],
       asTenantOwner: false,
     });

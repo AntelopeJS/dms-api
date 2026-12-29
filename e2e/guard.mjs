@@ -32,15 +32,13 @@ const SIGN_IN_TIMEOUT_MS = 60_000;
  * form is hydrated, so the button becoming Hide password proves it.
  *
  * @param {Tab} tab The tab on the sign-in page
- * @returns {Promise<boolean>} Whether the form became interactive
  */
 async function waitForHydration(tab) {
   for (let attempt = 0; attempt < HYDRATION_ATTEMPTS; attempt += 1) {
     await tab.click(SHOW_PASSWORD);
     const toggled = await tab.visible(HIDE_PASSWORD, { timeoutMs: HYDRATION_POLL_MS });
-    if (toggled.pass) return true;
+    if (toggled.pass) return;
   }
-  return false;
 }
 
 /**

@@ -1,5 +1,5 @@
 import { seedLogs } from "../../seed.mjs";
-import { list, mon, num, pick, same, saveSettings, settled, text, traffic, withEnv, openPage } from "../../api.mjs";
+import { adminTab, list, mon, num, pick, same, saveSettings, settled, text, traffic, withEnv, openPage } from "../../api.mjs";
 import { named } from "./shared.mjs";
 
 /** @typedef {import("../../api.mjs").Ctx} Ctx */
@@ -19,8 +19,7 @@ export const comparisonAndSnippets = [
         same("the module route is not the project's", [pick(detailOf.body, "own"), pick(own.body, "own")], [false, true]),
         same("the module that registered it", [text(detailOf.body, "module") !== "app", text(own.body, "module")], [true, "app"]),
       ]);
-      const tab = await ctx.tab("admin");
-      await tab.signIn("admin");
+      const tab = await adminTab(ctx);
       await openPage(tab, `/modules/api/routes?${named("GET /api/files/metadata")}`);
       await ctx.verify("the header of the module route", [tab.shows(/FilesController\.getMetadata\s+Signed-in users\s+Module dms\s+First seen/), tab.shows(/Project code/, { not: true, timeoutMs: 2000 })]);
       await openPage(tab, `/modules/api/routes?${named("GET /fx/ok")}`);
@@ -38,8 +37,7 @@ export const comparisonAndSnippets = [
       await seedLogs(ctx, "3 client errors now", { minutesAgo: 20, count: 3, uri: "/fx/ok", statusCode: 404, message: "seeded gone" });
       const ref = "GET /fx/ok";
       await settled(ctx, "the compared period", `/routes/statistics/summary?${named(ref)}&preset=last-24h&comparison=previous-period`, (body) => num(list(body, "items").find((item) => text(item, "id") === "requests"), "value") === 10);
-      const tab = await ctx.tab("admin");
-      await tab.signIn("admin");
+      const tab = await adminTab(ctx);
       await openPage(tab, `/modules/api/routes?${named(ref)}&tab=statistics`);
       await ctx.verify("the figures", [
         tab.shows(/REQUESTS\s+10\s+\+0% vs\. 10 previous period/),
@@ -57,8 +55,7 @@ export const comparisonAndSnippets = [
       await withEnv(ctx, { VERIFY_API_BASE_URL: "https://api.example.com" }, async () => {
         await settled(ctx, "the call is counted", `/routes/detail?${named("GET /fx/ok")}`, (body) => num(body, "contract", "total") === 1);
         const detail = await mon(ctx, "the detail", `/routes/detail?${named("GET /fx/ok")}`);
-        const tab = await ctx.tab("admin");
-        await tab.signIn("admin");
+        const tab = await adminTab(ctx);
         await openPage(tab, `/modules/api/routes?${named("GET /fx/ok")}&tab=documentation`);
         await ctx.verify("the public origin", [
           same("the route detail", text(detail.body, "apiOrigin"), "https://api.example.com"),
