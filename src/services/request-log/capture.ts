@@ -11,6 +11,7 @@ import {
   type RegisteredRouteHandler,
   type RequestContext,
 } from "@antelopejs/interface-api";
+import { Logging } from "@antelopejs/interface-core/logging";
 import { getClientIp } from "@antelopejs/interface-dms/client-ip";
 import { type DmsApiConfig, getConfig } from "@/config";
 import { requestLogs, unmatchedUri } from "@/db";
@@ -121,11 +122,17 @@ const DRAIN_TIMEOUT_MS = 5_000;
 
 /**
  * Waits for the logs still being stored, 5 seconds at most, so stopping the
- * project does not lose the last requests it answered.
+ * project does not lose the last requests it answered. Logs how many are
+ * still not stored by then.
  */
 export async function drainCaptures(): Promise<void> {
   const deadline = AbortSignal.timeout(DRAIN_TIMEOUT_MS);
   await Promise.race([Promise.all(captures), once(deadline, "abort")]);
+  if (captures.size) {
+    Logging.Error(
+      `[dms-api] request log capture: ${captures.size} requests still not stored when the stop gave up waiting`,
+    );
+  }
 }
 
 /**
