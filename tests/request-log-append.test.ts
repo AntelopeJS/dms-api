@@ -83,6 +83,27 @@ it("sends the requests answered during an append together, each once", async () 
   expect(appends.length).toBeLessThan(10);
 });
 
+it("tells how many requests a stop left unstored", async () => {
+  const hung = Promise.withResolvers<void>();
+  ImplementInterface(
+    { append: internal.append },
+    { append: () => hung.promise },
+  );
+  const timeout = AbortSignal.timeout.bind(AbortSignal);
+  vi.spyOn(AbortSignal, "timeout").mockImplementation(() => timeout(10));
+  const lines = vi.spyOn(Logging, "Error").mockReturnValue().mock.calls;
+  for (let index = 0; index < 250; index++) answered(`/burst/${index}`, 200);
+  await stop();
+
+  expect(lines).toEqual([
+    [
+      "[dms-api] request log capture: 250 requests still not stored when the stop gave up waiting",
+    ],
+  ]);
+  hung.resolve();
+  await drainCaptures();
+});
+
 it("stores a request to no route whose path is too long to index, path whole", async () => {
   const appends = serveAppends(
     ({ uri }) => JSON.stringify(uri).length > INDEXED_TEXT_MAX,
