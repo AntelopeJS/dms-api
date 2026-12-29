@@ -437,7 +437,6 @@ function rollupDay(day: number, durations: number[]): DayStatistics {
     day,
     requestsCount: durations.length,
     timedRequestsCount: durations.length,
-    averageResponseTime: total / durations.length,
     minResponseTime: Math.min(...durations),
     maxResponseTime: Math.max(...durations),
     totalResponseTime: total,

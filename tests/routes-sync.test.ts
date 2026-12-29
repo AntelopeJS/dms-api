@@ -136,7 +136,6 @@ function oneCall(day: number): DayStatistics {
   return {
     day,
     requestsCount: 1,
-    averageResponseTime: 10,
     minResponseTime: 10,
     maxResponseTime: 10,
     totalResponseTime: 10,

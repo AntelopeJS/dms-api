@@ -20,25 +20,13 @@ import {
 import { getSlowestRoutes, getStatusClasses } from "@/services/overview-lists";
 import { getScopedRouteKeys } from "@/services/scope";
 import { getActiveScope } from "@/services/settings";
-import {
-  DEFAULT_WINDOW,
-  resolveWindow,
-  type TimeWindow,
-  windowQueryFrom,
-} from "@/services/window";
+import { windowOf } from "./routes";
 
 /** Most "Needs attention" rows one call returns (`?limit=`). */
 const MAX_ATTENTION_LIMIT = 100;
 
 function scopeKeys() {
   return getScopedRouteKeys(GetModel(RouteModel), getActiveScope());
-}
-
-function windowOf(context: RequestContext): TimeWindow {
-  return resolveWindow(
-    windowQueryFrom(context.url.searchParams),
-    DEFAULT_WINDOW,
-  );
 }
 
 function attentionLimit(context: RequestContext): number {

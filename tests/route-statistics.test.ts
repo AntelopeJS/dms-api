@@ -279,6 +279,31 @@ describe("the oldest day of the statistics kept", () => {
     ]);
   });
 
+  it("filters out days before firstDay when asked for today's rollups", async () => {
+    const today = new Date("2026-11-04T23:00:00.000Z");
+    const todayRow = { ...stored, day: today, calls: 7 };
+    ImplementInterface(
+      { readRollup: internal.readRollup },
+      {
+        readRollup: ({ filter }: EventRollupSelection) =>
+          Promise.resolve(
+            [stored, todayRow].filter((row) =>
+              filter.every(
+                (condition) =>
+                  "op" in condition &&
+                  condition.op === "gte" &&
+                  +row.day >= Number(condition.value),
+              ),
+            ),
+          ),
+      },
+    );
+    const [route] = await routeStatistics.getAll(+today);
+    expect(route?.statistics).toMatchObject([
+      { day: +today, requestsCount: 7 },
+    ]);
+  });
+
   it("is copied from the old table after a clock change", async () => {
     const written: KeptRollupRow[] = [];
     ImplementInterface(
@@ -297,7 +322,6 @@ describe("the oldest day of the statistics kept", () => {
     const day = (daysBefore: number) => ({
       day: new Date(2026, 8, 6 - daysBefore).getTime(),
       requestsCount: 24,
-      averageResponseTime: 0,
       minResponseTime: 0,
       maxResponseTime: 0,
       totalResponseTime: 0,

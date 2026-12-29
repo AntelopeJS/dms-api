@@ -60,7 +60,6 @@ function summaryRow() {
         fetchUrl: statisticsUrl("summary"),
         periodScope: PERIOD_SCOPE,
         realtimeTopic: LIVE_REQUESTS_TOPIC,
-        layout: "joined",
         columns: 4,
         skeletonCount: 4,
         label: "$api.routes.statistics.title",
@@ -109,7 +108,6 @@ function latencyChart() {
     /** Average, Max, p95: three hues apart (info and primary are both cyan). */
     color: ["info", "neutral", "secondary"],
     autoYRange: {},
-    legendPosition: "top",
     rawOptions: [LATENCY_MARKERS],
   }).onFilter((_permissions, options) => {
     const slowMs = getConfig().requestSlownessThreshold;
@@ -144,7 +142,6 @@ function chartRow() {
          * as a relative change, green. The "vs" figure stays (DMS-12).
          */
         showDelta: false,
-        showLegend: true,
         /**
          * Names the 4xx and the 5xx lines, which the period legend does not.
          */
@@ -158,7 +155,6 @@ function chartRow() {
           xaxisType: "datetime",
           curve: "straight",
           color: ["warning", "error"],
-          legendPosition: "top",
         }),
       }),
     )
@@ -179,13 +175,7 @@ function chartRow() {
          */
         valuePrecision: 0,
         /** The average against the period compared with: slower is worse. */
-        showDelta: true,
         invert: true,
-        /**
-         * "Period" and "Comparison", the dashed average of the period
-         * compared with, when the toolbar compares.
-         */
-        showLegend: true,
         /** Names the Average, Max and p95 lines. */
         showSeriesLegend: true,
         chart: latencyChart(),
@@ -204,7 +194,6 @@ function errorRow() {
         fetchUrl: statisticsUrl("errors"),
         periodScope: PERIOD_SCOPE,
         realtimeTopic: LIVE_REQUESTS_TOPIC,
-        valueFormat: "number",
         showBar: true,
         showRank: false,
         showDelta: false,
@@ -270,7 +259,6 @@ function routeStatistics() {
     fetchUrl: statisticsUrl("activity"),
     periodScope: PERIOD_SCOPE,
     realtimeTopic: LIVE_REQUESTS_TOPIC,
-    when: "empty",
     field: "calls",
     fallback: {
       icon: "i-ph-moon-stars",
@@ -306,7 +294,6 @@ export class RoutesPage extends PageController(
     icon: "i-ph-tree-structure",
     module: "api",
     category: exploreCategory,
-    order: 0,
     live: LIVE,
   },
   DefaultLayout(),

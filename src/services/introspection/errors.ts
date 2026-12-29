@@ -1,4 +1,5 @@
 import { closingOf, skipLiteral, splitTopLevel } from "./decorators";
+import { providerSource } from "./probe";
 
 /**
  * Best-effort error-code inference for route handlers.
@@ -45,7 +46,7 @@ function reasonOf(argument = ""): string | null {
 }
 
 export function probeHandlerErrors(handler: Function): InferredErrorCode[] {
-  const text = handlerSource(handler);
+  const text = providerSource(handler);
   const found = new Map<number, InferredErrorCode>();
   for (let index = 0; index < text.length; index += 1) {
     const next = skipLiteral(text, index);
@@ -65,14 +66,6 @@ export function probeHandlerErrors(handler: Function): InferredErrorCode[] {
     found.set(status, { status, reason: reasonOf(reason), source });
   }
   return [...found.values()].sort((a, b) => a.status - b.status);
-}
-
-function handlerSource(fn: Function): string {
-  try {
-    return Function.prototype.toString.call(fn);
-  } catch {
-    return "";
-  }
 }
 
 function isPlausibleErrorStatus(status: number): boolean {

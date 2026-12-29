@@ -3,8 +3,9 @@ import type { DayStatistics, RouteStatistics } from "@/types";
 import { loadRouteHealth } from "./overview";
 import type { RouteState } from "./route-health";
 import { scopeRouteKey } from "./scope";
-import { getTodayTimestamp } from "./statistics-utils";
 import { averageLatency, errorShare } from "./traffic";
+import type { ScopeKeys } from "./traffic-samples";
+import { bucketOf } from "./window";
 
 /**
  * Aggregated readers used by the automation actions and triggers. The route
@@ -45,13 +46,6 @@ export type StatusBreakdown = {
   total: number;
 };
 
-/**
- * Scope filter shared by every reader: a Set of `METHOD:uri` keys (from
- * {@link getScopedRouteKeys}) restricts the aggregation to those routes;
- * null/undefined means no filtering (scope "all").
- */
-type ScopeKeys = Set<string> | null | undefined;
-
 function scopedStats(
   all: RouteStatistics[],
   keys: ScopeKeys,
@@ -64,7 +58,7 @@ function scopedStats(
 
 /** Local midnight `days` calendar days before today, whatever their hours. */
 function midnightDaysAgo(days: number): number {
-  const date = new Date(getTodayTimestamp());
+  const date = new Date(bucketOf(Date.now(), "day"));
   return date.setDate(date.getDate() - days);
 }
 
@@ -90,13 +84,13 @@ async function countStates(
 export async function getSummaryKpis(
   models: { logs: RequestLogModel; stats: RouteStatisticsModel },
   totalRoutes: number,
-  keys?: ScopeKeys,
+  keys: ScopeKeys = null,
 ): Promise<SummaryKpis> {
   const [all, states] = await Promise.all([
     models.stats.getAll().then((rows) => scopedStats(rows, keys)),
     countStates(models.logs, keys),
   ]);
-  const today = getTodayTimestamp();
+  const today = bucketOf(Date.now(), "day");
   const yesterday = midnightDaysAgo(1);
   let timedRequests = 0;
   let totalLatency = 0;
@@ -138,12 +132,6 @@ export function routeFlag(state: RouteState): RouteFlag | null {
   return WATCH_FLAGS[state] ?? null;
 }
 
-const FLAG_PRIORITY: Record<WatchListItem["flag"], number> = {
-  broken: 0,
-  slow: 1,
-  warn: 2,
-};
-
 /**
  * Routes in a bad state by the health rules, worst first: failing (broken),
  * slow, then answering many 4xx (warn). A route that recovered leaves the
@@ -151,8 +139,7 @@ const FLAG_PRIORITY: Record<WatchListItem["flag"], number> = {
  */
 export async function getWatchList(
   logs: RequestLogModel,
-  limit = 10,
-  keys?: ScopeKeys,
+  keys: ScopeKeys = null,
 ): Promise<WatchListItem[]> {
   const { routes } = await loadRouteHealth({ logs });
   const items: WatchListItem[] = [];
@@ -169,9 +156,9 @@ export async function getWatchList(
       flag,
     });
   }
-  return items
-    .sort((a, b) => FLAG_PRIORITY[a.flag] - FLAG_PRIORITY[b.flag])
-    .slice(0, limit);
+  return items.sort(
+    (a, b) => ROUTE_FLAGS.indexOf(a.flag) - ROUTE_FLAGS.indexOf(b.flag),
+  );
 }
 
 /**
@@ -181,7 +168,7 @@ export async function getWatchList(
 export async function getStatusBreakdown(
   model: RouteStatisticsModel,
   days?: number,
-  keys?: ScopeKeys,
+  keys: ScopeKeys = null,
 ): Promise<StatusBreakdown> {
   const all = scopedStats(await model.getAll(), keys);
   let success = 0;

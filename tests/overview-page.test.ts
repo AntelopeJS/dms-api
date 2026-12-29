@@ -68,7 +68,6 @@ describe("OverviewPage", () => {
   it("writes the slowest routes in ms and dates the routes to check", () => {
     const row = child(dashboard, "health");
     expect(child(row, "slowest").options).toMatchObject({
-      valueFormat: "number",
       valueSuffix: " ms",
     });
     expect(child(row, "attention").options).toMatchObject({

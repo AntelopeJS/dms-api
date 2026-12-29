@@ -269,7 +269,6 @@ export class SettingsPage extends PageController(
     icon: "i-ph-sliders",
     module: "api",
     category: configureCategory,
-    order: 0,
   },
   FormPageLayout(),
 ) {

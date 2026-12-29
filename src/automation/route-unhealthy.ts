@@ -1,17 +1,12 @@
 import type { TriggerType } from "@antelopejs/interface-dms-automation";
 import { requestLogs } from "@/db";
-import { logBackgroundFailure } from "@/services/background";
 import {
   getWatchList,
   type WatchListItem,
 } from "@/services/statistics-aggregate";
 import { fieldHint, fieldTitle, nodeText, titledProperties } from "./i18n";
-import {
-  INTERVAL_CONFIG,
-  POLL_BOUNDS,
-  pollIntervalMs,
-  pollMinute,
-} from "./outputs";
+import { INTERVAL_CONFIG, pollMinute } from "./outputs";
+import { type PollHandle, startPolling, stopPolling } from "./poll";
 import { activeScopeKeys } from "./scope";
 
 type Flag = WatchListItem["flag"];
@@ -23,22 +18,13 @@ interface RouteUnhealthyConfig {
   flags?: Flag[];
 }
 
-interface RouteUnhealthyHandle {
-  /** Set by activate once the poll loop is armed, not at construction. */
-  timer?: NodeJS.Timeout;
-  /** Last observed flag per routeKey; emissions happen on transitions only. */
-  previousFlags: Map<string, Flag>;
-  /** Set by deactivate; an in-flight poll checks it before emitting. */
-  stopped: boolean;
-}
-
 const NODE = "routeUnhealthy";
 const DEFAULT_FLAGS: Flag[] = ["broken", "slow"];
 
 export const routeUnhealthyTrigger: TriggerType<
   RouteUnhealthyConfig,
   RouteUnhealthyOutput,
-  RouteUnhealthyHandle
+  PollHandle
 > = {
   id: "api.route-unhealthy",
   name: nodeText(NODE, "name"),
@@ -88,23 +74,14 @@ export const routeUnhealthyTrigger: TriggerType<
     );
     const previousFlags = new Map<string, Flag>();
     let seeded = false;
-    let polling = false;
-    const handle: RouteUnhealthyHandle = {
-      previousFlags,
-      stopped: false,
-    };
 
-    const poll = async () => {
-      if (polling || handle.stopped) return;
-      polling = true;
-      try {
+    return startPolling(
+      "route-unhealthy",
+      config.intervalSeconds,
+      async (handle) => {
         const keys = await activeScopeKeys();
         const minute = pollMinute(new Date());
-        const items = await getWatchList(
-          requestLogs,
-          Number.POSITIVE_INFINITY,
-          keys,
-        );
+        const items = await getWatchList(requestLogs, keys);
         const seen = new Set<string>();
         for (const item of items) {
           seen.add(item.routeKey);
@@ -126,22 +103,8 @@ export const routeUnhealthyTrigger: TriggerType<
           if (!seen.has(key)) previousFlags.delete(key);
         }
         seeded = true;
-      } catch (err) {
-        logBackgroundFailure("[dms-api] route-unhealthy poll failed:", err);
-      } finally {
-        polling = false;
-      }
-    };
-
-    void poll();
-    handle.timer = setInterval(
-      () => void poll(),
-      pollIntervalMs(config.intervalSeconds, POLL_BOUNDS),
+      },
     );
-    return handle;
   },
-  async deactivate(handle) {
-    handle.stopped = true;
-    clearInterval(handle.timer);
-  },
+  deactivate: stopPolling,
 };

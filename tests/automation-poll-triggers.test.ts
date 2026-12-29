@@ -298,4 +298,41 @@ describe("api.route-recovered", () => {
     await trigger.deactivate(handle);
     expect(emitted).toMatchObject([{ previousFlag: "slow", state: "healthy" }]);
   });
+
+  it("keeps polling after a failing poll, and emits nothing once deactivated", async () => {
+    const health = sequence<RouteHealthSnapshot>(
+      new Error("database down"),
+      snapshot(null, routeState("failing")),
+      snapshot(null, routeState("recovered")),
+    );
+    const trigger = routeRecoveredTriggerOf(health.read);
+    const { emitted, emit } = recorder<RecoveryEmission>();
+    const handle = await trigger.activate({ intervalSeconds: 10 }, emit);
+    await settle(20_000);
+    await trigger.deactivate(handle);
+    await settle(30_000);
+    expect(emitted).toHaveLength(1);
+    expect(health.calls()).toBe(3);
+  });
+
+  it("emits nothing from an in-flight poll once deactivated", async () => {
+    let answer: (snap: RouteHealthSnapshot) => void = () => undefined;
+    let calls = 0;
+    const trigger = routeRecoveredTriggerOf(() => {
+      calls += 1;
+      return calls === 1
+        ? Promise.resolve(snapshot(null, routeState("failing")))
+        : new Promise((resolve) => {
+            answer = resolve;
+          });
+    });
+    const { emitted, emit } = recorder<RecoveryEmission>();
+    const handle = await trigger.activate({ intervalSeconds: 10 }, emit);
+    await settle(10_000);
+    await trigger.deactivate(handle);
+    answer(snapshot(null, routeState("recovered")));
+    await settle(30_000);
+    expect(emitted).toEqual([]);
+    expect(calls).toBe(2);
+  });
 });

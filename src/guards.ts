@@ -25,22 +25,10 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-/** An object other than `null`, its `error` and `message`, present or not, read as `unknown`. */
-export function isMessageBody(
-  value: unknown,
-): value is { error?: unknown; message?: unknown } {
-  return typeof value === "object" && value !== null;
-}
-
 /** A response or a thrown value that may carry a body, as `getBody()` or as `body`. */
 export interface BodyCarrier {
   getBody?: unknown;
   body?: unknown;
-}
-
-/** An object other than `null`, its `getBody` and `body`, present or not, read as `unknown`. */
-export function isBodyCarrier(value: unknown): value is BodyCarrier {
-  return typeof value === "object" && value !== null;
 }
 
 /** Whether a thrown value has a `getStatus` method, as an HTTPResult does. */

@@ -20,7 +20,6 @@ import {
   listRoutes,
   parseRouteRef,
   pipelineOf,
-  requiresAuth,
 } from "@/services/route-catalog";
 import {
   contractOf,
@@ -209,7 +208,6 @@ describe("pipelineOf", () => {
 describe("authentication", () => {
   it("is required when a guard was found, whatever the traffic", () => {
     const guarded = inspection({ authGuards: ["AuthUserWithPermission"] });
-    expect(requiresAuth(guarded)).toBe(true);
     expect(authOf(guarded, [])).toEqual({
       status: "required",
       guards: ["AuthUserWithPermission"],
@@ -218,7 +216,6 @@ describe("authentication", () => {
   });
 
   it("is probable when the route answered 401, unknown otherwise, never public", () => {
-    expect(requiresAuth(inspection())).toBe(false);
     expect(authOf(inspection(), [{ status: 401, count: 14 }])).toMatchObject({
       status: "probable",
       unauthorized: 14,

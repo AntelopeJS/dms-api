@@ -37,12 +37,9 @@ const METHOD_TONES = {
   DELETE: "error",
 } as const;
 
-function select(values: readonly string[], labelKey?: string) {
+function select(values: readonly string[]) {
   return new DefaultDataTypes.SelectType({
-    items: values.map((value) => ({
-      value,
-      label: labelKey ? `${labelKey}.${value}` : value,
-    })),
+    items: values.map((value) => ({ value, label: value })),
   });
 }
 
@@ -94,7 +91,6 @@ const REQUEST_COLUMNS = {
     name: "$api.logs.columns.method",
     type: select(HTTP_METHODS),
     display: new DefaultDisplays.StatusPillDisplay({ tones: METHOD_TONES }),
-    filterable: false,
     size: 104,
     order: 4,
   },
@@ -103,7 +99,6 @@ const REQUEST_COLUMNS = {
     type: new DefaultDataTypes.StringType(),
     /** "Tester" beside the path of a request the Tester sent. */
     display: new PathDisplay(),
-    filterable: false,
     size: 160,
     order: 5,
   },
@@ -119,7 +114,6 @@ const REQUEST_COLUMNS = {
     type: new DefaultDataTypes.StringType(),
     /** In red (`errorTone`), like the error of the request panel. */
     display: new DefaultDisplays.TextDisplay({ toneField: "errorTone" }),
-    filterable: false,
     size: 140,
     order: 6,
   },
@@ -135,21 +129,18 @@ const REQUEST_COLUMNS = {
     name: "$api.logs.columns.status_class",
     type: select(STATUS_CLASSES),
     isVisible: false,
-    filterable: false,
     order: 8,
   },
   slow: {
     name: "$api.logs.columns.slow",
     type: new DefaultDataTypes.BooleanType(),
     isVisible: false,
-    filterable: false,
     order: 9,
   },
   route: {
     name: "$api.logs.columns.route",
     type: new DefaultDataTypes.StringType(),
     isVisible: false,
-    filterable: false,
     order: 10,
   },
 } satisfies Record<string, TableViewSourceColumn>;
@@ -286,7 +277,6 @@ export function requestTable(
     ...rest,
     columns: picked,
     fetchUrl,
-    rowIdKey: "_id",
     /**
      * Read again on the live feed, and held while the page is paused ("12
      * new requests · Show"): the route lists the rows as they stood
