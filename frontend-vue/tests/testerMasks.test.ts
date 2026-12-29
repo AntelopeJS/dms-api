@@ -120,7 +120,7 @@ it('masks a whole link encoded, the password of a link and the message of a fail
 })
 
 it('masks whole a value that holds links without end, in a bounded time', () => {
-  const started = performance.now()
+  const started = process.cpuUsage()
   const masked = storedRequest({
     ...request,
     query: linkRows('?a='.repeat(300_000)),
@@ -128,5 +128,6 @@ it('masks whole a value that holds links without end, in a bounded time', () => 
   })
   expect(masked.query[0]?.value).toMatch(/^(\?a=){1,8}\[REDACTED\]$/)
   expect(masked.form).toEqual(linkRows('[REDACTED]'))
-  expect(performance.now() - started).toBeLessThan(2_000)
+  const { user, system } = process.cpuUsage(started)
+  expect((user + system) / 1000).toBeLessThan(2_000)
 })

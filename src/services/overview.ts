@@ -9,7 +9,7 @@ import {
   type RouteStatisticsModel,
   routeStatistics,
 } from "@/db";
-import { MS_PER_MINUTE } from "@/types";
+import { MS_PER_DAY, MS_PER_MINUTE } from "@/types";
 import { aggregateMemo } from "./aggregate-cache";
 import {
   alignComparison,
@@ -39,7 +39,6 @@ import {
   errorShare,
   loadTraffic,
   p95Latency,
-  RECENT_SPAN_MS,
   type SampleSource,
   type ScopeKeys,
   scopeTraffic,
@@ -200,7 +199,7 @@ export function rangeInfo(range: TimeRange): RangeInfo {
 /** The last day before `now`: what the verdict and "Needs attention" judge. */
 function healthLookback(now: Date = new Date()): TimeRange {
   const to = pinnedNow(now);
-  return { from: new Date(to.getTime() - RECENT_SPAN_MS), to };
+  return { from: new Date(to.getTime() - MS_PER_DAY), to };
 }
 
 const routeHealth = aggregateMemo<Map<string, RouteHealthState>>();
@@ -262,7 +261,7 @@ async function judgeHealth(
   now: Date,
 ): Promise<JudgedHealth> {
   const previous: TimeRange = {
-    from: new Date(lookback.from.getTime() - RECENT_SPAN_MS),
+    from: new Date(lookback.from.getTime() - MS_PER_DAY),
     to: lookback.from,
   };
   const slowThresholdMs = getConfig().requestSlownessThreshold;

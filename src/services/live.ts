@@ -6,7 +6,6 @@ import {
   type CountSource,
   emptyBucket,
   loggedMinutes,
-  RECENT_SPAN_MS,
   type SampleSource,
   type ScopeKeys,
   sumBuckets,
@@ -206,7 +205,7 @@ async function drawBars(
     emptyBucket(start + index * bucketMs),
   );
   const range = { from: new Date(drawn.from), to: new Date(drawn.to) };
-  const isRecent = drawn.to - drawn.from <= RECENT_SPAN_MS;
+  const isRecent = drawn.to - drawn.from <= MS_PER_DAY;
   const counts = await (isRecent
     ? loggedMinutes(model, range, keys)
     : barCounts(model, range, keys, { start, bucketMs }));

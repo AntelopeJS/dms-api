@@ -45,7 +45,6 @@ export { type CountSource, forgetDayCounts } from "./day-counts";
 export {
   forgetRecentScan,
   loadErrorSamples,
-  RECENT_SPAN_MS,
   type SampleSource,
   type ScopeKeys,
 } from "./traffic-samples";

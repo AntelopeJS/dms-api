@@ -1,7 +1,7 @@
 import type { ActionType } from "@antelopejs/interface-dms-automation";
 import { requestLogs } from "@/db";
 import { logsLink } from "@/services/links";
-import type { ErrorGroup } from "@/services/route-health";
+import type { RequestLogErrorGroup } from "@/db/models/request_log.model";
 import { routeErrorGroups } from "@/services/route-errors";
 import type { RouteKey } from "@/services/route-statistics";
 import type { TimeWindow, WindowPreset } from "@/services/window";
@@ -50,14 +50,17 @@ const DEFAULT_PERIOD: WindowPreset = "last-24h";
 const DEFAULT_LIMIT = 10;
 const SERVER_ERROR = 500;
 
-function inClass(group: ErrorGroup, statusClass: ErrorClass): boolean {
+function inClass(
+  group: RequestLogErrorGroup,
+  statusClass: ErrorClass,
+): boolean {
   if (statusClass === "server-error") return group.status >= SERVER_ERROR;
   if (statusClass === "client-error") return group.status < SERVER_ERROR;
   return true;
 }
 
 export function errorGroupOutput(
-  group: ErrorGroup,
+  group: RequestLogErrorGroup,
   ref: string,
   window: TimeWindow,
 ): ErrorGroupOutput {
@@ -80,7 +83,10 @@ export function errorGroupOutput(
 /** What the action reads. */
 export interface RouteErrorsSources {
   refresh: () => Promise<void>;
-  groups: (route: RouteKey, window: TimeWindow) => Promise<ErrorGroup[]>;
+  groups: (
+    route: RouteKey,
+    window: TimeWindow,
+  ) => Promise<RequestLogErrorGroup[]>;
 }
 
 const SOURCES: RouteErrorsSources = {

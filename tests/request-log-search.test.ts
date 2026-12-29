@@ -45,9 +45,10 @@ describe("canonical route paths", () => {
 
   it("reads a path of 64,000 slashes in time linear in its length", () => {
     const path = `${"/".repeat(64_000)}a`;
-    const started = performance.now();
+    const started = process.cpuUsage();
     expect(normalizeRoutePath(`${path}/`)).toBe(path);
-    expect(performance.now() - started).toBeLessThan(LINEAR_MS);
+    const { user, system } = process.cpuUsage(started);
+    expect((user + system) / 1000).toBeLessThan(LINEAR_MS);
   });
 
   it("keys a route the same with or without it", () => {

@@ -15,7 +15,7 @@ import {
   currentHealth,
   getErrorShareChart,
   getTrafficChart,
-  overviewModels,
+  overviewModels as models,
 } from "@/services/overview";
 import { getSlowestRoutes, getStatusClasses } from "@/services/overview-lists";
 import { getScopedRouteKeys } from "@/services/scope";
@@ -29,8 +29,6 @@ import {
 
 /** Most "Needs attention" rows one call returns (`?limit=`). */
 const MAX_ATTENTION_LIMIT = 100;
-
-const models = overviewModels;
 
 function scopeKeys() {
   return getScopedRouteKeys(GetModel(RouteModel), getActiveScope());
