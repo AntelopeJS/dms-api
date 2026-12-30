@@ -19,8 +19,8 @@ importers:
         specifier: ~0.0.7
         version: 0.0.8(eslint@10.16.0(jiti@2.7.0))
       '@antelopejs/tooling-configs':
-        specifier: ~0.12.0
-        version: 0.12.2(@nuxt/eslint-config@1.17.0(@typescript-eslint/utils@8.73.0(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3))(@vue/compiler-sfc@3.5.46)(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3))
+        specifier: ~0.14.0
+        version: 0.14.0(@nuxt/eslint-config@1.17.0(@typescript-eslint/utils@8.73.0(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3))(@vue/compiler-sfc@3.5.46)(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3))
       '@nuxt/eslint-config':
         specifier: ^1.17.0
         version: 1.17.0(@typescript-eslint/utils@8.73.0(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3))(@vue/compiler-sfc@3.5.46)(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3)
@@ -58,8 +58,8 @@ packages:
       eslint:
         optional: true
 
-  '@antelopejs/tooling-configs@0.12.2':
-    resolution: {integrity: sha512-CutgzDAAFqZZF/5TgdActYSPyui4GY3VzHodPvooaTOHfowL5573mR1Ok4NXF6J3hZc2e92iP1ppDDY1kw8Wew==}
+  '@antelopejs/tooling-configs@0.14.0':
+    resolution: {integrity: sha512-bl7gSws/rJCefIb9wD/gjULYQgJ1zxvLhgYqYDgukncIzv4glOtAz7lyZAP8fPCr2KqPM/nvekWLjF66wqB+Sg==}
     engines: {node: '>=24'}
     hasBin: true
     peerDependencies:
@@ -375,6 +375,14 @@ packages:
     resolution: {integrity: sha512-bV0Tgo9K4hfPCek+aMAn81RppFKv2ySDQeMoSZuvTASywNTnVJCArCZE2FWqpvIatKu7VMRLWlR1EazvVhDyhQ==}
     engines: {node: '>=18.18'}
 
+  '@intlify/message-compiler@11.7.2':
+    resolution: {integrity: sha512-ayzNYwc8jjWyuX/upKr8vcFDb5UOOICKtbr4dxgRN9FApDva042QKlNWlnQjKrJnBdmVzHVM+WzVDYsZ4+3geg==}
+    engines: {node: '>= 22'}
+
+  '@intlify/shared@11.7.2':
+    resolution: {integrity: sha512-6Ahif3gBQt1SDP1OdLUIuWyhAnZowaglSi2IXR/nQ1+O8B40CO+HcvO3hnnC4tKdNLVwbXNwNhtfpzETo4AuGQ==}
+    engines: {node: '>= 22'}
+
   '@isaacs/nonrecursive-glob-match@1.1.10':
     resolution: {integrity: sha512-pQMvZGBgtTvvolXXMI9LP5wlvBWgSXYV9tsjn46E7oh6+LSm+xKCLwBEGblk6XUlyjcbKd1m4khoIwaiMCXs+w==}
 
@@ -427,8 +435,8 @@ packages:
   '@oxc-project/types@0.156.0':
     resolution: {integrity: sha512-1Duyg48TdJNdyhEB8Xn1L36bT9Pv6GUtlKjHxOys8xkaF/rQq3XJE+bAurSK/AgIz5mGFsb77cn9Pb20+WCScw==}
 
-  '@oxlint/plugins@1.98.0':
-    resolution: {integrity: sha512-yOZ4Fq7szYty3KwAYADr66WhT27kwK41U26WgV08pWkp27WZFtdjuwJSzzgp5bTmSQe/q9DA1MU0W+j+KbXtZw==}
+  '@oxlint/plugins@1.99.0':
+    resolution: {integrity: sha512-CjStYF1dca8eRftFH/oCDUCYSBOngmO191mve1OuDX4uPQKiHOHaG9zIeip1DTedkzXDyPfrQT5YuqLU0aalZw==}
     engines: {node: ^12.22.0 || ^14.17.0 || >=16.0.0}
 
   '@rolldown/binding-android-arm-eabi@1.2.19':
@@ -1514,12 +1522,13 @@ packages:
     resolution: {integrity: sha512-ayF7iT+44LXdxJLTrTd3TLQpFDDvPCBxXxbv+pMUSuHA5Q8zyAfwkRP6aHHwNVFBUFWtxAHqwNJxF8vMZLAbVg==}
     engines: {node: '>=18'}
 
+  marked@18.4.4:
+    resolution: {integrity: sha512-ckL5Z3LCJOwBqkBvc8CyXeLTQEuudO3UPs7aqAt//ffRQX8vsX/T5aIHmyl4ppMXUwQbZCRzGCQVtlYRgPbGkA==}
+    engines: {node: '>= 20'}
+    hasBin: true
+
   mdn-data@2.37.2:
     resolution: {integrity: sha512-rz9YOBGItdSbe7HcSArUbhiAv4SB/4DKRYg96CSFS2CcIYMbUvBtZlzA1NCbk2AdgbmYwMqwNblLpR441lLeiQ==}
-
-  minimatch@10.2.6:
-    resolution: {integrity: sha512-vpLQEs+VLCr1nU0BXS07maYoFwlDAH0gngQuuttxIwutDFEMHq2blX+8vpgxDdK3J1PwjCJiep77OitTZ4Ll1A==}
-    engines: {node: 18 || 20 || >=22}
 
   minimatch@11.0.22:
     resolution: {integrity: sha512-1/hfIjxy9W/DwrhEJSixQiEok82IMlLFK8Wsov3AkQrDz4nYD2jkRhSApxw0enJAodDGUf6Z14aS0IFj5f9SxA==}
@@ -2027,11 +2036,13 @@ snapshots:
     optionalDependencies:
       eslint: 10.16.0(jiti@2.7.0)
 
-  '@antelopejs/tooling-configs@0.12.2(@nuxt/eslint-config@1.17.0(@typescript-eslint/utils@8.73.0(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3))(@vue/compiler-sfc@3.5.46)(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3))':
+  '@antelopejs/tooling-configs@0.14.0(@nuxt/eslint-config@1.17.0(@typescript-eslint/utils@8.73.0(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3))(@vue/compiler-sfc@3.5.46)(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3))':
     dependencies:
-      '@oxlint/plugins': 1.98.0
+      '@intlify/message-compiler': 11.7.2
+      '@oxlint/plugins': 1.99.0
       dts-bundle-generator: 9.5.1
-      minimatch: 10.2.6
+      marked: 18.4.4
+      minimatch: 11.0.22
       semver: 7.8.6
       typescript: 6.0.3
       yaml: 2.9.1
@@ -2271,6 +2282,13 @@ snapshots:
 
   '@humanwhocodes/retry@0.4.3': {}
 
+  '@intlify/message-compiler@11.7.2':
+    dependencies:
+      '@intlify/shared': 11.7.2
+      source-map-js: 1.2.4
+
+  '@intlify/shared@11.7.2': {}
+
   '@isaacs/nonrecursive-glob-match@1.1.10': {}
 
   '@jridgewell/gen-mapping@0.3.13':
@@ -2355,7 +2373,7 @@ snapshots:
 
   '@oxc-project/types@0.156.0': {}
 
-  '@oxlint/plugins@1.98.0': {}
+  '@oxlint/plugins@1.99.0': {}
 
   '@rolldown/binding-android-arm-eabi@1.2.19':
     optional: true
@@ -3339,11 +3357,9 @@ snapshots:
       type-fest: 4.41.0
       web-worker: 1.5.0
 
-  mdn-data@2.37.2: {}
+  marked@18.4.4: {}
 
-  minimatch@10.2.6:
-    dependencies:
-      brace-expansion: 5.1.6
+  mdn-data@2.37.2: {}
 
   minimatch@11.0.22:
     dependencies:
