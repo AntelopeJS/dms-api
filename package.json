@@ -84,7 +84,7 @@
     "@antelopejs/event-store-database": "~0.2.0",
     "@antelopejs/interface-data-api": "~0.10.0",
     "@antelopejs/mongodb": "~1.11.0",
-    "@antelopejs/tooling-configs": "~0.12.0",
+    "@antelopejs/tooling-configs": "~0.14.0",
     "@playwright/test": "~1.65.0",
     "@types/node": "^24.19.5",
     "@types/semver": "^7.7.0",
