@@ -1,4 +1,4 @@
-import { computed } from 'vue'
+import { computed, toValue } from 'vue'
 import { useUserRegionalPreferences } from '#dms-core/app/composables/user/useUserRegionalPreferences'
 import { cachedDateFormat, type DateFormat } from '../utils/format'
 
@@ -15,8 +15,8 @@ export function useDateFormat() {
   })
   const { preferences } = useUserRegionalPreferences()
   return computed<DateFormat>(() => {
-    void formatLocale.value
-    void preferences.value
+    toValue(formatLocale)
+    toValue(preferences)
     return cachedDateFormat((options) => dateTimeFormat(options))
   })
 }
